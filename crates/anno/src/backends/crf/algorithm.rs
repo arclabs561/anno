@@ -18,7 +18,9 @@ impl CrfNER {
         Self::from_weights(Self::default_weights())
     }
 
-    fn from_weights(weights: HashMap<String, f64>) -> Self {
+    /// Initialize from coefficients supplied by the host without accessing a file or the Hub.
+    #[must_use]
+    pub fn from_weights(weights: HashMap<String, f64>) -> Self {
         // Default gazetteers (common names, locations, organizations)
         let mut gazetteers = HashMap::new();
 

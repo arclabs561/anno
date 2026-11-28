@@ -84,39 +84,49 @@ impl HmmNER {
             backoff: None,
         };
 
-        // Optional bundled params (priors + transitions only). These are small enough to ship,
-        // and they don't embed word identity emissions.
         if allow_bundled {
-            if let Some(p) = Self::bundled_params() {
-                if p.states == m.states
-                    && p.initial.len() == m.states.len()
-                    && p.transitions.len() == m.states.len()
-                    && p.transitions.iter().all(|r| r.len() == m.states.len())
-                {
-                    let backoff = HmmBackoff::from_params(&p);
-                    m.backoff = Some(backoff);
-                    // Prefer bundled dynamics when configured (the default config does),
-                    // since the bundled params are intended to be a real end-to-end baseline.
-                    //
-                    // You can force-enable via env var, or force-disable via config.
-                    let use_dynamics_env = std::env::var("ANNO_HMM_USE_BUNDLED_DYNAMICS")
-                        .ok()
-                        .is_some_and(|v| {
-                            let s = v.trim();
-                            s == "1"
-                                || s.eq_ignore_ascii_case("true")
-                                || s.eq_ignore_ascii_case("yes")
-                        });
-                    let use_dynamics = m.config.use_bundled_dynamics || use_dynamics_env;
-                    if use_dynamics {
-                        m.initial = p.initial.clone();
-                        m.transitions = p.transitions.clone();
-                    }
+            if let Some(params) = Self::bundled_params() {
+                if let Err(error) = m.apply_params(params) {
+                    log::warn!("Using heuristic HMM parameters: {error}");
                 }
             }
         }
-
         m
+    }
+
+    /// Load a trained table supplied by a host, including a browser or offline application.
+    pub fn from_params_json(bytes: &[u8]) -> Result<Self> {
+        let params = serde_json::from_slice(bytes)
+            .map_err(|e| crate::Error::invalid_input(format!("Invalid HMM table: {e}")))?;
+        let mut model = Self::new_heuristic();
+        model.apply_params(params)?;
+        Ok(model)
+    }
+
+    fn apply_params(&mut self, params: HmmParams) -> Result<()> {
+        let n = self.states.len();
+        if params.states != self.states
+            || params.initial.len() != n
+            || params.transitions.len() != n
+            || params.transitions.iter().any(|row| row.len() != n)
+        {
+            return Err(crate::Error::invalid_input(
+                "Incompatible HMM states or transition dimensions",
+            ));
+        }
+        self.backoff = Some(HmmBackoff::from_params(&params));
+        let force_dynamics = std::env::var("ANNO_HMM_USE_BUNDLED_DYNAMICS")
+            .ok()
+            .is_some_and(|v| {
+                v.trim() == "1"
+                    || v.trim().eq_ignore_ascii_case("true")
+                    || v.trim().eq_ignore_ascii_case("yes")
+            });
+        if self.config.use_bundled_dynamics || force_dynamics {
+            self.initial = params.initial;
+            self.transitions = params.transitions;
+        }
+        Ok(())
     }
 
     fn bundled_params() -> Option<HmmParams> {
