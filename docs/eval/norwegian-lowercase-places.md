@@ -1,0 +1,15 @@
+# Which detector can recover places in lowercase Norwegian requests?
+
+## Comparison fixed before candidate test inference
+
+The original heuristic returned zero entities on every Norwegian MASSIVE utterance. The primary question is how many of the 280 marked test place slots a candidate finds at their exact boundaries, how many location suggestions a reviewer must inspect, and how often a new location touches a marked person. This test was previously examined with the heuristic. Its slot totals and training-vocabulary coverage were known when we fixed this comparison. [Original independent-source study](norwegian-review-transfer.md)
+
+Use the unmodified publisher text and Anno's normal Unicode offsets. Compare the following policies separately.
+
+- Run the stock heuristic. For the train-derived catalog, take distinct lowercase surfaces of MASSIVE training `place_name` slots. Veto a surface if the training set also labels it `person`.
+- Run that catalog through Anno's native `LexiconNER`. A second catalog requires a strict majority of all boundary-valid training occurrences of the surface to be exact place slots. Ties abstain. Both policies operate on original case across the whole text and use the same frozen training inventory throughout.
+- Run the April 2022 Statistics Norway municipality catalog as an independent dictionary. Use the complete official Bokmål name field, lowercase, and exclude the unknown code. Include only the official spelling supplied for each municipality. [Statistics Norway classification](https://data.ssb.no/api/klass/v1/classifications/131/codesAt.json?date=2022-04-20&language=nb)
+- Compare the old prefix behavior and the corrected longest match using the same training catalog and native harness. For transfer, measure the extra LOC review suggestions alongside stock predictions. An identical existing LOC is reviewed once. A competing correct person keeps its identity and is counted explicitly as a conflict.
+- Run the pin for stock NuNER Zero with its ordinary person, organization and location prompts and its 0.5 threshold. The primary neural comparisons are the complete MASSIVE test and validation splits. Record training and transfer separately when measured. The complete synthetic clinical release is the human-annotated transfer control. [Checkpoint and file pins](../../scripts/qa/nuner_fallback_routing.py)
+
+Report LOC workload, exact marked places, place gains and losses, and person conflicts. For partial labels, distinguish exact persons, exact other slots, partial overlaps and unmarked suggestions. Compare place slots with a surface seen anywhere as a training place against unseen surfaces. Break out distinct test utterances and distinct source templates so repeated commands can be inspected separately. Use all six NorNE files, both Norwegian WikiANN configurations, MASSIVE and the complete clinical release for the inexpensive native controls. Keep each source's label mapping and denominator visible. Individual source rows, learned vocabulary and predictions belong in the private replay cache.
