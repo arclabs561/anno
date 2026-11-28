@@ -2,10 +2,13 @@ name: WikiBELA full candidate lookup
 
 on:
   workflow_dispatch:
-  pull_request:
+  push:
+    branches: [main, 'release/**']
     paths:
       - '.github/workflows/wikibela-retrieval.yml'
       - 'scripts/qa/wikibela/**'
+      - 'crates/anno-cli/src/cli/commands/mhel.py'
+      - 'crates/anno-cli/src/cli/commands/mhel.rs'
 
 permissions:
   contents: read
