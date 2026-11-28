@@ -3578,6 +3578,27 @@ define_datasets! {
     // =========================================================================
     // Code-Switching Datasets
     // =========================================================================
+    MoriscoNER {
+        name: "MoriscoNER",
+        description: "Native-validated Moroccan Darija Arabizi named entities in the Darija Open Dataset gold test sentences.",
+        url: "https://huggingface.co/datasets/AchrafSoltani/morisco-ner/resolve/10d3c3fa35e315984fbdcab0f0702844667177e3/arabizi_gold.jsonl",
+        entity_types: ["PER", "LOC", "ORG", "MISC"],
+        language: "ary",
+        domain: "Moroccan Darija in Latin script",
+        license: "CC-BY-4.0",
+        citation: "Soltani (2026), MoriscoNER: A Native Moroccan-Darija Latin-Script NER Corpus and an Encoder-Conditional Native-vs-Transliteration Study. IANLP (in press). Gold sentences from DODa.",
+        year: 2026,
+        format: "JSONL",
+        annotation_scheme: "inclusive token spans",
+        size_hint: "400 gold test sentences; 2,576 tokens and 252 entities",
+        notes: "This ID covers only arabizi_gold.jsonl (gold_test/test), released under CC BY 4.0. The separate native YouTube training corpus is CC BY-NC 4.0 and distributed stand-off. The transliterated training corpus is CC BY 4.0.",
+        splits: ["test"],
+        tasks: ["ner"],
+        hf_id: "AchrafSoltani/morisco-ner",
+        hf_config: "gold_test",
+        access_status: HuggingFace,
+        categories: [ner, low_resource],
+    },
     CALCS2018 {
         name: "CALCS-2018",
         description: "Code-Switching Workshop shared task. English-Spanish Twitter NER with 9 entity types.",
