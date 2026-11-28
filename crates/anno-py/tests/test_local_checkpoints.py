@@ -93,7 +93,10 @@ def test_local_checkpoint(
         pytest.skip(f"set {model_env} to the prepared checkpoint")
     monkeypatch.setenv("ANNO_NO_DOWNLOADS", "1")
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
-    if backend != "gliner":
+    if backend == "gliner":
+        # An explicit Hub ID must also take precedence over a local default.
+        monkeypatch.setenv("GLINER_MODEL_DIR", str(tmp_path / "missing"))
+    else:
         model = Path(model).resolve()
     if backend in {"bert", "gliner2-pii"}:
         monkeypatch.setenv("HF_HOME", str(tmp_path))
@@ -138,3 +141,38 @@ def test_local_checkpoint(
     assert [(e.label, e.start, e.end) for e in first] == [
         (e.label, e.start, e.end) for e in repeated
     ]
+
+
+def test_local_gliner_v1_directory(monkeypatch, tmp_path):
+    """Replay the pinned GLiNER v1 span export also used by the stacked NuNER test."""
+    if os.environ.get("ANNO_PY_TEST_MODELS") != "1" or not anno_py.__onnx_enabled__:
+        pytest.skip("requires an ONNX wheel and ANNO_PY_TEST_MODELS=1")
+    model = os.environ.get("ANNO_PY_TEST_GLINER_V1_DIR")
+    if not model:
+        pytest.skip("set ANNO_PY_TEST_GLINER_V1_DIR to the prepared NuNerZero_onnx snapshot")
+    model = Path(model).resolve()
+    monkeypatch.setenv("ANNO_NO_DOWNLOADS", "1")
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("HF_HOME", str(tmp_path))
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "hub"))
+    text = "📍 Alice visited Paris."
+    expected = [("LOC", "Paris", 16, 21), ("PER", "Alice", 2, 7)]
+    for configured, kwargs in [(tmp_path / "missing", {"model": model}), (model, {})]:
+        monkeypatch.setenv("GLINER_MODEL_DIR", str(configured))
+        extractor = anno_py.Extractor(backend="gliner", labels=["person", "location"], **kwargs)
+        entities = extractor.extract(text)
+        del extractor
+        assert sorted((e.label, e.text, e.start, e.end) for e in entities) == expected
+        assert all(text[e.start : e.end] == e.text for e in entities)
+
+    cli = os.environ.get("ANNO_PY_TEST_CLI")
+    if cli:
+        args = [
+            cli, "extract", "--model", "gliner", "--extract-types", "person,location",
+            "--format", "json", "--text", text,
+        ]
+        result = json.loads(subprocess.check_output(args, timeout=300))
+        assert result["provenance"]["runtime_model"] == "GLiNER-ONNX"
+        assert Path(result["provenance"]["checkpoint"]) == model
+        cli_spans = sorted((e["type"], e["text"], e["start"], e["end"]) for e in result["entities"])
+        assert cli_spans == expected

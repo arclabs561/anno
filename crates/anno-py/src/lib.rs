@@ -462,6 +462,8 @@ impl Extractor {
     /// Select offline, bert, gliner, otter-cross, otter-bi, glinerel-72m,
     /// kniv, adaptner, or gliner2-pii. For the named specialists, model selects
     /// a prepared local directory and overrides the backend's environment setting.
+    /// GLiNER accepts a prepared ONNX directory or a Hub ID. Without model,
+    /// GLINER_MODEL_DIR selects a local directory before the default Hub ID.
     /// Prompted models accept labels and threshold. Fixed-label models keep
     /// their checkpoint schema.
     #[new]
@@ -567,11 +569,18 @@ impl Extractor {
             )),
             #[cfg(feature = "onnx")]
             "gliner" => {
-                if model.is_some_and(is_local_checkpoint) {
-                    return Err(PyValueError::new_err("backend='gliner' expects a Hugging Face model ID; use the Hub ID for a cached ONNX snapshot"));
-                }
-                let checkpoint = checkpoint_str(model.unwrap_or(Path::new(anno::models::GLINER)))?;
-                Box::new(py.detach(|| GLiNEROnnx::new(checkpoint)).map_err(to_py_err)?)
+                let configured = std::env::var_os("GLINER_MODEL_DIR").filter(|dir| !dir.is_empty());
+                let local = match model {
+                    Some(path) => is_local_checkpoint(path).then_some(path),
+                    None => configured.as_deref().map(Path::new),
+                };
+                let gliner = if let Some(dir) = local {
+                    py.detach(|| GLiNEROnnx::from_local(dir))
+                } else {
+                    let id = checkpoint_str(model.unwrap_or(Path::new(anno::models::GLINER)))?;
+                    py.detach(|| GLiNEROnnx::new(id))
+                };
+                Box::new(gliner.map_err(to_py_err)?)
             }
             #[cfg(not(feature = "onnx"))]
             "gliner" => return Err(onnx_required(backend)),
