@@ -30,7 +30,7 @@
 //!
 //! # References
 //!
-//! - qxoRef: Galarreta et al., AmericasNLP 2021 (Quechua coreference)
+//! - qxoRef: Pankratz, AmericasNLP 2021 (Conchucos Quechua coreference)
 //! - AmericasNLI: Ebrahimi et al., EMNLP 2022 (Indigenous NLI)
 //! - CorefUD 1.3: Nedoluzhko et al., 2022 (Multilingual coreference)
 
