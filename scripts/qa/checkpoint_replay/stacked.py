@@ -90,15 +90,15 @@ def main():
         name = "with_bert" if bert else "without_bert"
         with offline_stack(args.models, bert=bert, fetch=args.fetch) as env:
             rows = observe(args.worker, [c["text"] for c in cases], bert, env)
-            for case, row in zip(cases, rows, strict=True):
-                if row["ran"] != case["nuner_ran"] or sorted(row["spans"]) != sorted(case["spans"]):
-                    raise ValueError(f"Default stack differs for {name}: {row}")
             fallback_rows = observe(args.worker, [c["text"] for c in cases], bert, env, fallback=True)
-            for row, opt_in in zip(rows, fallback_rows, strict=True):
-                if opt_in["ran"] != (row["ran"] or not bert):
+            for case, row, opt_in in zip(cases, rows, fallback_rows, strict=True):
+                stock_spans = case["spans"] if bert else case.get("without_bert_stock_spans", case["spans"])
+                if row["ran"] != case["nuner_ran"] or sorted(row["spans"]) != sorted(stock_spans):
+                    raise ValueError(f"Default stack differs for {name}: {row}")
+                if opt_in["ran"] != (case["nuner_ran"] or not bert):
                     raise ValueError(f"Unexpected NuNER fallback decision for {name}: {opt_in}")
-                if opt_in["ran"] == row["ran"] and opt_in["spans"] != row["spans"]:
-                    raise ValueError(f"NuNER fallback changed an identically routed input: {opt_in}")
+                if sorted(opt_in["spans"]) != sorted(case["spans"]):
+                    raise ValueError(f"Unexpected NuNER fallback spans for {name}: {opt_in}")
             # Exercise the ordinary CLI entry point as well as the detailed layer observer.
             case = cases[0]
             command = [args.cli.resolve(), "extract", "--quiet", "--format", "json", "--text", case["text"]]
@@ -112,7 +112,7 @@ def main():
                 if not 0 <= start < end <= len(case["text"]) or case["text"][start:end] != entity["text"]:
                     raise ValueError(f"CLI surface and character offsets disagree: {entity}")
                 spans.append([start, end, entity["type"]])
-            if sorted(spans) != sorted(case["spans"]):
+            if sorted(spans) != sorted(rows[0]["spans"]):
                 raise ValueError(f"Default CLI spans differ for {name}: {spans}")
 
         if args.aggregate:
