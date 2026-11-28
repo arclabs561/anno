@@ -32,6 +32,8 @@ When preparing a checkpoint inside this checkout, use the ignored top-level `mod
 | `anno extract --extract-relations` | Prefers configured GLiNEREL or a prepared joint GLiNER-RelEx export. Otherwise uses the normal extraction and relation fallback. JSON output identifies the selected model and relation producer. |
 | `anno privacy --types CONTACT` | Uses a prepared GLiNER2-PII with local contact rules. A build or installation without that checkpoint uses the local rules. This route does no model downloads. [Contact masking results](models/gliner2-pii.md) |
 
+On 80 custom-schema test sentences, Otter Cross led the four prepared backends at 69.97% exact typed-span F1. GLiNEREL used the least memory and had the lowest warm latency. On 128 English news sentences with three conventional labels, selecting `--model bert-onnx` gave 88.10% F1 versus 80.47% for the fully prepared default stack. [Paired results, source coverage and timing](eval/ner-defaults-panel.md)
+
 Passing `--model` selects that backend explicitly. An extraction model specified by the active profile also takes precedence over automatic selection.
 
 ### Model entry points
@@ -47,6 +49,8 @@ Passing `--model` selects that backend explicitly. An extraction model specified
 | `anno relik` | English mention spans and IDs from a supplied candidate catalog | Pinned AIDA reader and caller-supplied IDs and titles. [ReLiK](models/relik.md) |
 | `anno glidre` | Directed relations between supplied entity clusters in your own text | GLiDRE v2 weights, the authors' predictor, and a predicate schema. Also accepts DocRED-format JSON. [GLiDRE](models/glidre.md) |
 | `anno mhel` | Wikidata candidates or links for mentions with known boundaries | Separate WikiBELA retrieval, local chat reranking and prediction import. [MHEL-LLaMo](models/mhel.md) |
+
+For raw text, the document workflow chains entity detection and coreference into GLiDRE or MHEL and checks the original character offsets at each handoff. [Runnable example and measured outcomes](eval/document-linking-workflow.md)
 
 To review label definitions offline, use the authors' DiZiNER disagreement analyzer on an unlabeled development sample. [Schema-review pilot](models/diziner.md)
 

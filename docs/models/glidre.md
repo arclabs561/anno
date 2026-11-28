@@ -18,7 +18,7 @@ Save this invoice note as `note.json`. Its two occurrences of “Ana” share on
 }
 ```
 
-Save `{"called":"CALLED","billed":"SENT_INVOICE_TO"}` as `predicates.json`. The keys are your output predicates. The values are distinct model prompts. The authors use uppercase names for zero-shot inference.
+Save `{"called":"CALLED","billed":"SENT_INVOICE_TO"}` as `predicates.json`. The keys are your output predicates. The values are distinct model prompts. These uppercase examples reproduce the authors’ zero-shot convention. For a new schema, start with readable predicate names and retain their original wording.
 
 ```bash
 anno glidre --upstream "$work/glidre" --model-dir "$work/model" \
@@ -101,3 +101,5 @@ python3 scripts/qa/glidre_redocred_replay.py --split "$work/dev_revised.json" \
   --schema "$work/rel_info.json.gz" --upstream "$work/glidre" --model-dir "$work/model" \
   --python "$work/venv/bin/python"
 ```
+
+On 16 separate held-out documents with supplied vertices and 96 predicates, using the official English predicate names at threshold 0.30 raised micro F1 from 12.52% to 23.61% compared with uppercasing and normalizing those names. At 0.15, recall rose to 30.66% and precision fell to 16.74%. Anno passes the caller's prompt strings through as supplied. [Thresholds, wording and cross-sentence results](../eval/glidre-calibration.md)
