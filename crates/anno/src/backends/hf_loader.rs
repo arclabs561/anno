@@ -24,6 +24,37 @@ mod local;
 #[cfg(not(feature = "hub-downloads"))]
 pub(crate) use local::{download_model_file, hub_cache_dir, hub_model, model_source, ModelRepo};
 
+#[cfg(feature = "onnx-local")]
+pub(crate) fn local_model_dir(model_name: &str) -> Result<Option<&std::path::Path>> {
+    use std::{ffi::OsStr, io::ErrorKind, path::Path};
+
+    let path = Path::new(model_name);
+    match path.metadata() {
+        Ok(meta) if meta.is_dir() => Ok(Some(path)),
+        Ok(_) => Err(Error::Retrieval(format!(
+            "Model path is not a directory: {model_name}"
+        ))),
+        Err(error) => {
+            // Only a bare name or owner/name can refer to a Hub repository.
+            // Keep explicit paths local even when their directory is missing.
+            let mut parts = model_name.split('/');
+            let hub_shape = parts.clone().count() <= 2
+                && !model_name.contains(['\\', ':'])
+                && parts.all(|part| Path::new(part).file_name() == Some(OsStr::new(part)));
+            if hub_shape
+                && matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
+                && !path.is_symlink()
+            {
+                Ok(None)
+            } else {
+                Err(Error::Retrieval(format!(
+                    "Cannot open model directory {model_name}: {error}"
+                )))
+            }
+        }
+    }
+}
+
 /// Directory of a model's local exports, named refs and snapshots.
 pub(crate) fn model_cache_dir(cache: &std::path::Path, model: &str) -> std::path::PathBuf {
     cache.join(format!("models--{}", model.replace('/', "--")))

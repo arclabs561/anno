@@ -43,10 +43,7 @@ const TOKEN_END: u32 = 2;
 const DEFAULT_TOKEN_ENT: u32 = 128002;
 const DEFAULT_TOKEN_SEP: u32 = 128003;
 
-/// Span width requested at inference and used as a fallback when the output
-/// tensor does not reveal the export's width. The decoder reads the actual
-/// width from the output shape, so an export built with a different
-/// `max_width` is decoded faithfully; `1` means single-word spans only.
+/// Default marker-head grid width when an older export omits max_width.
 const MAX_SPAN_WIDTH: usize = 12;
 
 /// Configuration for GLiNER model loading.
@@ -84,6 +81,8 @@ pub struct GLiNEROnnx {
     /// Token-level classifiers (e.g., gliner-pii-edge) don't have span inputs.
     /// Detected at load time from the ONNX session input names.
     has_span_inputs: bool,
+    /// Trained word-span grid width declared by the export.
+    span_width: usize,
     /// Uni-encoder with a [batch, words, classes, 3] token scoring head.
     token_head: bool,
     /// Separate ONNX session for the label encoder (bi-encoder models only).

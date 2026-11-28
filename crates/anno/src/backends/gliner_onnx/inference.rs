@@ -2,19 +2,20 @@
 
 use super::config::*;
 use super::*;
+use crate::backends::inference::span::gliner_span_inputs;
 use crate::backends::inference::{
     decode_span_logits_3d, decode_span_logits_4d, decode_token_logits_4d, span_width_from_flat_len,
 };
 
-struct RelexEntityExport {
+struct LocalGlinerExport {
     graph: std::path::PathBuf,
     quantized: bool,
     tokenizer: std::path::PathBuf,
     config: std::path::PathBuf,
 }
 
-impl RelexEntityExport {
-    fn find(cache: &std::path::Path, prefer_quantized: bool) -> Option<Self> {
+impl LocalGlinerExport {
+    fn find_relex(cache: &std::path::Path, prefer_quantized: bool) -> Option<Self> {
         let model_dir =
             crate::backends::hf_loader::model_cache_dir(cache, crate::models::GLINER_RELEX);
         let exported = model_dir.join("onnx");
@@ -44,30 +45,48 @@ impl RelexEntityExport {
         // existing HF snapshots with a graph at the root or under onnx/.
         let snapshot = crate::backends::hf_loader::cached_main_file(&model_dir, "tokenizer.json")
             .and_then(|p| p.parent().map(std::path::Path::to_owned));
-        for dir in std::iter::once(exported).chain(snapshot) {
-            let tokenizer = dir.join("tokenizer.json");
-            let config = dir.join("gliner_config.json");
-            if !tokenizer.is_file() || !config.is_file() {
-                continue;
-            }
-            for (quantized, paths) in [
-                (true, crate::backends::hf_loader::QUANTIZED_ONNX_PATHS),
-                (false, crate::backends::hf_loader::FP32_ONNX_PATHS),
-            ] {
-                if quantized && !prefer_quantized {
-                    continue;
-                }
-                if let Some(graph) = paths.iter().map(|p| dir.join(p)).find(|p| p.is_file()) {
-                    return Some(Self {
-                        graph,
-                        quantized,
-                        tokenizer,
-                        config,
-                    });
-                }
+        std::iter::once(exported)
+            .chain(snapshot)
+            .find_map(|dir| Self::from_dir(&dir, prefer_quantized).ok())
+    }
+
+    fn from_dir(dir: &std::path::Path, prefer_quantized: bool) -> Result<Self> {
+        if !dir.is_dir() {
+            return Err(Error::Retrieval(format!(
+                "Expected a local GLiNER export directory: {}",
+                dir.display()
+            )));
+        }
+        let tokenizer = dir.join("tokenizer.json");
+        let config = dir.join("gliner_config.json");
+        for path in [&tokenizer, &config] {
+            if !path.is_file() {
+                return Err(Error::Retrieval(format!(
+                    "Missing local GLiNER file: {}",
+                    path.display()
+                )));
             }
         }
-        None
+        for (quantized, paths) in [
+            (true, crate::backends::hf_loader::QUANTIZED_ONNX_PATHS),
+            (false, crate::backends::hf_loader::FP32_ONNX_PATHS),
+        ] {
+            if quantized && !prefer_quantized {
+                continue;
+            }
+            if let Some(graph) = paths.iter().map(|p| dir.join(p)).find(|p| p.is_file()) {
+                return Ok(Self {
+                    graph,
+                    quantized,
+                    tokenizer,
+                    config,
+                });
+            }
+        }
+        Err(Error::Retrieval(format!(
+            "No compatible GLiNER ONNX graph in {} or its onnx/ directory",
+            dir.display()
+        )))
     }
 }
 
@@ -76,7 +95,7 @@ impl GLiNEROnnx {
     /// Whether the local GLiNER-RelEx entity graph, tokenizer and configuration
     /// are present. Graph validity is checked by ONNX Runtime at construction.
     pub fn relex_entity_export_available() -> bool {
-        RelexEntityExport::find(
+        LocalGlinerExport::find_relex(
             &crate::backends::hf_loader::hub_cache_dir(),
             GLiNERConfig::default().prefer_quantized,
         )
@@ -85,7 +104,7 @@ impl GLiNEROnnx {
 
     /// Whether the selected export was validated by the joint Relex exporter.
     pub fn relex_joint_export_available() -> bool {
-        RelexEntityExport::find(&crate::backends::hf_loader::hub_cache_dir(), true)
+        LocalGlinerExport::find_relex(&crate::backends::hf_loader::hub_cache_dir(), true)
             .is_some_and(|export| export.graph.with_file_name("joint-relex-v1").is_file())
     }
 
@@ -94,27 +113,63 @@ impl GLiNEROnnx {
         self.joint_relex
     }
 
-    /// Whether the default graph and tokenizer already exist in the local Hub cache.
+    /// Whether the export directory or local Hub cache contains the needed files.
     pub fn cached_assets_available(model_name: &str) -> bool {
-        crate::backends::hf_loader::cached_hub_onnx_files(
-            model_name,
-            GLiNERConfig::default().prefer_quantized,
-            false,
-        )
+        use crate::backends::hf_loader;
+        match hf_loader::local_model_dir(model_name) {
+            Ok(Some(dir)) => Self::local_assets_available(dir),
+            Ok(None) => hf_loader::cached_hub_onnx_files(
+                model_name,
+                GLiNERConfig::default().prefer_quantized,
+                false,
+            ),
+            Err(_) => false,
+        }
     }
 
     /// Whether a Hub-backed graph and tokenizer can be acquired under the current
     /// download policy. Offline this checks files in the active Hub revision.
     /// The constructor still validates the graph and tokenizer on use.
     pub fn hub_assets_available(model_name: &str) -> bool {
-        crate::backends::hf_loader::hub_onnx_files_available(
-            model_name,
-            GLiNERConfig::default().prefer_quantized,
-            false,
+        use crate::backends::hf_loader;
+        match hf_loader::local_model_dir(model_name) {
+            Ok(Some(dir)) => Self::local_assets_available(dir),
+            Ok(None) => hf_loader::hub_onnx_files_available(
+                model_name,
+                GLiNERConfig::default().prefer_quantized,
+                false,
+            ),
+            Err(_) => false,
+        }
+    }
+
+    /// Probe a prepared v1 export without creating a session or consulting the Hub.
+    pub fn local_assets_available(dir: &std::path::Path) -> bool {
+        LocalGlinerExport::from_dir(dir, GLiNERConfig::default().prefer_quantized).is_ok()
+    }
+
+    /// Load a prepared GLiNER v1 uni-encoder from disk. The export must contain
+    /// tokenizer.json and gliner_config.json at its root, and model.onnx,
+    /// model_quantized.onnx, or model_int8.onnx at the root or under onnx/.
+    /// Supports span and token heads. Bi-encoder and joint relation graphs
+    /// require their dedicated loading paths.
+    pub fn from_local(dir: &std::path::Path) -> Result<Self> {
+        Self::from_local_with_config(dir, GLiNERConfig::default())
+    }
+
+    fn from_local_with_config(dir: &std::path::Path, config: GLiNERConfig) -> Result<Self> {
+        let files = LocalGlinerExport::from_dir(dir, config.prefer_quantized)?;
+        Self::load_files(
+            &dir.to_string_lossy(),
+            config,
+            (files.graph, files.quantized),
+            files.tokenizer,
+            Ok(files.config),
+            None,
         )
     }
 
-    /// Create a new GLiNER model from HuggingFace with default config.
+    /// Load a prepared directory or Hugging Face model ID with the default configuration.
     pub fn new(model_name: &str) -> Result<Self> {
         Self::with_config(model_name, GLiNERConfig::default())
     }
@@ -123,7 +178,7 @@ impl GLiNEROnnx {
     ///
     /// # Arguments
     ///
-    /// * `model_name` - HuggingFace model ID (e.g., "onnx-community/gliner_small-v2.1")
+    /// * `model_name` - Prepared local directory or Hugging Face ID (e.g., "onnx-community/gliner_small-v2.1")
     /// * `config` - Configuration for model loading
     ///
     /// # Example
@@ -141,13 +196,16 @@ impl GLiNEROnnx {
     pub fn with_config(model_name: &str, config: GLiNERConfig) -> Result<Self> {
         use crate::backends::hf_loader;
 
+        if let Some(dir) = hf_loader::local_model_dir(model_name)? {
+            return Self::from_local_with_config(dir, config);
+        }
         let api = hf_loader::model_source()?;
         let repo = crate::backends::hf_loader::hub_model(&api, model_name);
 
         let (model_path, is_quantized, tokenizer_path, local_config) = if model_name
             == crate::models::GLINER_RELEX
         {
-            let export = RelexEntityExport::find(&crate::backends::hf_loader::hub_cache_dir(), config.prefer_quantized)
+            let export = LocalGlinerExport::find_relex(&crate::backends::hf_loader::hub_cache_dir(), config.prefer_quantized)
                 .ok_or_else(|| Error::FeatureNotAvailable(
                     "GLiNER-RelEx NER requires a local ONNX entity export with tokenizer.json and gliner_config.json. Run uv run scripts/export_gliner_relex_onnx.py".into(),
                 ))?;
@@ -173,6 +231,28 @@ impl GLiNEROnnx {
             (graph, quantized, tokenizer, None)
         };
 
+        let config_file = local_config
+            .map(Ok)
+            .unwrap_or_else(|| hf_loader::download_model_file(&repo, &["gliner_config.json"]));
+        Self::load_files(
+            model_name,
+            config,
+            (model_path, is_quantized),
+            tokenizer_path,
+            config_file,
+            Some(&repo),
+        )
+    }
+
+    fn load_files(
+        model_name: &str,
+        config: GLiNERConfig,
+        (model_path, is_quantized): (std::path::PathBuf, bool),
+        tokenizer_path: std::path::PathBuf,
+        config_file: Result<std::path::PathBuf>,
+        hub: Option<&crate::backends::hf_loader::ModelRepo>,
+    ) -> Result<Self> {
+        use crate::backends::hf_loader;
         let session = hf_loader::create_onnx_session(
             &model_path,
             hf_loader::OnnxSessionConfig {
@@ -206,15 +286,12 @@ impl GLiNEROnnx {
         };
 
         // Read class_token_index from gliner_config.json (if present).
-        let config_file = local_config
-            .map(Ok)
-            .unwrap_or_else(|| hf_loader::download_model_file(&repo, &["gliner_config.json"]));
-        let (token_ent, token_sep, config_path) = match config_file {
+        let (token_ent, token_sep, span_width, config_path) = match config_file {
             Ok(config_path) => {
                 let config_str = std::fs::read_to_string(&config_path).map_err(|error| {
                     Error::Retrieval(format!("read gliner_config.json: {error}"))
                 })?;
-                let (ent, sep) = gliner_token_ids(&config_str)?;
+                let (ent, sep, width) = gliner_prompt_config(&config_str)?;
                 if ent != DEFAULT_TOKEN_ENT {
                     log::info!(
                         "[GLiNER] Using class_token_index={} from gliner_config.json (default={})",
@@ -222,11 +299,11 @@ impl GLiNEROnnx {
                         DEFAULT_TOKEN_ENT
                     );
                 }
-                (ent, sep, Some(config_path))
+                (ent, sep, width, Some(config_path))
             }
             Err(error) => {
                 log::warn!("[GLiNER] gliner_config.json unavailable; using default special-token IDs: {error}");
-                (DEFAULT_TOKEN_ENT, DEFAULT_TOKEN_SEP, None)
+                (DEFAULT_TOKEN_ENT, DEFAULT_TOKEN_SEP, MAX_SPAN_WIDTH, None)
             }
         };
 
@@ -241,15 +318,51 @@ impl GLiNEROnnx {
                     if shape.len() == 4 && shape[3] == 3)
             });
 
+        if hub.is_none() {
+            use ort::value::{TensorElementType, ValueType};
+            let inputs = session.inputs();
+            let expected: &[&str] = if has_span_inputs {
+                &[
+                    "input_ids",
+                    "attention_mask",
+                    "words_mask",
+                    "text_lengths",
+                    "span_idx",
+                    "span_mask",
+                ]
+            } else {
+                &["input_ids", "attention_mask", "words_mask", "text_lengths"]
+            };
+            let supported_inputs = inputs.len() == expected.len() && inputs.iter().all(|input| {
+                let name = input.name();
+                let (element, rank) = match name {
+                    "span_idx" => (TensorElementType::Int64, 3),
+                    "span_mask" => (TensorElementType::Bool, 2),
+                    _ => (TensorElementType::Int64, 2),
+                };
+                expected.contains(&name) && matches!(input.dtype(), ValueType::Tensor {ty, shape, ..} if *ty == element && shape.len() == rank)
+            });
+            let supported_head = session.outputs().first().is_some_and(|output| {
+                matches!(output.dtype(), ValueType::Tensor { ty: TensorElementType::Float32, shape, .. }
+                    if token_head || (has_span_inputs && matches!(shape.len(), 3 | 4)))
+            });
+            if !supported_inputs || encoder_mode != config::EncoderMode::Uni || !supported_head {
+                return Err(Error::ModelInit(format!(
+                    "{} is not a supported GLiNER v1 uni-encoder span or token graph",
+                    model_path.display()
+                )));
+            }
+        }
+
         // For bi-encoder models, try to load the separate label encoder ONNX session.
         // The export script produces `label_encoder.onnx` alongside `model.onnx`.
         let (label_encoder_session, label_tokenizer, label_encoder_path, label_tokenizer_path) =
-            if encoder_mode == config::EncoderMode::Bi {
+            if let (Some(repo), config::EncoderMode::Bi) = (hub, encoder_mode) {
                 log::info!("[GLiNER] Bi-encoder model detected, loading label encoder...");
 
                 // Try HF repo first, then check the local cache dir (auto-export writes there)
                 let le_path = hf_loader::download_model_file(
-                    &repo,
+                    repo,
                     &["label_encoder.onnx", "label_encoder_quantized.onnx"],
                 )
                 .ok()
@@ -289,7 +402,7 @@ impl GLiNEROnnx {
                 // Try loading a separate label tokenizer (BGE models use different tokenizer).
                 // Check HF repo first, then local cache dir.
                 let le_tokenizer_path =
-                    hf_loader::download_model_file(&repo, &["label_tokenizer.json"])
+                    hf_loader::download_model_file(repo, &["label_tokenizer.json"])
                         .ok()
                         .or_else(|| {
                             let cache_dir = model_path.parent()?;
@@ -342,6 +455,7 @@ impl GLiNEROnnx {
             token_ent,
             token_sep,
             has_span_inputs,
+            span_width,
             token_head,
             label_cache: Mutex::new(HashMap::new()),
             label_encoder_session,
@@ -611,16 +725,10 @@ impl GLiNEROnnx {
         // Encode text only (no entity type prefix)
         let (input_ids, attention_mask, words_mask) = self.encode_text_only(text_words)?;
 
-        let (span_idx, span_mask) = self.make_span_tensors(num_text_words);
-
+        let (span_idx, span_mask) = gliner_span_inputs(num_text_words, self.span_width)?;
+        let num_spans = span_mask.len();
         let batch_size = 1;
         let seq_len = input_ids.len();
-        let num_spans = num_text_words.checked_mul(MAX_SPAN_WIDTH).ok_or_else(|| {
-            Error::InvalidInput(format!(
-                "Span count overflow: {} * {}",
-                num_text_words, MAX_SPAN_WIDTH
-            ))
-        })?;
 
         let ids_arr = Array2::from_shape_vec((batch_size, seq_len), input_ids)
             .map_err(|e| Error::Parse(format!("Array: {e}")))?;
@@ -764,22 +872,11 @@ impl GLiNEROnnx {
         let (input_ids, attention_mask, words_mask, text_lengths, entity_count) =
             self.encode_prompt_cached(&text_words, entity_types)?;
 
-        // Generate span tensors
-        let (span_idx, span_mask) = self.make_span_tensors(num_text_words);
-
         // Build ort tensors
         use ndarray::{Array2, Array3};
 
         let batch_size = 1;
         let seq_len = input_ids.len();
-        // Use checked_mul to prevent overflow (same pattern as gliner_multitask/onnx.rs)
-        let num_spans = num_text_words.checked_mul(MAX_SPAN_WIDTH).ok_or_else(|| {
-            Error::InvalidInput(format!(
-                "Span count overflow: {} words * {} MAX_SPAN_WIDTH",
-                num_text_words, MAX_SPAN_WIDTH
-            ))
-        })?;
-
         let input_ids_array = Array2::from_shape_vec((batch_size, seq_len), input_ids)
             .map_err(|e| Error::Parse(format!("Array error: {}", e)))?;
         let attention_mask_array = Array2::from_shape_vec((batch_size, seq_len), attention_mask)
@@ -789,11 +886,6 @@ impl GLiNEROnnx {
         let text_lengths_array =
             Array2::from_shape_vec((batch_size, 1), vec![num_text_words as i64])
                 .map_err(|e| Error::Parse(format!("Array error: {}", e)))?;
-        let span_idx_array = Array3::from_shape_vec((batch_size, num_spans, 2), span_idx)
-            .map_err(|e| Error::Parse(format!("Array error: {}", e)))?;
-        let span_mask_array = Array2::from_shape_vec((batch_size, num_spans), span_mask)
-            .map_err(|e| Error::Parse(format!("Array error: {}", e)))?;
-
         let input_ids_t = crate::backends::ort_compat::tensor_from_ndarray(input_ids_array)
             .map_err(|e| Error::Parse(format!("Tensor error: {}", e)))?;
         let attention_mask_t =
@@ -807,6 +899,13 @@ impl GLiNEROnnx {
         let mut session = self.session.lock().unwrap_or_else(|e| e.into_inner());
 
         let outputs = if self.has_span_inputs {
+            let (span_idx, span_mask) = gliner_span_inputs(num_text_words, self.span_width)?;
+            let num_spans = span_mask.len();
+            let span_idx_array = Array3::from_shape_vec((batch_size, num_spans, 2), span_idx)
+                .map_err(|e| Error::Parse(format!("Array error: {}", e)))?;
+            let span_mask_array = Array2::from_shape_vec((batch_size, num_spans), span_mask)
+                .map_err(|e| Error::Parse(format!("Array error: {}", e)))?;
+
             let span_idx_t = crate::backends::ort_compat::tensor_from_ndarray(span_idx_array)
                 .map_err(|e| Error::Parse(format!("Tensor error: {}", e)))?;
             let span_mask_t = crate::backends::ort_compat::tensor_from_ndarray(span_mask_array)
@@ -1077,80 +1176,6 @@ impl GLiNEROnnx {
         ))
     }
 
-    /// Generate span tensors following the GLiNER span layout.
-    ///
-    /// Shape: [num_words * max_width, 2] for span_idx
-    /// Shape: [num_words * max_width] for span_mask
-    pub(super) fn make_span_tensors(&self, num_words: usize) -> (Vec<i64>, Vec<bool>) {
-        // Use checked_mul to prevent overflow (same pattern as gliner_multitask/onnx.rs)
-        let num_spans = num_words.checked_mul(MAX_SPAN_WIDTH).unwrap_or_else(|| {
-            log::warn!(
-                "Span count overflow: {} words * {} MAX_SPAN_WIDTH, using max",
-                num_words,
-                MAX_SPAN_WIDTH
-            );
-            usize::MAX
-        });
-        // Check for overflow in num_spans * 2
-        let span_idx_len = num_spans.checked_mul(2).unwrap_or_else(|| {
-            log::warn!(
-                "Span idx length overflow: {} spans * 2, using max",
-                num_spans
-            );
-            usize::MAX
-        });
-        let mut span_idx: Vec<i64> = vec![0; span_idx_len];
-        let mut span_mask: Vec<bool> = vec![false; num_spans];
-
-        for start in 0..num_words {
-            let remaining_width = num_words - start;
-            let actual_max_width = MAX_SPAN_WIDTH.min(remaining_width);
-
-            for width in 0..actual_max_width {
-                // Check for overflow in dim calculation (same pattern as nuner.rs:399)
-                let dim = match start.checked_mul(MAX_SPAN_WIDTH) {
-                    Some(v) => match v.checked_add(width) {
-                        Some(d) => d,
-                        None => {
-                            log::warn!(
-                                "Dim calculation overflow: {} * {} + {}, skipping span",
-                                start,
-                                MAX_SPAN_WIDTH,
-                                width
-                            );
-                            continue;
-                        }
-                    },
-                    None => {
-                        log::warn!(
-                            "Dim calculation overflow: {} * {}, skipping span",
-                            start,
-                            MAX_SPAN_WIDTH
-                        );
-                        continue;
-                    }
-                };
-                // Check bounds before array access (dim * 2 could overflow or exceed span_idx_len)
-                if let Some(dim2) = dim.checked_mul(2) {
-                    if dim2 + 1 < span_idx_len && dim < num_spans {
-                        span_idx[dim2] = start as i64; // start offset
-                        span_idx[dim2 + 1] = (start + width) as i64; // end offset
-                        span_mask[dim] = true;
-                    } else {
-                        log::warn!(
-                            "Span idx access out of bounds: dim={}, dim*2={}, span_idx_len={}, num_spans={}, skipping",
-                            dim, dim2, span_idx_len, num_spans
-                        );
-                    }
-                } else {
-                    log::warn!("Dim * 2 overflow: dim={}, skipping span", dim);
-                }
-            }
-        }
-
-        (span_idx, span_mask)
-    }
-
     /// Decode model output following the GLiNER output layout.
     ///
     /// Expected output shape: [batch, num_words, max_width, num_entity_types]
@@ -1271,7 +1296,7 @@ impl GLiNEROnnx {
                      derivable, assuming {}.",
                     shape_usize[1],
                     num_text_words,
-                    MAX_SPAN_WIDTH
+                    self.span_width
                 );
             }
             decode_span_logits_3d(
@@ -1280,7 +1305,7 @@ impl GLiNEROnnx {
                 num_text_words,
                 entity_types.len(),
                 threshold,
-                MAX_SPAN_WIDTH,
+                self.span_width,
             )
         } else {
             Vec::new()
@@ -1442,7 +1467,7 @@ impl GLiNEROnnx {
 }
 
 #[cfg(feature = "onnx-local")]
-fn gliner_token_ids(config_str: &str) -> Result<(u32, u32)> {
+fn gliner_prompt_config(config_str: &str) -> Result<(u32, u32, usize)> {
     let config_json: serde_json::Value = serde_json::from_str(config_str)
         .map_err(|error| Error::Parse(format!("gliner_config.json: {error}")))?;
     let ent = match config_json.get("class_token_index") {
@@ -1454,7 +1479,17 @@ fn gliner_token_ids(config_str: &str) -> Result<(u32, u32)> {
             .ok_or_else(|| Error::Parse("gliner_config.json: invalid class_token_index".into()))?,
         _ => return Err(Error::Parse("gliner_config.json must be an object".into())),
     };
-    Ok((ent, ent + 1))
+    let width = match config_json.get("max_width") {
+        None => MAX_SPAN_WIDTH,
+        Some(value) => value
+            .as_u64()
+            .and_then(|n| usize::try_from(n).ok())
+            .filter(|&n| n > 0)
+            .ok_or_else(|| {
+                Error::Parse("gliner_config.json: expected a positive max_width".into())
+            })?,
+    };
+    Ok((ent, ent + 1, width))
 }
 
 pub(crate) fn looks_like_company_name(text: &str) -> bool {
@@ -1785,14 +1820,81 @@ mod tests {
     }
 
     #[test]
+    fn prepared_fixtures_load_both_graph_layouts_and_reject_incompatible_assets() -> Result<()> {
+        let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/bughunt7_data");
+        let source = fixture.join("hf_home/hub/models--bh7--gliner-span/snapshots/fixture");
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["tokenizer.json", "gliner_config.json"] {
+            std::fs::copy(source.join(name), dir.path().join(name))?;
+        }
+        assert!(!GLiNEROnnx::local_assets_available(dir.path()));
+        assert!(GLiNEROnnx::new(dir.path().to_str().unwrap())
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("ONNX graph"));
+        let graph = dir.path().join("model.onnx");
+        std::fs::copy(source.join("onnx/model.onnx"), &graph)?;
+        for export in [source.as_path(), dir.path()] {
+            assert!(GLiNEROnnx::local_assets_available(export));
+            let model = GLiNEROnnx::from_local(export)?;
+            let result = model.extract("Call John Smith now", &["person"], 0.5)?;
+            assert_eq!(result.len(), 1);
+            assert_eq!(
+                (result[0].text.as_str(), result[0].start(), result[0].end()),
+                ("John Smith", 5, 15)
+            );
+        }
+        std::fs::copy(fixture.join("bert_cjk/model.onnx"), &graph)?;
+        assert!(GLiNEROnnx::from_local(dir.path())
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("uni-encoder"));
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a prepared FP32 onnx-community/gliner_small-v2.1 in GLINER_MODEL_DIR"]
+    fn prepared_gliner_small_reproduces_pinned_spans() -> Result<()> {
+        let dir = std::path::PathBuf::from(std::env::var_os("GLINER_MODEL_DIR").unwrap());
+        let model = GLiNEROnnx::from_local(&dir)?;
+        assert_eq!(model.artifact_paths().tokenizer, dir.join("tokenizer.json"));
+        let result = model.extract(
+            "I bought Acme Corp. and Google LLC today.",
+            &["product"],
+            0.01,
+        )?;
+        assert_eq!(result.len(), 2);
+        for (entity, (surface, start, end, score)) in result
+            .iter()
+            .zip([("Acme Corp", 9, 18, 0.253), ("Google LLC", 24, 34, 0.358)])
+        {
+            assert_eq!(
+                (
+                    entity.text.as_str(),
+                    entity.entity_type.as_label(),
+                    entity.start(),
+                    entity.end()
+                ),
+                (surface, "PRODUCT", start, end)
+            );
+            assert!((entity.confidence.value() - score).abs() < 0.001);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn malformed_gliner_config_is_an_error() {
-        let error = gliner_token_ids("{").expect_err("malformed config must fail");
+        assert!(gliner_prompt_config(r#"{"max_width":0}"#).is_err());
+        assert_eq!(gliner_prompt_config(r#"{"max_width":1}"#).unwrap().2, 1);
+        let error = gliner_prompt_config("{").expect_err("malformed config must fail");
         assert!(error.to_string().contains("gliner_config.json"));
-        assert!(gliner_token_ids(r#"{"class_token_index":"invalid"}"#).is_err());
-        assert!(gliner_token_ids(r#"{"class_token_index":4294967295}"#).is_err());
+        assert!(gliner_prompt_config(r#"{"class_token_index":"invalid"}"#).is_err());
+        assert!(gliner_prompt_config(r#"{"class_token_index":4294967295}"#).is_err());
         assert_eq!(
-            gliner_token_ids(r#"{"class_token_index":128000}"#).unwrap(),
-            (128000, 128001)
+            gliner_prompt_config(r#"{"class_token_index":128000}"#).unwrap(),
+            (128000, 128001, MAX_SPAN_WIDTH)
         );
     }
 
@@ -1827,38 +1929,17 @@ mod tests {
     }
 
     #[test]
-    fn test_span_tensor_math() {
-        // Verify the span generation algorithm used by make_span_tensors.
-        // We replicate the algorithm here since make_span_tensors requires &self.
-        let num_words: usize = 5;
-        let max_width: usize = MAX_SPAN_WIDTH;
-        let num_spans = num_words.checked_mul(max_width).unwrap();
-
-        assert_eq!(num_spans, 5 * max_width);
-
-        // Count valid spans: sum(min(max_width, num_words - start)) for start 0..num_words
-        // = min(12,5) + min(12,4) + min(12,3) + min(12,2) + min(12,1) = 5+4+3+2+1 = 15
-        let mut valid = 0;
-        for start in 0..num_words {
-            valid += max_width.min(num_words - start);
-        }
-        assert_eq!(valid, 15);
-    }
-
-    #[test]
-    fn test_span_tensor_math_zero_words() {
-        let num_words = 0;
-        let num_spans = num_words * MAX_SPAN_WIDTH;
-        assert_eq!(num_spans, 0);
-    }
-
-    #[test]
-    fn test_span_tensor_math_single_word() {
-        let num_words = 1;
-        let max_width = MAX_SPAN_WIDTH;
-        // Only one valid span: (0, 0)
-        let valid = max_width.min(num_words); // min(12, 1) = 1
-        assert_eq!(valid, 1);
+    fn marker_grid_uses_the_requested_width_and_masks_the_tail() -> Result<()> {
+        assert_eq!(gliner_span_inputs(0, MAX_SPAN_WIDTH)?, (vec![], vec![]));
+        assert_eq!(
+            gliner_span_inputs(3, 1)?,
+            (vec![0, 0, 1, 1, 2, 2], vec![true; 3])
+        );
+        let (pairs, mask) = gliner_span_inputs(3, 2)?;
+        assert_eq!(pairs, [0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 0, 0]);
+        assert_eq!(mask, [true, true, true, true, true, false]);
+        assert!(gliner_span_inputs(2, usize::MAX).is_err());
+        Ok(())
     }
 
     #[test]
@@ -1890,7 +1971,7 @@ mod tests {
 
 #[cfg(test)]
 mod relex_export_tests {
-    use super::RelexEntityExport;
+    use super::LocalGlinerExport;
     use std::fs;
 
     #[test]
@@ -1907,25 +1988,25 @@ mod relex_export_tests {
         fs::write(root.join("model.safetensors"), b"PyTorch only").unwrap();
         fs::write(root.join("tokenizer.json"), b"{}").unwrap();
         fs::write(root.join("gliner_config.json"), b"{}").unwrap();
-        assert!(RelexEntityExport::find(cache, true).is_none());
+        assert!(LocalGlinerExport::find_relex(cache, true).is_none());
 
         fs::create_dir_all(&standalone).unwrap();
         fs::write(standalone.join("model.onnx"), b"graph").unwrap();
         // Incomplete standalone exports cannot borrow unrelated snapshot sidecars.
-        assert!(RelexEntityExport::find(cache, true).is_none());
+        assert!(LocalGlinerExport::find_relex(cache, true).is_none());
         fs::write(root.join("onnx/model.onnx"), b"snapshot graph").unwrap();
-        let files = RelexEntityExport::find(cache, true).unwrap();
+        let files = LocalGlinerExport::find_relex(cache, true).unwrap();
         assert_eq!(files.graph, root.join("onnx/model.onnx"));
         assert_eq!(files.config, root.join("gliner_config.json"));
 
         fs::write(standalone.join("tokenizer.json"), b"{}").unwrap();
         fs::write(standalone.join("gliner_config.json"), b"{}").unwrap();
         fs::write(standalone.join("model_quantized.onnx"), b"quantized").unwrap();
-        let files = RelexEntityExport::find(cache, true).unwrap();
+        let files = LocalGlinerExport::find_relex(cache, true).unwrap();
         assert_eq!(files.graph, standalone.join("model_quantized.onnx"));
         assert_eq!(files.tokenizer, standalone.join("tokenizer.json"));
         assert!(files.quantized);
-        let files = RelexEntityExport::find(cache, false).unwrap();
+        let files = LocalGlinerExport::find_relex(cache, false).unwrap();
         assert_eq!(files.graph, standalone.join("model.onnx"));
         assert!(!files.quantized);
 
@@ -1943,11 +2024,11 @@ mod relex_export_tests {
         }
         // Staged generations do not take precedence until fully published.
         assert_eq!(
-            RelexEntityExport::find(cache, true).unwrap().graph,
+            LocalGlinerExport::find_relex(cache, true).unwrap().graph,
             standalone.join("model_quantized.onnx")
         );
         fs::write(installed.join("current"), digest).unwrap();
-        let files = RelexEntityExport::find(cache, true).unwrap();
+        let files = LocalGlinerExport::find_relex(cache, true).unwrap();
         assert_eq!(files.graph, joint.join("model.onnx"));
         assert_eq!(files.tokenizer, joint.join("tokenizer.json"));
     }
