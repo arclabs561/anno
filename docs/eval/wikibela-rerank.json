@@ -1,0 +1,41 @@
+{
+  "wiki_revision": "82b71b08c596b821e4a44c29a23d1c5fecd8165c",
+  "xlm_revision": "c23d21b0620b635a76227c604d44e43a9f0ee389",
+  "index_vectors": 16470856,
+  "retrieval_receipt_sha256": "94761f81da9a93f24b427e9129aaeabc1472f6784f4ed1ec662ea783339114ae",
+  "chat_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "chat_revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "seed": 42,
+  "threshold": 0,
+  "upstream_revision": "b262dfb77285ea00993af8d453387fd7bf81228b",
+  "runtime": {
+    "torch": "2.8.0+cpu",
+    "transformers": "4.55.4",
+    "accelerate": "1.10.1"
+  },
+  "candidate_qids_in_order": [
+    "Q90",
+    "Q2240381",
+    "Q167646",
+    "Q245546",
+    "Q520621"
+  ],
+  "result": {
+    "doc_id": 14,
+    "start": 5,
+    "end": 10,
+    "text": "Paris",
+    "type": "LOC",
+    "wikidata_id": "Q90",
+    "entity_id": "city"
+  },
+  "reference_qid": "Q90",
+  "metrics": {
+    "mentions": 1,
+    "retrieval_top1_correct": 1,
+    "retrieval_top5_contains_reference": 1,
+    "reference_rank": 1,
+    "reranked_correct": 1,
+    "reranked_nil": 0
+  }
+}

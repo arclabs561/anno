@@ -12,11 +12,30 @@ The smoke test runs `anno mhel retrieve --documents` on a short English source c
 
 The upstream encoder also opens XLM-RoBERTa-large at startup. Its pinned base weights add 2,244,817,354 bytes plus configuration and tokenizer files. The workflow checks for roughly 29.7 GB of available disk after dependency installation and adds working swap if needed. The 28 GiB combined available RAM and swap budget is a provisioning allowance. The index array alone occupies 18.4 GiB. The actual peak depends on allocations in Python, PyTorch and FAISS. [WikiBELA snapshot](https://huggingface.co/sntcristian/WikiBELA/tree/82b71b08c596b821e4a44c29a23d1c5fecd8165c) · [Retriever implementation](https://github.com/sntcristian/MHEL-LLAMO/blob/b262dfb77285ea00993af8d453387fd7bf81228b/src/retriever.py) · [XLM-RoBERTa-large snapshot](https://huggingface.co/FacebookAI/xlm-roberta-large/tree/c23d21b0620b635a76227c604d44e43a9f0ee389)
 
-The hosted workflow runs on pushes that change the retriever or this smoke test on main and release branches. It also supports manual dispatch. The job fetches the complete index into runner scratch space. Keeping the 25.3 GB release out of the shared Actions cache leaves room for the smaller checkpoints used on pull requests. A disposable Ubuntu runner removes unused preinstalled SDKs, builds the local CLI, installs the authors' Python 3.10 environment with CPU PyTorch and FAISS, checks capacity, verifies each asset, then runs the pinned models offline. Only the small JSON receipt is uploaded. [Workflow](../../../.github/workflows/wikibela-retrieval.yml)
+The hosted workflow runs on pushes that change the retriever or this smoke test on main and release branches. It also supports manual dispatch. The job fetches the complete index into runner scratch space. Keeping the 25.3 GB release out of the shared Actions cache leaves room for the smaller checkpoints used on pull requests. A disposable Ubuntu runner removes unused preinstalled SDKs, builds the local CLI, installs the authors' Python 3.10 environment with CPU PyTorch and FAISS, checks capacity, verifies each asset, then runs the pinned models offline. The job uploads the retrieval and reranking receipts. [Workflow](../../../.github/workflows/wikibela-retrieval.yml)
 
 For a machine with the Python environment and pinned MHEL source already installed, place the checkout at `$work/mhel`, activate the environment and run the following. The capacity probe prints the additional GiB of swap needed for the provisioning allowance. Use an absolute path for a locally built CLI.
 
 ~~~sh
 python scripts/qa/wikibela/smoke.py budget "$work"
 HF_HUB_OFFLINE=1 python scripts/qa/wikibela/smoke.py lookup "$work" --anno "$anno"
+~~~
+
+## Pass retrieved candidates to the chat model
+
+The hosted workflow feeds the lookup receipt from the current job to the MHEL reranker. The runner preserves the five retrieved candidate IDs, scores, descriptions and order. A score threshold of zero forces the authors’ chat prompt path for this mention. The reference answer enters only after inference. The workflow caches the small chat checkpoint by publisher revision and rechecks its file hashes on every run. The full WikiBELA index is downloaded explicitly. Both the retrieval and final-link results appear in the uploaded receipts.
+
+The same step can run locally from the saved full-index receipt. Use the pinned MHEL checkout and a separate Python environment with CPU PyTorch 2.8.0, Transformers 4.55.4 and Accelerate 1.10.1. The script prepares the pinned SmolLM2-135M-Instruct checkpoint (269 MB of weights) and checks its publisher hashes. The CPU replay uses two threads and sampling seed 42.
+
+~~~sh
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 HF_HUB_OFFLINE=1 python scripts/qa/wikibela/rerank.py \
+  --lookup-receipt docs/eval/wikibela-full-lookup.json --upstream "$work/mhel" \
+  --model-dir "$work/smollm2-135m" --anno "$anno"
+~~~
+
+For the ten-mention historical test, include `test_data/HIPE_FR` and `results/HIPE_FR` in the upstream checkout. The script uses the authors’ released French retrieval candidates for each sampled occurrence and scores the chat model against the independent annotations. Source passages and individual model completions stay outside this repository.
+
+~~~sh
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 HF_HUB_OFFLINE=1 python scripts/qa/wikibela/published_panel.py \
+  --upstream "$work/mhel" --model-dir "$work/smollm2-135m" --anno "$anno"
 ~~~

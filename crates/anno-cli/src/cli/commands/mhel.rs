@@ -67,6 +67,9 @@ enum Stage {
         /// Accept the top retrieval result above this score. Zero prompts on every mention.
         #[arg(long, default_value_t = 0.)]
         threshold: f64,
+        /// Seed sampled chat completions for replay with the same runtime and device.
+        #[arg(long)]
+        seed: Option<u32>,
     },
     /// Import a published or previously generated output.csv. Writes source-aligned JSONL.
     Import {
@@ -99,12 +102,16 @@ pub fn run(args: MhelArgs) -> Result<(), CliError> {
             candidates,
             top_k,
             threshold,
+            seed,
         } => {
             cmd.arg("rerank").arg(upstream).arg(model_dir);
             input.append(&mut cmd);
             cmd.arg(candidates)
                 .arg(top_k.to_string())
                 .arg(threshold.to_string());
+            if let Some(seed) = seed {
+                cmd.arg(seed.to_string());
+            }
         }
         Stage::Import {
             dataset,

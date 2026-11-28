@@ -92,10 +92,7 @@ def run_lookup(work, anno):
         header = file.read(45)
     if struct.unpack_from("<4sIQ", header) != (b"IxFI", 300, 16470856):
         raise ValueError("unexpected released FAISS index header")
-    source = {"id": 14, "language": "en", "text": "📰 In Paris, the French government met.",
-              "entities": [{"id": "city", "type": "LOC", "mentions": [{"start": 5, "end": 10}]}]}
-    sourcefile = work / "source.json"
-    sourcefile.write_text(json.dumps([source]))
+    sourcefile = Path(__file__).resolve().with_name("source.json")
     command = [anno, "mhel", "retrieve", "--python", sys.executable, "--upstream", work / "mhel",
                "--model-dir", model, "--documents", sourcefile, "--device", "cpu", "--top-k", "5"]
     # The pinned upstream encoder asks for xlm-roberta-large by relative name.
