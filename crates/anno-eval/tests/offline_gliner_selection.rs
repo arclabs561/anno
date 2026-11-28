@@ -71,6 +71,7 @@ fn offline_matrix_selects_prepared_models_and_reports_explicit_failures() {
     // This integration executable has a single test and its own temporary Hub cache.
     env::set_var("HF_HOME", root.join("hf"));
     env::set_var("ANNO_NO_DOWNLOADS", "1");
+    env::remove_var("GLINER_MODEL_DIR");
     env::remove_var("NUNER_MODEL_PATH");
     assert_eq!(
         anno::StackedNER::default().layer_names(),
@@ -103,6 +104,43 @@ fn offline_matrix_selects_prepared_models_and_reports_explicit_failures() {
     let gliner = warm.iter().find(|r| r["backend"] == "gliner_onnx").unwrap();
     assert_eq!(gliner["hard_junk"], false);
     assert!(gliner["primary_f1"].is_number());
+
+    // An explicit directory takes precedence even with a usable default snapshot.
+    let missing = root.join("unprepared");
+    env::set_var("GLINER_MODEL_DIR", &missing);
+    assert_eq!(automatic().len(), 1);
+    let fixed = outcomes("--fixed-backend", "gliner_onnx");
+    assert_eq!(fixed.len(), 1);
+    assert_eq!(fixed[0]["hard_junk"], true);
+    assert!(fixed[0]["primary_f1"].is_null());
+
+    use anno_eval::eval::backend_factory::BackendFactory;
+    for alias in ["gliner", "gliner_onnx", "GLiNEROnnx"] {
+        assert!(BackendFactory::create(alias).is_err());
+        assert!(BackendFactory::create_with_provenance(alias).is_err());
+    }
+    env::set_var("GLINER_MODEL_DIR", &fixture);
+    let local = outcomes("--fixed-backend", "gliner_onnx");
+    assert_eq!(local.len(), 1);
+    assert_eq!(local[0]["hard_junk"], false);
+    assert!(local[0]["primary_f1"].is_number());
+    for alias in ["gliner", "gliner_onnx", "GLiNEROnnx"] {
+        let (_, receipt) = BackendFactory::create_with_provenance(alias).unwrap();
+        let artifacts = receipt.model_artifacts.unwrap();
+        assert_eq!(artifacts.model_id, fixture.to_str().unwrap());
+        assert_eq!(artifacts.files.len(), 3);
+        for (role, path) in [
+            ("graph", "onnx/model.onnx"),
+            ("config", "gliner_config.json"),
+            ("tokenizer", "tokenizer.json"),
+        ] {
+            assert!(artifacts
+                .files
+                .iter()
+                .any(|file| file.role == role && file.path == fixture.join(path)));
+        }
+    }
+    env::remove_var("GLINER_MODEL_DIR");
 
     // The public default stack must execute the prepared ML layer, too. Its
     // fallback layers can recognize names even if model discovery regresses.
@@ -260,6 +298,7 @@ fn offline_matrix_selects_prepared_models_and_reports_explicit_failures() {
     // This exercises the preflight alone without fetching weights.
     env::set_var("HF_HOME", root.join("empty"));
     env::remove_var("ANNO_NO_DOWNLOADS");
+    #[cfg(feature = "onnx")]
     assert!(anno::GLiNEROnnx::hub_assets_available(
         anno::DEFAULT_GLINER_MODEL
     ));
@@ -268,6 +307,7 @@ fn offline_matrix_selects_prepared_models_and_reports_explicit_failures() {
         anno::DEFAULT_W2NER_MODEL,
         false
     ));
+    #[cfg(feature = "onnx")]
     assert!(W2NER::model_files_available(
         anno::DEFAULT_W2NER_MODEL,
         true

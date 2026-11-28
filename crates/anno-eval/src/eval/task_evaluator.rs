@@ -1734,15 +1734,20 @@ impl TaskEvaluator {
             // This avoids the need to share state across threads while still caching per thread
             // Using CachedBackend enum instead of Box<dyn Any> to avoid downcast issues
             thread_local! {
-                // Store (normalized_name, backend_name_used_for_creation, backend, receipt).
+                // Store the backend name and local checkpoint so a new evaluation can select a different export.
                 // Hashes belong to construction, so warm cache hits clone this receipt.
                 // Using enum instead of Box<dyn Any> for type safety
-                static THREAD_CACHED_BACKEND: RefCell<Option<(String, String, CachedBackend, BackendConstructionReceipt)>> = const { RefCell::new(None) };
+                static THREAD_CACHED_BACKEND: RefCell<Option<(String, Option<std::ffi::OsString>, CachedBackend, BackendConstructionReceipt)>> = const { RefCell::new(None) };
             }
 
             // Normalize backend name to lowercase for consistent caching
             let backend_name_normalized = backend_name.to_lowercase();
             let backend_name_arc = Arc::new(backend_name_normalized);
+            let gliner_model_dir = if backend_name_arc.as_str() == "gliner_onnx" {
+                std::env::var_os("GLINER_MODEL_DIR")
+            } else {
+                None
+            };
             let mapped_labels_arc = Arc::new(mapped_labels.clone());
             let is_zero_shot_flag = is_zero_shot;
             let observed_construction_receipts = Arc::new(Mutex::new(Vec::new()));
@@ -1780,8 +1785,8 @@ impl TaskEvaluator {
                             let mut cached = cache.borrow_mut();
                             // Check if we have a cached backend for this backend_name (case-insensitive)
                             let backend_name_lower = backend_name_arc.as_str().to_lowercase();
-                            if let Some((ref cached_name, ref _creation_name, ref backend, ref receipt)) = *cached {
-                                if cached_name.to_lowercase() == backend_name_lower {
+                            if let Some((ref cached_name, ref cached_dir, ref backend, ref receipt)) = *cached {
+                                if cached_name.to_lowercase() == backend_name_lower && *cached_dir == gliner_model_dir {
                                     observe_construction_receipt(
                                         &observed_construction_receipts,
                                         receipt,
@@ -1795,7 +1800,6 @@ impl TaskEvaluator {
                                 }
                             }
                             // Create and cache new backend for this thread
-                            let creation_name = backend_name_arc.as_str().to_string();
                             match Self::create_zero_shot_backend(backend_name_arc.as_str()) {
                                 Ok(new_backend) => {
                                     let receipt = Self::cached_backend_construction_receipt(&new_backend);
@@ -1808,8 +1812,7 @@ impl TaskEvaluator {
                                         &text,
                                         &mapped_labels_arc,
                                     );
-                                    // Store normalized (lowercase) name for matching, and creation name for reference
-                                    *cached = Some((backend_name_lower, creation_name, new_backend, receipt));
+                                    *cached = Some((backend_name_lower, gliner_model_dir.clone(), new_backend, receipt));
                                     result
                                 }
                                 Err(e) => Err(e),
@@ -2367,9 +2370,7 @@ impl TaskEvaluator {
             )),
             #[cfg(feature = "onnx-local")]
             "gliner_onnx" | "gliner" => {
-                use crate::DEFAULT_GLINER_MODEL;
-                use anno::backends::gliner_onnx::GLiNEROnnx;
-                let gliner = GLiNEROnnx::new(DEFAULT_GLINER_MODEL)?;
+                let gliner = BackendFactory::load_gliner_onnx()?;
                 Ok(CachedBackend::GLiNEROnnx(gliner))
             }
             #[cfg(not(feature = "onnx-local"))]
@@ -2455,9 +2456,7 @@ impl TaskEvaluator {
             "gliner_onnx" | "gliner" => {
                 #[cfg(feature = "onnx-local")]
                 {
-                    use crate::DEFAULT_GLINER_MODEL;
-                    use anno::backends::gliner_onnx::GLiNEROnnx;
-                    let gliner = GLiNEROnnx::new(DEFAULT_GLINER_MODEL)?;
+                    let gliner = BackendFactory::load_gliner_onnx()?;
                     let construction_receipt = Self::gliner_onnx_construction_receipt(&gliner);
                     Ok(CachedBackendAny {
                         backend: Box::new(gliner),
