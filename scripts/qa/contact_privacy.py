@@ -14,6 +14,7 @@ import tempfile
 DATA_REVISION = "252232ac29669beeb99cb6474eeb2736761be508"
 DATA_SHA256 = "754f562ce9c3c5b7b663f1ba6127c38a31d93f5631d38364341cb727936234c6"
 PANEL_SHA256 = "7e7236d30e42fdaadf6e4adaab9f70055535999c93c8145bba70ed4fc9e5ae87"
+BOUNDARY_PANEL_SHA256 = "53293282f921d8c6aa6828605d0752eacda031037d408d7abadca81ebed56dd6"
 MODEL_REVISION = "e594898629d452e8311796f5f329c7edbeda907c"
 MANIFEST_SHA256 = "457d8e3e252cf09f1f2c6a926a696c8c2094afd00a8deaa8e0d32367bd6fdca6"
 CONTACT_LABELS = {
@@ -26,7 +27,7 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def select_panel(data):
+def select_panel(data, *, boundary_followup=False, remaining_cjk=False):
     if sha256(data) != DATA_SHA256:
         raise ValueError("unexpected REDACT file digest")
     rows = json.loads(data)
@@ -41,20 +42,34 @@ def select_panel(data):
     for indices in locales.values():
         earlier = sorted(indices, key=lambda i: sha256(str(rows[i]["record_id"]).encode()))[:3]
         seen.update(rows[i]["text"] for i in earlier)
-    selected = []
-    for locale in sorted(locales):
-        ranked = sorted(locales[locale], key=lambda i: sha256(f"anno-contact-default-v1/{i}".encode()))
-        count = 0
-        for i in ranked:
-            text = rows[i]["text"]
-            if text not in seen:
-                selected.append(i)
-                seen.add(text)
-                count += 1
-                if count == 2:
-                    break
+    def choose(salt):
+        selected = []
+        for locale in sorted(locales):
+            ranked = sorted(locales[locale], key=lambda i: sha256(f"{salt}/{i}".encode()))
+            count = 0
+            for i in ranked:
+                text = rows[i]["text"]
+                if text not in seen:
+                    selected.append(i)
+                    seen.add(text)
+                    count += 1
+                    if count == 2:
+                        break
+        return selected
+
+    selected = choose("anno-contact-default-v1")
     if sha256(json.dumps(selected).encode()) != PANEL_SHA256:
         raise ValueError("ordered panel fingerprint differs from the frozen cohort")
+    if boundary_followup or remaining_cjk:
+        selected = choose("anno-contact-boundaries-v1")
+        if sha256(json.dumps(selected).encode()) != BOUNDARY_PANEL_SHA256:
+            raise ValueError("ordered contact boundary cohort differs from the frozen selection")
+    if remaining_cjk:
+        selected = []
+        for i, row in enumerate(rows):
+            if row["axes"]["language"] in {"JA", "KO", "ZH_CN", "ZH_TW"} and row["text"] not in seen:
+                selected.append(i)
+                seen.add(row["text"])
     return [rows[i] for i in selected]
 
 
@@ -108,25 +123,34 @@ def score(gold, found):
     )
 
 
-def replay(index, row, routes):
-    text = row["text"]
-    gold = set()
+def reference_spans(row):
+    spans = set()
     for entity in row["entities"]:
         if entity["disclosed"] and entity["entity_type"] in CONTACT_LABELS:
             start, end = entity["start"], entity["end"]
-            if text[start:end] != entity["entity_string"]:
-                raise ValueError(f"invalid gold offsets at cohort position {index}")
-            gold.add((start, end))
+            if row["text"][start:end] != entity["entity_string"]:
+                raise ValueError("invalid source offsets in a disclosed contact annotation")
+            spans.add((start, end))
+    return spans
+
+
+def privacy_action(cli, env, text, action):
+    result = subprocess.run(
+        [cli, "--color", "never", "privacy", "--types", "CONTACT", "--action", action, "--text=" + text],
+        env=env, capture_output=True, text=True, encoding="utf-8", timeout=180,
+    )
+    if result.returncode or "prepared GLiNER2-PII failed" in result.stderr:
+        raise RuntimeError(f"{cli.name} failed during the CONTACT {action} action")
+    return result.stdout
+
+
+def replay(index, row, routes):
+    text = row["text"]
+    gold = reference_spans(row)
 
     def run(route, action):
         cli, env = routes[route]
-        proc = subprocess.run(
-            [cli, "--color", "never", "privacy", "--types", "CONTACT", "--action", action, "--text=" + text],
-            env=env, capture_output=True, text=True, encoding="utf-8", timeout=180,
-        )
-        if proc.returncode or "prepared GLiNER2-PII failed" in proc.stderr:
-            raise RuntimeError(f"{route} {action} failed at cohort position {index}")
-        return proc.stdout
+        return privacy_action(cli, env, text, action)
 
     spans = {name: report_spans(run(name, "report"), len(text)) for name in routes}
     scores = {name: score(gold, found) for name, found in spans.items()}

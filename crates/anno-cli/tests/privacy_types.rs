@@ -260,7 +260,7 @@ fn implicit_contact_without_prepared_weights_keeps_rules_and_context() {
             "--action",
             "redact",
             "--text",
-            "✉ 123-45-6789@example.org END, reference 123-45-6789",
+            "✉ 123-45-6789@example.org END, reference 123-45-6789. 收件人first.last@example.org。",
         ])
         .env("HF_HOME", dir.path().join("empty-cache"))
         .env("GLINER2_PII_MODEL_DIR", dir.path().join("missing"))
@@ -274,6 +274,6 @@ fn implicit_contact_without_prepared_weights_keeps_rules_and_context() {
     );
     assert_eq!(
         String::from_utf8(result.stdout).unwrap().trim_end(),
-        "✉ [CONTACT_1] END, reference 123-45-6789"
+        "✉ [CONTACT_2] END, reference 123-45-6789. 收件人[CONTACT_1]。"
     );
 }

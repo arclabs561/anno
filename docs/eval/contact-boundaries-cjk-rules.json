@@ -1,0 +1,44 @@
+{
+  "cohort": "All distinct remaining JA, KO, ZH_CN and ZH_TW texts in source order, all lengths",
+  "dataset_sha256": "754f562ce9c3c5b7b663f1ba6127c38a31d93f5631d38364341cb727936234c6",
+  "documents": 132,
+  "locales": 4,
+  "median_report_seconds_including_process_and_model_load": {
+    "fallback_after": 0.469,
+    "fallback_before": 0.494
+  },
+  "metrics": {
+    "fallback_after": {
+      "entirely_missed": 90,
+      "fn": 100,
+      "fp": 29,
+      "fully_masked": 261,
+      "masked_contact_characters": 6242,
+      "masked_noncontact_characters": 305,
+      "partially_masked": 10,
+      "redact_output_checks": 23,
+      "tp": 261,
+      "unmasked_contact_characters": 1196
+    },
+    "fallback_before": {
+      "entirely_missed": 104,
+      "fn": 120,
+      "fp": 35,
+      "fully_masked": 241,
+      "masked_contact_characters": 5918,
+      "masked_noncontact_characters": 305,
+      "partially_masked": 16,
+      "redact_output_checks": 14,
+      "tp": 241,
+      "unmasked_contact_characters": 1520
+    }
+  },
+  "paired_documents": {
+    "fallback": {
+      "changed_mask": 10,
+      "previous_mask_preserved": 132
+    }
+  },
+  "panel_texts_sha256": "05be92aa3a04c4ff6466c4d0449ca657d2e1ec4cb78633886d82d820ab76cb81",
+  "parallel_documents": 2
+}
