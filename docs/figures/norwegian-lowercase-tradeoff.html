@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How many places does each review budget recover?</title>
+<style>body {
+  max-width: 76rem;
+  margin: 1rem auto;
+  padding: 0 1rem;
+  color: #183541;
+  background: white;
+  font: 1rem/1.45 "DejaVu Sans", sans-serif;
+}
+svg { display: block; width: 100%; height: auto; }
+table { border-collapse: collapse; width: 100%; margin: 1.5rem 0; font-variant-numeric: tabular-nums; }
+caption { text-align: left; font-size: 1.25rem; font-weight: 700; margin-bottom: .5rem; }
+td, th { padding: .45rem .6rem; text-align: left; vertical-align: top; border-bottom: 1px solid #d5e0e2; }
+thead th { color: #456371; }
+.scroll { overflow-x: auto; overflow-wrap: anywhere; }
+.operating-points .mobile-intro { display: none; }
+.operating-points caption span { font-size: .95rem; font-weight: normal; }
+main:has(.operating-points) > svg { max-width: 44rem; }
+@media (max-width: 56rem) {
+  main:has(.operating-points) > svg { display: none; }
+  .operating-points .mobile-intro { display: block; }
+  .operating-points h1 { font-size: 1.6rem; line-height: 1.2; }
+  .operating-points table, .operating-points tbody, .operating-points caption { display: block; }
+  .operating-points thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .operating-points tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: .5rem 0; border-top: 1px solid #cddada;
+  }
+  .operating-points td, .operating-points th { border: 0; padding: .25rem .2rem; overflow-wrap: anywhere; }
+  .operating-points th[scope=row] { grid-column: 1 / -1; color: #005f57; font-size: 1.05rem; }
+  .operating-points td::before { content: attr(data-label); display: block; font-size: .85rem; color: #405963; }
+}
+
+.overlap-report .mobile-intro { display: none; }
+.overlap-report summary { cursor: pointer; font-weight: bold; }
+.overlap-report td { white-space: nowrap; }
+.overlap-report thead th { overflow-wrap: normal; }
+main:has(.overlap-report) > svg { max-width: 42rem; }
+@media (max-width: 48rem) {
+  main:has(.overlap-report) > svg { display: none; }
+  .overlap-report .mobile-intro { display: block; font-size: 1.4rem; line-height: 1.2; }
+  .overlap-report table, .overlap-report tbody, .overlap-report caption { display: block; }
+  .overlap-report caption { font-size: 1.1rem; }
+  .overlap-report thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .overlap-report tbody tr { display: block; padding: .45rem 0; border-top: 1px solid #cddada; }
+  .overlap-report th[scope=row] {
+    display: block; padding: .1rem .2rem .25rem; border: 0; color: #005f57; overflow-wrap: anywhere;
+  }
+  .overlap-report td {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+    column-gap: .5rem; padding: .12rem .2rem; border: 0;
+  }
+  .overlap-report td::before {
+    content: attr(data-label); flex: 1 0 6rem; color: #405963; font-size: .9rem; white-space: normal;
+  }
+}
+
+@media (min-width: 36rem) and (max-width: 48rem) {
+  .overlap-report tbody {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.25rem;
+  }
+}
+
+.errors-report { overflow-wrap: anywhere; }
+.errors-report table { table-layout: fixed; }
+.errors-report .mobile-intro { display: none; }
+main:has(.errors-report) > svg { max-width: 36rem; }
+@media (max-width: 40rem) {
+  main:has(.errors-report) > svg { display: none; }
+  .errors-report .mobile-intro { display: block; font-size: 1.5rem; line-height: 1.2; }
+  .errors-report td, .errors-report th { padding: .4rem .2rem; overflow-wrap: anywhere; }
+  .errors-report caption { font-size: 1.15rem; }
+  .errors-report .gold-labels, .errors-report .gold-labels tbody, .errors-report .gold-labels caption { display: block; }
+  .errors-report .gold-labels thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .errors-report .gold-labels tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid #cddada; padding: .3rem 0;
+  }
+  .errors-report .gold-labels td, .errors-report .gold-labels th { border: 0; }
+  .errors-report .gold-labels th[scope=row] { color: #005f57; font-size: 1.1rem; }
+  .errors-report .gold-labels td::before { display: block; content: attr(data-label); color: #456371; font-size: .85rem; }
+}
+</style>
+</head><body><main><svg xmlns="http://www.w3.org/2000/svg" width="560" height="987" viewBox="0 0 560 987" role="img" aria-labelledby="chart-title chart-desc">
+<title id="chart-title">How many places does each review budget recover?</title><desc id="chart-desc">Horizontal position counts all suggestions sent to review. Rates are per 100 requests. Settings with identical counts share a mark. MASSIVE nb-NO test · Exact place slots. Other places may be unmarked. has 2,974 requests and 280 gold items. Raw dictionary has 211 correct, 157 unmatched, and 368 total suggestions. Majority dictionary · 0 unseen has 170 correct, 32 unmatched, and 202 total suggestions. SSB municipalities has 79 correct, 39 unmatched, and 118 total suggestions. Stock NuNER has 229 correct, 405 unmatched, and 634 total suggestions. NuNER score ≥ 0.90 has 203 correct, 95 unmatched, and 298 total suggestions. NuNER top 200 · 25 unseen has 162 correct, 38 unmatched, and 200 total suggestions. </desc>
+<style>text{font-family:"DejaVu Sans",sans-serif;fill:#183541;font-size:15px}.heading{font-size:24px;font-weight:700}.cohort{font-size:20px;font-weight:700}.scope,.counts,.axis{fill:#405963}.label,.axis-title{font-weight:700}.axis{font-size:16px}.grid,.rule{fill:none;stroke:#d8e2e3}.frontier{fill:none;stroke:#41877f;stroke-width:2}.optimal{fill:#006867;stroke:white;stroke-width:1.4}.dominated{fill:white;stroke:#425b63;stroke-width:1.6}.leader{fill:none;stroke:#9aaeb0;stroke-width:.9}</style>
+<rect width="560" height="987" fill="white"/><text x="18" y="31" class="heading">How many places does each</text>
+<text x="18" y="59" class="heading">review budget recover?</text>
+<text x="18" y="87" class="scope">Horizontal position counts all suggestions sent to review.</text>
+<text x="18" y="106" class="scope">Rates are per 100 requests.</text>
+<text x="18" y="125" class="scope">Filled points give the most correct matches at or below the</text>
+<text x="18" y="144" class="scope">stated budget.</text>
+<path d="M18 170H542" class="rule"/>
+<text x="18" y="196" class="cohort">MASSIVE nb-NO test · Exact place</text>
+<text x="18" y="219" class="cohort">slots. Other places may be unmarked.</text>
+<text x="18" y="242" class="scope">2,974 requests · 280 gold</text>
+<text x="69" y="273" class="axis-title">Correct / 100</text>
+<path d="M69 923.00H299" class="grid"/><text x="62" y="928.00" text-anchor="end" class="axis">0</text>
+<path d="M69 764.00H299" class="grid"/><text x="62" y="769.00" text-anchor="end" class="axis">2</text>
+<path d="M69 605.00H299" class="grid"/><text x="62" y="610.00" text-anchor="end" class="axis">4</text>
+<path d="M69 446.00H299" class="grid"/><text x="62" y="451.00" text-anchor="end" class="axis">6</text>
+<path d="M69 287.00H299" class="grid"/><text x="62" y="292.00" text-anchor="end" class="axis">8</text>
+<path d="M69.00 287V923" class="grid"/><text x="69.00" y="942" text-anchor="middle" class="axis">0</text>
+<path d="M145.67 287V923" class="grid"/><text x="145.67" y="942" text-anchor="middle" class="axis">10</text>
+<path d="M222.33 287V923" class="grid"/><text x="222.33" y="942" text-anchor="middle" class="axis">20</text>
+<path d="M299.00 287V923" class="grid"/><text x="299.00" y="942" text-anchor="middle" class="axis">30</text>
+<text x="299" y="963" text-anchor="end" class="axis-title">Suggestions / 100</text>
+<path d="M99.42 711.82H120.56V489.95H121.07V468.56H145.82V380.35H163.87V358.96H232.44V310.84H299" class="frontier"/>
+<path d="M232.44 310.84L320 296" class="leader"/>
+<text x="325" y="300" class="label">Stock NuNER</text>
+<text x="325" y="318" class="counts">229 correct · 405</text>
+<text x="325" y="336" class="counts">unmatched</text>
+<text x="325" y="354" class="counts">634 suggestions · 81.8%</text>
+<text x="325" y="372" class="counts">recall</text>
+<path d="M163.87 358.96L320 396" class="leader"/>
+<text x="325" y="400" class="label">Raw dictionary</text>
+<text x="325" y="418" class="counts">211 correct · 157</text>
+<text x="325" y="436" class="counts">unmatched</text>
+<text x="325" y="454" class="counts">368 suggestions · 75.4%</text>
+<text x="325" y="472" class="counts">recall</text>
+<path d="M145.82 380.35L320 496" class="leader"/>
+<text x="325" y="500" class="label">NuNER score ≥ 0.90</text>
+<text x="325" y="518" class="counts">203 correct · 95</text>
+<text x="325" y="536" class="counts">unmatched</text>
+<text x="325" y="554" class="counts">298 suggestions · 72.5%</text>
+<text x="325" y="572" class="counts">recall</text>
+<path d="M121.07 468.56L320 596" class="leader"/>
+<text x="325" y="600" class="label">Majority dictionary · 0</text>
+<text x="325" y="618" class="label">unseen</text>
+<text x="325" y="636" class="counts">170 correct · 32</text>
+<text x="325" y="654" class="counts">unmatched</text>
+<text x="325" y="672" class="counts">202 suggestions · 60.7%</text>
+<text x="325" y="690" class="counts">recall</text>
+<path d="M120.56 489.95L320 714" class="leader"/>
+<text x="325" y="718" class="label">NuNER top 200 · 25</text>
+<text x="325" y="736" class="label">unseen</text>
+<text x="325" y="754" class="counts">162 correct · 38</text>
+<text x="325" y="772" class="counts">unmatched</text>
+<text x="325" y="790" class="counts">200 suggestions · 57.9%</text>
+<text x="325" y="808" class="counts">recall</text>
+<path d="M99.42 711.82L320 832" class="leader"/>
+<text x="325" y="836" class="label">SSB municipalities</text>
+<text x="325" y="854" class="counts">79 correct · 39</text>
+<text x="325" y="872" class="counts">unmatched</text>
+<text x="325" y="890" class="counts">118 suggestions · 28.2%</text>
+<text x="325" y="908" class="counts">recall</text>
+<g><title>Stock NuNER · 229 correct · 405 unmatched</title><circle cx="232.44" cy="310.84" r="4.5" class="optimal"/></g>
+<g><title>Raw dictionary · 211 correct · 157 unmatched</title><circle cx="163.87" cy="358.96" r="4.5" class="optimal"/></g>
+<g><title>NuNER score ≥ 0.90 · 203 correct · 95 unmatched</title><circle cx="145.82" cy="380.35" r="4.5" class="optimal"/></g>
+<g><title>Majority dictionary · 0 unseen · 170 correct · 32 unmatched</title><circle cx="121.07" cy="468.56" r="4.5" class="optimal"/></g>
+<g><title>NuNER top 200 · 25 unseen · 162 correct · 38 unmatched</title><circle cx="120.56" cy="489.95" r="4.5" class="optimal"/></g>
+<g><title>SSB municipalities · 79 correct · 39 unmatched</title><circle cx="99.42" cy="711.82" r="4.5" class="optimal"/></g>
+</svg>
+<div class="scroll"><section class="operating-points"><header class="mobile-intro"><h1>How many places does each review budget recover?</h1><p>Horizontal position counts all suggestions sent to review. Filled points identify the greatest correct count observed at or below that budget.</p></header><table><caption>MASSIVE nb-NO test · Exact place slots. Other places may be unmarked. <span>· 2,974 requests · 280 gold</span></caption><thead><tr><th scope="col">Setting</th><th scope="col">Suggestions</th><th scope="col">Correct</th><th scope="col">Unmatched</th><th scope="col">Correct / 100</th><th scope="col">Unmatched / 100</th><th scope="col">Recall</th><th scope="col">On frontier</th></tr></thead><tbody><tr><th scope="row">Raw dictionary</th><td data-label="Suggestions">368</td><td data-label="Correct">211</td><td data-label="Unmatched">157</td><td data-label="Correct / 100">7.095</td><td data-label="Unmatched / 100">5.279</td><td data-label="Recall">75.4%</td><td data-label="On frontier">Yes</td></tr><tr><th scope="row">Majority dictionary · 0 unseen</th><td data-label="Suggestions">202</td><td data-label="Correct">170</td><td data-label="Unmatched">32</td><td data-label="Correct / 100">5.716</td><td data-label="Unmatched / 100">1.076</td><td data-label="Recall">60.7%</td><td data-label="On frontier">Yes</td></tr><tr><th scope="row">SSB municipalities</th><td data-label="Suggestions">118</td><td data-label="Correct">79</td><td data-label="Unmatched">39</td><td data-label="Correct / 100">2.656</td><td data-label="Unmatched / 100">1.311</td><td data-label="Recall">28.2%</td><td data-label="On frontier">Yes</td></tr><tr><th scope="row">Stock NuNER</th><td data-label="Suggestions">634</td><td data-label="Correct">229</td><td data-label="Unmatched">405</td><td data-label="Correct / 100">7.700</td><td data-label="Unmatched / 100">13.618</td><td data-label="Recall">81.8%</td><td data-label="On frontier">Yes</td></tr><tr><th scope="row">NuNER score ≥ 0.90</th><td data-label="Suggestions">298</td><td data-label="Correct">203</td><td data-label="Unmatched">95</td><td data-label="Correct / 100">6.826</td><td data-label="Unmatched / 100">3.194</td><td data-label="Recall">72.5%</td><td data-label="On frontier">Yes</td></tr><tr><th scope="row">NuNER top 200 · 25 unseen</th><td data-label="Suggestions">200</td><td data-label="Correct">162</td><td data-label="Unmatched">38</td><td data-label="Correct / 100">5.447</td><td data-label="Unmatched / 100">1.278</td><td data-label="Recall">57.9%</td><td data-label="On frontier">Yes</td></tr></tbody></table></section></div></main></body></html>

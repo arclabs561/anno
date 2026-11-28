@@ -184,6 +184,10 @@ jobs:
           cmp "$RUNNER_TEMP/vira-majority-paired.json" docs/eval/vira-majority-paired.json
           python3 scripts/qa/norne_source_paired.py --output "$RUNNER_TEMP/norne-source-paired.json"
           cmp "$RUNNER_TEMP/norne-source-paired.json" docs/eval/norne-source-paired.json
+          python3 scripts/qa/norwegian_lowercase_tradeoff.py --output "$RUNNER_TEMP/norwegian-lowercase-tradeoff.json"
+          cmp "$RUNNER_TEMP/norwegian-lowercase-tradeoff.json" docs/eval/norwegian-lowercase-tradeoff.json
+          python3 scripts/qa/norwegian_routing_paired.py --output "$RUNNER_TEMP/norwegian-routing-paired.json"
+          cmp "$RUNNER_TEMP/norwegian-routing-paired.json" docs/eval/norwegian-routing-paired.json
           python3 -m unittest discover -s scripts/qa -p 'test_*norne*.py'
           for pattern in 'test_crossre_prompt*.py' 'test_*nuner*.py' test_native_gap_link_retention.py test_offline_native_cache.py 'test_agcner*.py' test_s3_destinations.py test_cache_source_evidence.py 'test_*vira*.py' 'test_*english_ner_source_replay.py' 'test_pack_*.py'; do
             python3 -m unittest discover -s scripts/qa -p "$pattern"
@@ -236,6 +240,8 @@ jobs:
           python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["matched_ids"] == 1 and d["datasets"][0]["records"]' "$RUNNER_TEMP/scored.json"
           "$target/debug/anno" viz render wikigold-routing-paired -o "$RUNNER_TEMP/named.html"
           cmp "$RUNNER_TEMP/named.html" wikigold-routing-paired.html
+          "$target/debug/anno" viz list --dataset MASSIVE --json > "$RUNNER_TEMP/assistant-figures.json"
+          python3 -c 'import json,sys; studies=json.load(open(sys.argv[1])); assert {"norwegian-lowercase-tradeoff", "norwegian-routing-paired"} <= {s["id"] for s in studies}' "$RUNNER_TEMP/assistant-figures.json"
       - name: Read the native reports at phone and documentation widths
         run: uv run --python 3.12 --with playwright==1.62.0 python scripts/qa/check_native_figure_layout.py "$RUNNER_TEMP/dataset-figures" --require-explorer
       - name: Save the rendered images and measurements
