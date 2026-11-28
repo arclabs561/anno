@@ -23,7 +23,7 @@ HF_HUB_OFFLINE=1 python scripts/qa/wikibela/smoke.py lookup "$work" --anno "$ann
 
 ## Pass retrieved candidates to the chat model
 
-The hosted workflow feeds the lookup receipt from the current job to the MHEL reranker. The runner preserves the five retrieved candidate IDs, scores, descriptions and order. A score threshold of zero forces the authors’ chat prompt path for this mention. The reference answer enters only after inference. The workflow caches the small chat checkpoint by publisher revision and rechecks its file hashes on every run. The full WikiBELA index is downloaded explicitly. Both the retrieval and final-link results appear in the uploaded receipts.
+The hosted workflow feeds the lookup receipt from the current job to the MHEL reranker. The runner preserves the five retrieved candidate IDs, scores, descriptions and order. A score threshold of zero forces the authors’ chat prompt path for this mention. The reference answer enters only after inference. The workflow caches the small chat checkpoint by publisher revision and rechecks its file hashes on every run. The full WikiBELA index is downloaded explicitly. For this fixed Paris input, CI requires Q90 at retrieval rank one and as the final chat selection. It uploads both stage receipts even if that comparison fails.
 
 The same step can run locally from the saved full-index receipt. Use the pinned MHEL checkout and a separate Python environment with CPU PyTorch 2.8.0, Transformers 4.55.4 and Accelerate 1.10.1. The script prepares the pinned SmolLM2-135M-Instruct checkpoint (269 MB of weights) and checks its publisher hashes. The CPU replay uses two threads and sampling seed 42.
 
