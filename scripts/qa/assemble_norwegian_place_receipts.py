@@ -23,6 +23,88 @@ SPLITS = (
     ("clinical", "external"),
 )
 SCHEMA = "anno.norwegian-lowercase-neural/v1"
+CONFIDENCE_DIGEST = "ordered_confidence_sha256"
+
+
+def _is_sha256(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
+
+
+def _require_same(measured, expected, field):
+    """Compare JSON values and report the first changed path, including scalar type changes."""
+    if type(measured) is not type(expected):
+        raise ValueError(f"Receipt type differs at {field}")
+    if isinstance(expected, dict):
+        if measured.keys() != expected.keys():
+            raise ValueError(f"Receipt fields differ at {field}")
+        for key in expected:
+            _require_same(measured[key], expected[key], f"{field}.{key}")
+    elif isinstance(expected, list):
+        if len(measured) != len(expected):
+            raise ValueError(f"Receipt length differs at {field}")
+        for i, (actual, previous) in enumerate(zip(measured, expected, strict=True)):
+            _require_same(actual, previous, f"{field}[{i}]")
+    elif json.dumps(measured, allow_nan=False) != json.dumps(expected, allow_nan=False):
+        raise ValueError(f"Receipt value differs at {field}")
+
+
+def verify_split_receipts(
+    measured, expected, *, verified_confidence_hashes: tuple[str, str] | None = None
+):
+    """Compare a full split. Only a completed numeric check may pass (measured, expected) hashes."""
+    for receipts in (measured, expected):
+        if not isinstance(receipts, dict) or receipts.keys() != {
+            "stock",
+            "routing",
+            "budget",
+        }:
+            raise ValueError("Expected exactly the stock, routing and budget receipts")
+        if any(not isinstance(value, dict) for value in receipts.values()):
+            raise ValueError("Expected JSON objects for all three split receipts")
+        digest = receipts["budget"].get(CONFIDENCE_DIGEST)
+        if not _is_sha256(digest):
+            raise ValueError(f"Missing or invalid budget.{CONFIDENCE_DIGEST}")
+
+    hashes = (
+        measured["budget"][CONFIDENCE_DIGEST],
+        expected["budget"][CONFIDENCE_DIGEST],
+    )
+    if verified_confidence_hashes is not None and (
+        type(verified_confidence_hashes) is not tuple
+        or verified_confidence_hashes != hashes
+    ):
+        raise ValueError(
+            "Verified confidence hashes must match the measured and expected receipts in order"
+        )
+
+    stock, previous = measured["stock"], expected["stock"]
+    for item in (stock, previous):
+        backend = item.get("backend")
+        if not isinstance(backend, dict) or not backend:
+            raise ValueError("Missing stock.backend")
+        executable = backend.get("executable_sha256")
+        if not _is_sha256(executable):
+            raise ValueError("Missing or invalid stock.backend.executable_sha256")
+        if (
+            not isinstance(backend.get("version"), str)
+            or not backend["version"].strip()
+        ):
+            raise ValueError("Missing or invalid stock.backend.version")
+    # The stock verifier permits executable and version differences. Keep every
+    # other field, including the set of splits, under exact comparison.
+    comparable_backend = dict(stock["backend"])
+    for field in ("executable_sha256", "version"):
+        comparable_backend[field] = previous["backend"][field]
+    _require_same({**stock, "backend": comparable_backend}, previous, "stock")
+    try:
+        verify_receipt(stock, previous)
+    except KeyError as error:
+        raise ValueError(f"Missing required stock receipt field {error}") from error
+    _require_same(measured["routing"], expected["routing"], "routing")
+    budget = measured["budget"]
+    if verified_confidence_hashes is not None:
+        budget = {**budget, CONFIDENCE_DIGEST: hashes[1]}
+    _require_same(budget, expected["budget"], "budget")
 
 
 def check_pair(source_name, split, stock, routing):
@@ -162,7 +244,7 @@ def check_budget(source, split, stock, routing, budget):
     ):
         if budget["selection"][key] != value:
             raise ValueError(f"{source} {split}: unexpected confidence selection {key}")
-    if re.fullmatch(r"[a-f0-9]{64}", budget["ordered_confidence_sha256"]) is None:
+    if not _is_sha256(budget.get(CONFIDENCE_DIGEST)):
         raise ValueError(f"{source} {split}: invalid scored confidence fingerprint")
     queues = budget["queues"]
     if set(queues) != {"nuner", "score_090", "top_200"}:
@@ -249,16 +331,18 @@ def main():
     if args.expected:
         expected = json.loads(args.expected.read_bytes())
         if (
-            expected["schema"] != SCHEMA
+            not isinstance(expected, dict)
+            or expected.keys() != {"schema", "splits"}
+            or expected["schema"] != SCHEMA
+            or not isinstance(expected["splits"], dict)
             or result["splits"].keys() != expected["splits"].keys()
         ):
             raise ValueError("Expected receipt has a different schema or split scope")
         for key, pair in result["splits"].items():
-            previous = expected["splits"][key]
-            verify_receipt(pair["stock"], previous["stock"])
-            for analysis in ("routing", "budget"):
-                if pair[analysis] != previous[analysis]:
-                    raise ValueError(f"{analysis} receipt differs for {key}")
+            try:
+                verify_split_receipts(pair, expected["splits"][key])
+            except ValueError as error:
+                raise ValueError(f"{key}: {error}") from error
     write_atomic(
         args.output,
         [

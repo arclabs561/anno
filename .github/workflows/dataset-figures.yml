@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/dataset-figures.yml
       - .github/workflows/verify-dataset-cache.yml
+      - .github/workflows/norwegian-lowercase-neural.yml
       - scripts/refresh_dataset_figures.py
       - scripts/genia_grounded_overlap.py
       - scripts/qa/test_refresh_dataset_figures.py
@@ -21,6 +22,7 @@ on:
       - scripts/qa/*norne*.py
       - scripts/qa/*norwegian*.py
       - scripts/qa/*lowercase*.py
+      - scripts/qa/confidence_replay.py
       - scripts/qa/build_lexicon_panel_pair.sh
       - crates/anno/examples/lexicon_panel.rs
       - crates/anno/src/backends/lexicon.rs
@@ -75,6 +77,7 @@ on:
     paths:
       - scripts/qa/joint_baseline/**
       - .github/workflows/dataset-figures.yml
+      - .github/workflows/norwegian-lowercase-neural.yml
       - scripts/refresh_dataset_figures.py
       - scripts/genia_grounded_overlap.py
       - scripts/qa/test_refresh_dataset_figures.py
@@ -91,6 +94,7 @@ on:
       - scripts/qa/*norne*.py
       - scripts/qa/*norwegian*.py
       - scripts/qa/*lowercase*.py
+      - scripts/qa/confidence_replay.py
       - scripts/qa/build_lexicon_panel_pair.sh
       - crates/anno/examples/lexicon_panel.rs
       - crates/anno/src/backends/lexicon.rs
