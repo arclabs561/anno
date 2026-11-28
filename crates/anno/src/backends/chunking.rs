@@ -13,6 +13,8 @@
 //! - [`find_sentence_boundary()`](crate::backends::chunking::find_sentence_boundary) / [`find_word_boundary()`](crate::backends::chunking::find_word_boundary) -- boundary helpers
 
 use crate::{ByteOffset, CharOffset, Entity, Result};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, HashMap};
 
 #[cfg(feature = "chunking")]
 use text_splitter::TextSplitter;
@@ -259,9 +261,10 @@ pub enum OverlapStrategy {
     /// Sort by confidence descending, greedily keep the highest-confidence
     /// entity, drop anything that overlaps it. Result is re-sorted by position.
     KeepHighestConfidence,
-    /// Only resolve overlaps between entities of the **same** type;
-    /// when two same-type entities overlap, keep the longer span.
-    /// Different-type overlaps are preserved (union behavior).
+    /// Within each entity type, visit longer character spans first and break
+    /// length ties by earlier start. Keep each span that clears all accepted
+    /// spans of its type. Identical nonempty typed spans retain the first input's
+    /// metadata. Return winners in source order, shorter first at a shared start.
     KeepLongerSameType,
     /// Prefer shorter / contained spans over supersets, regardless of
     /// confidence. Sorted shortest-first; supersets of already-kept entities
@@ -318,29 +321,27 @@ pub fn deduplicate_overlapping(entities: &mut Vec<Entity>, strategy: OverlapStra
         }
 
         OverlapStrategy::KeepLongerSameType => {
-            entities.sort_by_key(|e| (e.start(), e.end()));
-
-            let mut out: Vec<Entity> = Vec::with_capacity(entities.len());
-
-            for entity in entities.drain(..) {
-                // Check ALL kept entities for same-type overlap, not just the last one.
-                // This handles interleaved different-type entities correctly.
-                let overlapping_idx = out.iter().rposition(|prev: &Entity| {
-                    entity.start() < prev.end()
-                        && prev.start() < entity.end()
-                        && prev.entity_type == entity.entity_type
-                });
-
-                if let Some(idx) = overlapping_idx {
-                    let prev_len = out[idx].end() - out[idx].start();
-                    let cand_len = entity.end() - entity.start();
-                    if cand_len > prev_len {
-                        out[idx] = entity;
-                    }
-                } else {
-                    out.push(entity);
+            let mut out = std::mem::take(entities);
+            out.sort_by_key(|e| (Reverse(e.span_len()), e.start()));
+            let mut occupied: HashMap<_, BTreeMap<usize, usize>> = HashMap::new();
+            out.retain(|entity| {
+                let (start, end) = entity.text_span();
+                let spans = occupied.entry(entity.entity_type.clone()).or_default();
+                // Disjoint ranges have increasing ends. The last start before `end`
+                // suffices to tell whether any accepted span extends past `start`.
+                if spans
+                    .range(..end)
+                    .next_back()
+                    .is_some_and(|(_, &stop)| stop > start)
+                {
+                    return false;
                 }
-            }
+                if start < end {
+                    spans.insert(start, end);
+                }
+                true
+            });
+            out.sort_by_key(Entity::text_span);
             out
         }
 
@@ -405,20 +406,19 @@ where
         return Ok(Vec::new());
     }
 
-    if chunks.len() == 1 {
-        return extract_fn(&chunks[0].text, chunks[0].char_offset);
-    }
+    let results: Vec<Result<Vec<Entity>>> = if let [chunk] = chunks.as_slice() {
+        vec![extract_fn(&chunk.text, chunk.char_offset)]
+    } else {
+        std::thread::scope(|s| {
+            let extract_fn = &extract_fn;
+            let handles: Vec<_> = chunks
+                .iter()
+                .map(|chunk| s.spawn(move || extract_fn(&chunk.text, chunk.char_offset)))
+                .collect();
 
-    // Process all chunks in parallel.
-    let results: Vec<Result<Vec<Entity>>> = std::thread::scope(|s| {
-        let extract_fn = &extract_fn;
-        let handles: Vec<_> = chunks
-            .iter()
-            .map(|chunk| s.spawn(move || extract_fn(&chunk.text, chunk.char_offset)))
-            .collect();
-
-        handles.into_iter().map(|h| h.join().unwrap()).collect()
-    });
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        })
+    };
 
     // Coalesce: exact-span dedup + same-type overlap dedup.
     let mut seen = std::collections::HashSet::new();
@@ -433,7 +433,6 @@ where
         }
     }
 
-    all_entities.sort_by_key(|e| (e.start(), e.end()));
     deduplicate_overlapping(&mut all_entities, OverlapStrategy::KeepLongerSameType);
 
     Ok(all_entities)
@@ -1103,8 +1102,7 @@ mod tests {
 
     /// A=[0,10] Location, B=[5,12] Person, C=[8,15] Location.
     /// C overlaps A (same type, Location) but B (different type, Person) sits
-    /// between them in position order. The rposition scan must find A even
-    /// though B was the most recently pushed entity.
+    /// between them in position order. B survives either choice of Location.
     #[test]
     fn test_keep_longer_same_type_non_adjacent_interleaved() {
         // Input sorted by start: A(0,10 Loc), B(5,12 Per), C(8,15 Loc)
@@ -1140,8 +1138,6 @@ mod tests {
     }
 
     /// Same configuration but with C longer than A: C=[8,20] Location (len=12 vs len=10).
-    /// The rposition scan must find A at index 0 (behind interleaved B), then replace it
-    /// with the longer candidate C.
     #[test]
     fn test_keep_longer_same_type_non_adjacent_candidate_wins() {
         let mut entities = vec![
@@ -1151,22 +1147,141 @@ mod tests {
         ];
         deduplicate_overlapping(&mut entities, OverlapStrategy::KeepLongerSameType);
 
-        assert!(
-            entities.iter().any(|e| e.text == "B"),
-            "Person entity B must be preserved"
-        );
-
-        let locs: Vec<&Entity> = entities
-            .iter()
-            .filter(|e| e.entity_type == EntityType::Location)
-            .collect();
-        assert_eq!(locs.len(), 1, "exactly one Location should survive");
         assert_eq!(
-            locs[0].text, "C",
-            "longer Location C[8,20] should replace shorter A[0,10]"
+            entities.iter().map(|e| e.text.as_str()).collect::<Vec<_>>(),
+            ["B", "C"]
         );
-        // Note: KeepLongerSameType does not re-sort after in-place replacement,
-        // so we do not assert position order here.
+    }
+
+    #[test]
+    fn test_keep_longer_same_type_crossing_chain_keeps_both_disjoint_ends() {
+        let mut candidates = vec![
+            Entity::new("abc", EntityType::Location, 0, 3, 0.8),
+            Entity::new("cdef", EntityType::Location, 2, 6, 0.9),
+            Entity::new("efghi", EntityType::Location, 4, 9, 0.5),
+        ];
+        for reversed in [false, true] {
+            if reversed {
+                candidates.reverse();
+            }
+            let mut found = candidates.clone();
+            deduplicate_overlapping(&mut found, OverlapStrategy::KeepLongerSameType);
+            assert_eq!(
+                found.iter().map(Entity::text_span).collect::<Vec<_>>(),
+                [(0, 3), (4, 9)]
+            );
+        }
+    }
+
+    #[test]
+    fn same_type_winners_explain_every_suppressed_candidate() {
+        use EntityType::{Location, Person};
+        let spans = [
+            (4, 8, Location),
+            (3, 6, Person),
+            (2, 6, Location),
+            (1, 4, Location),
+            (0, 3, Location),
+            (0, 2, Location),
+            (0, 3, Person),
+        ];
+        for subset in 0..1 << spans.len() {
+            let candidates: Vec<_> = spans
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| subset & (1 << i) != 0)
+                .map(|(_, (start, end, label))| {
+                    Entity::new("case", label.clone(), *start, *end, 0.5)
+                })
+                .collect();
+            let mut winners = candidates.clone();
+            deduplicate_overlapping(&mut winners, OverlapStrategy::KeepLongerSameType);
+            assert!(winners
+                .windows(2)
+                .all(|pair| pair[0].text_span() <= pair[1].text_span()));
+            for option in &candidates {
+                let selected = winners.iter().any(|w| {
+                    w.entity_type == option.entity_type && w.text_span() == option.text_span()
+                });
+                // An omitted candidate must share an actual character with a higher priority winner.
+                let blocked = winners.iter().any(|w| {
+                    w.entity_type == option.entity_type
+                        && (w.span_len() > option.span_len()
+                            || (w.span_len() == option.span_len() && w.start() < option.start()))
+                        && (option.start()..option.end())
+                            .any(|pos| (w.start()..w.end()).contains(&pos))
+                });
+                assert_eq!(
+                    selected,
+                    !blocked,
+                    "subset {subset}, {:?} {:?}",
+                    option.entity_type,
+                    option.text_span()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_extract_chunked_parallel_partitions_preserve_typed_winners_and_first_metadata() {
+        use EntityType::{Location, Organization, Person};
+        let text = "é界abcdefghij";
+        let candidates = [
+            ("cdefg", Location, 0.3),
+            ("cdefg", Location, 0.99),
+            ("cd", Person, 0.6),
+            ("abcd", Location, 0.9),
+            ("b", Organization, 0.7),
+            ("cdefg", Organization, 0.4),
+            ("é界a", Location, 0.8),
+        ];
+        // Each source mention fits a window. Several reappear on adjacent windows.
+        for (chunk_size, overlap) in [(7, 5), (12, 0)] {
+            let config = ChunkConfig {
+                chunk_size,
+                overlap,
+                ..ChunkConfig::no_chunking()
+            };
+            let entities = extract_chunked_parallel(text, &config, |chunk, offset| {
+                let mut found = Vec::new();
+                for (surface, label, score) in &candidates {
+                    for (byte, _) in chunk.match_indices(*surface) {
+                        let start = offset + chunk[..byte].chars().count();
+                        found.push(Entity::new(
+                            *surface,
+                            label.clone(),
+                            start,
+                            start + surface.chars().count(),
+                            *score,
+                        ));
+                    }
+                }
+                Ok(found)
+            })
+            .unwrap();
+            let actual: Vec<_> = entities
+                .iter()
+                .map(|e| {
+                    (
+                        e.text.as_str(),
+                        e.text_span(),
+                        &e.entity_type,
+                        e.confidence.value(),
+                    )
+                })
+                .collect();
+            assert_eq!(
+                actual,
+                [
+                    ("é界a", (0, 3), &Location, 0.8),
+                    ("b", (3, 4), &Organization, 0.7),
+                    ("cd", (4, 6), &Person, 0.6),
+                    ("cdefg", (4, 9), &Location, 0.3),
+                    ("cdefg", (4, 9), &Organization, 0.4),
+                ],
+                "chunk size {chunk_size}"
+            );
+        }
     }
 
     // --- KeepFirst: contained span is dropped ---

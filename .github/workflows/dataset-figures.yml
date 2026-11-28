@@ -20,6 +20,10 @@ on:
       - scripts/qa/*histnero*.py
       - scripts/qa/*norne*.py
       - scripts/qa/*norwegian*.py
+      - scripts/qa/*lowercase*.py
+      - scripts/qa/build_lexicon_panel_pair.sh
+      - crates/anno/examples/lexicon_panel.rs
+      - crates/anno/src/backends/lexicon.rs
       - scripts/plot_histnero_person_errors.py
       - scripts/qa/fixtures/vira-dialog-act-sources.json
       - scripts/qa/test_pack_*.py
@@ -86,6 +90,10 @@ on:
       - scripts/qa/*histnero*.py
       - scripts/qa/*norne*.py
       - scripts/qa/*norwegian*.py
+      - scripts/qa/*lowercase*.py
+      - scripts/qa/build_lexicon_panel_pair.sh
+      - crates/anno/examples/lexicon_panel.rs
+      - crates/anno/src/backends/lexicon.rs
       - scripts/plot_histnero_person_errors.py
       - scripts/qa/fixtures/vira-dialog-act-sources.json
       - scripts/qa/test_pack_*.py
@@ -133,7 +141,7 @@ on:
   workflow_dispatch:
     inputs:
       with_norne_replay:
-        description: Replay NorNE and the independent Norwegian review study from pinned publisher inputs
+        description: Replay Norwegian source, review and dictionary studies from pinned publisher inputs
         type: boolean
         default: false
       with_cache_audit:
@@ -156,7 +164,7 @@ jobs:
   reproduce:
     name: Reproduce published dataset figures
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       CARGO_PROFILE_DEV_DEBUG: 0
       CARGO_INCREMENTAL: 0
@@ -176,6 +184,10 @@ jobs:
           cmp "$RUNNER_TEMP/vira-majority-paired.json" docs/eval/vira-majority-paired.json
           python3 scripts/qa/norne_source_paired.py --output "$RUNNER_TEMP/norne-source-paired.json"
           cmp "$RUNNER_TEMP/norne-source-paired.json" docs/eval/norne-source-paired.json
+          python3 scripts/qa/norwegian_lowercase_tradeoff.py --output "$RUNNER_TEMP/norwegian-lowercase-tradeoff.json"
+          cmp "$RUNNER_TEMP/norwegian-lowercase-tradeoff.json" docs/eval/norwegian-lowercase-tradeoff.json
+          python3 scripts/qa/norwegian_routing_paired.py --output "$RUNNER_TEMP/norwegian-routing-paired.json"
+          cmp "$RUNNER_TEMP/norwegian-routing-paired.json" docs/eval/norwegian-routing-paired.json
           python3 -m unittest discover -s scripts/qa -p 'test_*norne*.py'
           for pattern in 'test_crossre_prompt*.py' 'test_*nuner*.py' test_native_gap_link_retention.py test_offline_native_cache.py 'test_agcner*.py' test_s3_destinations.py test_cache_source_evidence.py 'test_*vira*.py' 'test_*english_ner_source_replay.py' 'test_pack_*.py'; do
             python3 -m unittest discover -s scripts/qa -p "$pattern"
@@ -187,6 +199,7 @@ jobs:
           uv run --python 3.12 --with-requirements scripts/refresh_dataset_figures.py python -m unittest discover -s scripts/qa -p 'test_*histnero*.py'
           python3 -m unittest discover -s scripts/qa -p test_genia_nesting_counts.py
           uv run --python 3.12 --with-requirements scripts/refresh_dataset_figures.py python -m unittest discover -s scripts/qa -p 'test_*norwegian*.py'
+          uv run --python 3.12 --with-requirements scripts/refresh_dataset_figures.py python -m unittest discover -s scripts/qa -p 'test_*lowercase*.py'
       - name: Replay the complete NorNE release from its publisher
         if: github.event_name == 'workflow_dispatch' && inputs.with_norne_replay
         run: |
@@ -207,6 +220,13 @@ jobs:
             --cache "$study/transfer" --norne-archive "$archive" --anno "$anno" \
             --output "$study/norwegian-review-transfer.json"
           cmp "$study/norwegian-review-transfer.json" docs/eval/norwegian-review-transfer.json
+          git fetch --no-tags --depth=1 origin 567939a3b4e119e8db13187bb65a39d8019a6973
+          scripts/qa/build_lexicon_panel_pair.sh "$study/panels"
+          uv run --python 3.12 --script scripts/qa/norwegian_lowercase_places.py --fetch \
+            --cache "$study/transfer" --norne-archive "$archive" \
+            --panel "$study/panels/fixed" --prior-panel "$study/panels/prior" \
+            --output "$study/norwegian-lowercase-places.json"
+          cmp "$study/norwegian-lowercase-places.json" docs/eval/norwegian-lowercase-places.json
       - name: Render and compare the published figures
         id: figures
         run: |
@@ -220,6 +240,8 @@ jobs:
           python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["matched_ids"] == 1 and d["datasets"][0]["records"]' "$RUNNER_TEMP/scored.json"
           "$target/debug/anno" viz render wikigold-routing-paired -o "$RUNNER_TEMP/named.html"
           cmp "$RUNNER_TEMP/named.html" wikigold-routing-paired.html
+          "$target/debug/anno" viz list --dataset MASSIVE --json > "$RUNNER_TEMP/assistant-figures.json"
+          python3 -c 'import json,sys; studies=json.load(open(sys.argv[1])); assert {"norwegian-lowercase-tradeoff", "norwegian-routing-paired"} <= {s["id"] for s in studies}' "$RUNNER_TEMP/assistant-figures.json"
       - name: Read the native reports at phone and documentation widths
         run: uv run --python 3.12 --with playwright==1.62.0 python scripts/qa/check_native_figure_layout.py "$RUNNER_TEMP/dataset-figures" --require-explorer
       - name: Save the rendered images and measurements

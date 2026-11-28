@@ -15835,6 +15835,143 @@
       }
     },
     {
+      "id": "norwegian-lowercase-tradeoff",
+      "datasets": [
+        "MASSIVE"
+      ],
+      "guide": "docs/eval/norwegian-lowercase-places.md",
+      "report": {
+        "schema": "anno.tradeoff/v1",
+        "title": "How many places does each review budget recover?",
+        "unit": "requests",
+        "x_axis": "suggestions",
+        "series": [
+          {
+            "label": "MASSIVE nb-NO test · Exact place slots. Other places may be unmarked.",
+            "observations": 2974,
+            "gold": 280,
+            "points": [
+              {
+                "label": "Raw dictionary",
+                "correct": 211,
+                "unmatched": 157
+              },
+              {
+                "label": "Majority dictionary · 0 unseen",
+                "correct": 170,
+                "unmatched": 32
+              },
+              {
+                "label": "SSB municipalities",
+                "correct": 79,
+                "unmatched": 39
+              },
+              {
+                "label": "Stock NuNER",
+                "correct": 229,
+                "unmatched": 405
+              },
+              {
+                "label": "NuNER score ≥ 0.90",
+                "correct": 203,
+                "unmatched": 95
+              },
+              {
+                "label": "NuNER top 200 · 25 unseen",
+                "correct": 162,
+                "unmatched": 38
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "norwegian-routing-paired",
+      "datasets": [
+        "MASSIVE",
+        "NorSynthClinical-PHI"
+      ],
+      "guide": "docs/eval/norwegian-lowercase-places.md#should-a-dictionary-match-skip-the-neural-call",
+      "report": {
+        "schema": "anno.paired/v1",
+        "title": "Which names change when the dictionary skips NuNER?",
+        "unit": "texts",
+        "baseline": "Always run NuNER",
+        "candidate": "Skip on dictionary match",
+        "rows": [
+          {
+            "label": "MASSIVE test · place slots",
+            "role": "280 annotated place slots",
+            "observations": 2974,
+            "gained": 20,
+            "lost": 11,
+            "baseline": {
+              "calls": 2974,
+              "correct": 229,
+              "unmatched": 405
+            },
+            "candidate": {
+              "calls": 2786,
+              "correct": 238,
+              "unmatched": 400
+            }
+          },
+          {
+            "label": "MASSIVE test · person slots",
+            "role": "219 annotated person slots",
+            "observations": 2974,
+            "gained": 0,
+            "lost": 2,
+            "baseline": {
+              "calls": 2974,
+              "correct": 143,
+              "unmatched": 767
+            },
+            "candidate": {
+              "calls": 2786,
+              "correct": 141,
+              "unmatched": 751
+            }
+          },
+          {
+            "label": "Clinical · locations",
+            "role": "9 annotated locations",
+            "observations": 486,
+            "gained": 0,
+            "lost": 0,
+            "baseline": {
+              "calls": 486,
+              "correct": 9,
+              "unmatched": 91
+            },
+            "candidate": {
+              "calls": 473,
+              "correct": 9,
+              "unmatched": 100
+            }
+          },
+          {
+            "label": "Clinical · name components",
+            "role": "119 annotated name components",
+            "observations": 486,
+            "gained": 0,
+            "lost": 0,
+            "baseline": {
+              "calls": 486,
+              "correct": 20,
+              "unmatched": 838
+            },
+            "candidate": {
+              "calls": 473,
+              "correct": 20,
+              "unmatched": 812
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "nuner-misc-prompt-paired",
       "datasets": [
         "WikiGold",

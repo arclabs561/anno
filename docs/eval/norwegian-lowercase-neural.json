@@ -1,0 +1,1740 @@
+{
+  "schema": "anno.norwegian-lowercase-neural/v1",
+  "splits": {
+    "clinical-external": {
+      "budget": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "cohort": "NorSynthClinical-PHI",
+        "marked_people": 119,
+        "marked_places": 9,
+        "marked_places_seen": 8,
+        "marked_places_unseen": 1,
+        "method_commit": "d59e44bd4d77b588eecd9806050f9cc8b334e4da",
+        "neural_calls": 486,
+        "ordered_confidence_sha256": "15672541e4cfe031766827c08c59574b3574598ad00138a2cf7e669229fa7a8d",
+        "ordered_gold_sha256": "60ff4107156c348b4469de2ff8f21bc7deb596ad7553f22b7f3adc49a6f5e8fd",
+        "ordered_output_sha256": "3d4bae76a0c86b345535289e53c66eb956588ff490ba7c089b6f9654eae3a4ef",
+        "ordered_source_sha256": "81b85dda5babeae10588bac535ee9b44a685b6b58cabf454f9b63dd0539f8196",
+        "person_labels": [
+          "First_Name",
+          "Last_Name"
+        ],
+        "place_labels": [
+          "Location"
+        ],
+        "queues": {
+          "nuner": {
+            "correct": 9,
+            "correct_seen": 8,
+            "correct_typed_people": 20,
+            "correct_unseen": 1,
+            "exact_other": 11,
+            "exact_person": 0,
+            "exact_place_suggestions": 9,
+            "loc_suggestions_touching_person": 0,
+            "ordered_output_sha256": "3d4bae76a0c86b345535289e53c66eb956588ff490ba7c089b6f9654eae3a4ef",
+            "other_suggestions": 163,
+            "partial": 1,
+            "people_exact_loc": 0,
+            "people_partial_only_loc": 0,
+            "per_suggestions": 858,
+            "suggestions": 100,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 100,
+              "numerator": 900
+            },
+            "unmarked": 79,
+            "unmatched": 91
+          },
+          "score_090": {
+            "correct": 9,
+            "correct_seen": 8,
+            "correct_typed_people": 20,
+            "correct_unseen": 1,
+            "exact_other": 10,
+            "exact_person": 0,
+            "exact_place_suggestions": 9,
+            "loc_suggestions_touching_person": 0,
+            "ordered_output_sha256": "0669b1ca5c62626c94505e3aad46781aad946f630d3b70b1a096927e67ae8ee4",
+            "other_suggestions": 163,
+            "partial": 1,
+            "people_exact_loc": 0,
+            "people_partial_only_loc": 0,
+            "per_suggestions": 858,
+            "suggestions": 62,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 100,
+              "numerator": 558
+            },
+            "unmarked": 42,
+            "unmatched": 53
+          },
+          "top_200": {
+            "correct": 9,
+            "correct_seen": 8,
+            "correct_typed_people": 20,
+            "correct_unseen": 1,
+            "exact_other": 11,
+            "exact_person": 0,
+            "exact_place_suggestions": 9,
+            "loc_suggestions_touching_person": 0,
+            "ordered_output_sha256": "3d4bae76a0c86b345535289e53c66eb956588ff490ba7c089b6f9654eae3a4ef",
+            "other_suggestions": 163,
+            "partial": 1,
+            "people_exact_loc": 0,
+            "people_partial_only_loc": 0,
+            "per_suggestions": 858,
+            "suggestions": 100,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 100,
+              "numerator": 900
+            },
+            "unmarked": 79,
+            "unmatched": 91
+          }
+        },
+        "rows": 486,
+        "schema": "anno.norwegian-place-review-budget/v1",
+        "selection": {
+          "score_090_inclusive": 0.9,
+          "score_090_native_float32_bits": 1063675494,
+          "score_order": "Compare nonnegative IEEE 754 binary32 confidences. The inclusive 0.90 cutoff rounds to 0.8999999761581421 in binary32.",
+          "ties": "publisher row order, then native entity order",
+          "top_200_maximum": 200
+        },
+        "source": "clinical",
+        "split": "external"
+      },
+      "routing": {
+        "call_unit": "utterances requesting NuNER, simulated from saved predictions",
+        "catalog": {
+          "entries": 341,
+          "entries_sha256": "8b779117cf22b2936529184468a79ef5d1c3c988672e8918ee5b183c2813a1c6",
+          "training_rows": 11514
+        },
+        "cohort": "NorSynthClinical-PHI",
+        "groups": {
+          "full": {
+            "calls": {
+              "always_nuner": 486,
+              "conditional_nuner": 473,
+              "skipped_nuner": 13
+            },
+            "distinct_templates": 486,
+            "distinct_texts": 486,
+            "marked_people": 119,
+            "marked_places": 9,
+            "marked_places_after_cue": 7,
+            "marked_places_seen": 8,
+            "marked_places_unseen": 1,
+            "ordered_gold_sha256": "60ff4107156c348b4469de2ff8f21bc7deb596ad7553f22b7f3adc49a6f5e8fd",
+            "ordered_source_sha256": "81b85dda5babeae10588bac535ee9b44a685b6b58cabf454f9b63dd0539f8196",
+            "paired": {
+              "added_loc": 10,
+              "added_loc_exact_other": 0,
+              "added_loc_exact_person": 0,
+              "added_loc_exact_place": 0,
+              "added_loc_partial": 10,
+              "added_loc_touching_base_correct_person": 0,
+              "added_loc_touching_person": 0,
+              "added_loc_unmarked": 0,
+              "new_exact_loc_on_person": 0,
+              "new_loc_on_base_correct_person": 0,
+              "new_loc_on_person": 0,
+              "new_loc_on_retained_correct_person": 0,
+              "new_partial_only_loc_on_person": 0,
+              "person_gained": 0,
+              "person_lost": 0,
+              "person_retained": 20,
+              "place_gained": 0,
+              "place_gained_seen": 0,
+              "place_gained_unseen": 0,
+              "place_lost": 0,
+              "place_lost_seen": 0,
+              "place_lost_unseen": 0,
+              "place_retained": 9,
+              "removed_loc": 1
+            },
+            "queues": {
+              "conditional": {
+                "correct": 9,
+                "correct_after_cue": 7,
+                "correct_seen": 8,
+                "correct_typed_people": 20,
+                "correct_unseen": 1,
+                "exact_other": 11,
+                "exact_person": 0,
+                "exact_place_suggestions": 9,
+                "ordered_output_sha256": "4f10560bcbdbb53694f9623e0af1d5b997c4bfe7160b5f4bf0aad27198940716",
+                "other_suggestions": 150,
+                "partial": 11,
+                "people_exact_loc": 0,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 832,
+                "suggestions": 109,
+                "unmarked": 78,
+                "unmatched": 100
+              },
+              "heuristic": {
+                "correct": 1,
+                "correct_after_cue": 1,
+                "correct_seen": 1,
+                "correct_typed_people": 13,
+                "correct_unseen": 0,
+                "exact_other": 0,
+                "exact_person": 1,
+                "exact_place_suggestions": 1,
+                "ordered_output_sha256": "697585fa20aa8154912b09c286094328f9ae7f001899f4377e83dd33bd3b47b7",
+                "other_suggestions": 107,
+                "partial": 0,
+                "people_exact_loc": 1,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 114,
+                "suggestions": 11,
+                "unmarked": 9,
+                "unmatched": 10
+              },
+              "majority": {
+                "correct": 6,
+                "correct_after_cue": 4,
+                "correct_seen": 6,
+                "correct_typed_people": 0,
+                "correct_unseen": 0,
+                "exact_other": 0,
+                "exact_person": 0,
+                "exact_place_suggestions": 6,
+                "ordered_output_sha256": "bb09c993ea605eae05b83bad2612a14b95a36df12a0d450e193b63b5f2ea144c",
+                "other_suggestions": 0,
+                "partial": 10,
+                "people_exact_loc": 0,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 0,
+                "suggestions": 16,
+                "unmarked": 0,
+                "unmatched": 10
+              },
+              "nuner": {
+                "correct": 9,
+                "correct_after_cue": 7,
+                "correct_seen": 8,
+                "correct_typed_people": 20,
+                "correct_unseen": 1,
+                "exact_other": 11,
+                "exact_person": 0,
+                "exact_place_suggestions": 9,
+                "ordered_output_sha256": "3d4bae76a0c86b345535289e53c66eb956588ff490ba7c089b6f9654eae3a4ef",
+                "other_suggestions": 163,
+                "partial": 1,
+                "people_exact_loc": 0,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 858,
+                "suggestions": 100,
+                "unmarked": 79,
+                "unmatched": 91
+              }
+            },
+            "rows": 486
+          }
+        },
+        "person_labels": [
+          "First_Name",
+          "Last_Name"
+        ],
+        "place_labels": [
+          "Location"
+        ],
+        "schema": "anno.lowercase-place-routing/v1",
+        "source": "clinical",
+        "split": "external"
+      },
+      "stock": {
+        "backend": {
+          "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+          "checkpoint_sha256": {
+            "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+            "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+            "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+          },
+          "executable_sha256": "d52dccaa983a064dcfd6d0cc258d4cc0c431e066f3d1ac99bf34f702a6455e7e",
+          "input": "Original supplied text and case",
+          "observed": "nuner",
+          "prompts": [
+            "person",
+            "organization",
+            "location"
+          ],
+          "requested": "nuner",
+          "threshold": 0.5,
+          "version": "anno 0.16.0"
+        },
+        "cohort": "NorSynthClinical-PHI",
+        "person_labels": [
+          "First_Name",
+          "Last_Name"
+        ],
+        "place_labels": [
+          "Location"
+        ],
+        "schema": "anno.norwegian-nuner-places/v1",
+        "scoring": "Charge every LOC and PER using the supplied Unicode extents. Partial means any overlapping reference at different boundaries. Unmarked means no overlapping reference. All output labels count toward workload. Count each recovered source entity once per predicted type.",
+        "source": {
+          "files_sha256": {
+            "Annotation_guidelines.pdf": "475084e20e86b8809862918a6c6031d092c2e3abad4555515daae6f238f7ca89",
+            "README.md": "f89e73af6c525c038327a68c06a3949765811a86f606db9c0bd04447b99a3ca2",
+            "reference_standard_annotated.txt": "a6109be53bf522f0c9a74f74ba95a087e0d36c70f982bc1e0fbbb7e846412ac9",
+            "reference_standard_not_annotated.txt": "fd3d4383b4e2267061dedcb43ae0a26c8a774e891029a74744fcf2be58ff0e94"
+          },
+          "revision": "4f7d90b07e1ffeb3b384a5778119f268760ab2c0",
+          "url": "https://github.com/synnobra/NorSynthClinical-PHI"
+        },
+        "splits": {
+          "external": {
+            "duplicate_typed_suggestions": {},
+            "ordered_gold_sha256": "60ff4107156c348b4469de2ff8f21bc7deb596ad7553f22b7f3adc49a6f5e8fd",
+            "ordered_output_sha256": "3d4bae76a0c86b345535289e53c66eb956588ff490ba7c089b6f9654eae3a4ef",
+            "ordered_source_sha256": "81b85dda5babeae10588bac535ee9b44a685b6b58cabf454f9b63dd0539f8196",
+            "output_suggestions": {
+              "LOC": 100,
+              "ORG": 163,
+              "PER": 858
+            },
+            "recorded_slots": {
+              "Age": 162,
+              "Date_Full": 18,
+              "Date_Part": 45,
+              "First_Name": 70,
+              "Health_Care_Unit": 42,
+              "Last_Name": 49,
+              "Location": 9,
+              "Phone_Number": 9,
+              "Social_Security_Number": 5
+            },
+            "rows": 486,
+            "rows_with_predictions": 476,
+            "suggestion_outcomes": {
+              "LOC": {
+                "exact_person": 0,
+                "exact_place": 9,
+                "other_exact": 11,
+                "partial": 1,
+                "unmarked": 79
+              },
+              "PER": {
+                "exact_person": 20,
+                "exact_place": 0,
+                "other_exact": 3,
+                "partial": 50,
+                "unmarked": 785
+              }
+            },
+            "unique_exact_slots": {
+              "LOC": {
+                "First_Name": 0,
+                "Last_Name": 0,
+                "Location": 9
+              },
+              "PER": {
+                "First_Name": 20,
+                "Last_Name": 0,
+                "Location": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "massive-test": {
+      "budget": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "cohort": "MASSIVE nb-NO",
+        "marked_people": 219,
+        "marked_places": 280,
+        "marked_places_seen": 214,
+        "marked_places_unseen": 66,
+        "method_commit": "d59e44bd4d77b588eecd9806050f9cc8b334e4da",
+        "neural_calls": 2974,
+        "ordered_confidence_sha256": "6491bf561036a0044da29579645fed3e8e217898e7412f22fe1fe9783d145115",
+        "ordered_gold_sha256": "95bb8824248e99344da0254026959a2780317598bf50deec4b51b63aef890969",
+        "ordered_output_sha256": "19640085123dc3bee8a6d18b17221343e8b497ed303b9191bf5305e92f747542",
+        "ordered_source_sha256": "2dbf0e47b7a41c0738c7249c3f13c89a9fd4a9a3d44e0669d838025f4f7675c3",
+        "person_labels": [
+          "person"
+        ],
+        "place_labels": [
+          "place_name"
+        ],
+        "queues": {
+          "nuner": {
+            "correct": 229,
+            "correct_seen": 186,
+            "correct_typed_people": 143,
+            "correct_unseen": 43,
+            "exact_other": 98,
+            "exact_person": 8,
+            "exact_place_suggestions": 229,
+            "loc_suggestions_touching_person": 13,
+            "ordered_output_sha256": "19640085123dc3bee8a6d18b17221343e8b497ed303b9191bf5305e92f747542",
+            "other_suggestions": 801,
+            "partial": 80,
+            "people_exact_loc": 8,
+            "people_partial_only_loc": 5,
+            "per_suggestions": 910,
+            "suggestions": 634,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 634,
+              "numerator": 145186
+            },
+            "unmarked": 219,
+            "unmatched": 405
+          },
+          "score_090": {
+            "correct": 203,
+            "correct_seen": 165,
+            "correct_typed_people": 143,
+            "correct_unseen": 38,
+            "exact_other": 35,
+            "exact_person": 1,
+            "exact_place_suggestions": 203,
+            "loc_suggestions_touching_person": 1,
+            "ordered_output_sha256": "813d7761c2d69361804c6dc99e28740a6f7992491a1b27cb6af9f5be5f5f651d",
+            "other_suggestions": 801,
+            "partial": 18,
+            "people_exact_loc": 1,
+            "people_partial_only_loc": 0,
+            "per_suggestions": 910,
+            "suggestions": 298,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 634,
+              "numerator": 68242
+            },
+            "unmarked": 41,
+            "unmatched": 95
+          },
+          "top_200": {
+            "correct": 162,
+            "correct_seen": 137,
+            "correct_typed_people": 143,
+            "correct_unseen": 25,
+            "exact_other": 5,
+            "exact_person": 0,
+            "exact_place_suggestions": 162,
+            "loc_suggestions_touching_person": 0,
+            "ordered_output_sha256": "3ad35e21ab1a33d129a47fb740e575dc476e6a1ef7779aa70662a075cd0ab522",
+            "other_suggestions": 801,
+            "partial": 12,
+            "people_exact_loc": 0,
+            "people_partial_only_loc": 0,
+            "per_suggestions": 910,
+            "suggestions": 200,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 634,
+              "numerator": 45800
+            },
+            "unmarked": 21,
+            "unmatched": 38
+          }
+        },
+        "rows": 2974,
+        "schema": "anno.norwegian-place-review-budget/v1",
+        "selection": {
+          "score_090_inclusive": 0.9,
+          "score_090_native_float32_bits": 1063675494,
+          "score_order": "Compare nonnegative IEEE 754 binary32 confidences. The inclusive 0.90 cutoff rounds to 0.8999999761581421 in binary32.",
+          "ties": "publisher row order, then native entity order",
+          "top_200_maximum": 200
+        },
+        "source": "massive",
+        "split": "test"
+      },
+      "routing": {
+        "call_unit": "utterances requesting NuNER, simulated from saved predictions",
+        "catalog": {
+          "entries": 341,
+          "entries_sha256": "8b779117cf22b2936529184468a79ef5d1c3c988672e8918ee5b183c2813a1c6",
+          "training_rows": 11514
+        },
+        "cohort": "MASSIVE nb-NO",
+        "groups": {
+          "distinct_new_text": {
+            "calls": {
+              "always_nuner": 2817,
+              "conditional_nuner": 2635,
+              "skipped_nuner": 182
+            },
+            "distinct_templates": 2730,
+            "distinct_texts": 2817,
+            "marked_people": 215,
+            "marked_places": 273,
+            "marked_places_after_cue": 125,
+            "marked_places_seen": 207,
+            "marked_places_unseen": 66,
+            "ordered_gold_sha256": "2c9e8bd4f2d436c3842612d8faebdaf2772facfee444a65a3238b3d0938f216b",
+            "ordered_source_sha256": "cf53bd336106e77ad0f199429735f0d492c3d4727326970c6328b0d511e28f6b",
+            "paired": {
+              "added_loc": 38,
+              "added_loc_exact_other": 2,
+              "added_loc_exact_person": 1,
+              "added_loc_exact_place": 20,
+              "added_loc_partial": 13,
+              "added_loc_touching_base_correct_person": 1,
+              "added_loc_touching_person": 1,
+              "added_loc_unmarked": 2,
+              "new_exact_loc_on_person": 1,
+              "new_loc_on_base_correct_person": 1,
+              "new_loc_on_person": 1,
+              "new_loc_on_retained_correct_person": 0,
+              "new_partial_only_loc_on_person": 0,
+              "person_gained": 0,
+              "person_lost": 2,
+              "person_retained": 140,
+              "place_gained": 20,
+              "place_gained_seen": 20,
+              "place_gained_unseen": 0,
+              "place_lost": 11,
+              "place_lost_seen": 4,
+              "place_lost_unseen": 7,
+              "place_retained": 213,
+              "removed_loc": 35
+            },
+            "queues": {
+              "conditional": {
+                "correct": 233,
+                "correct_after_cue": 110,
+                "correct_seen": 197,
+                "correct_typed_people": 140,
+                "correct_unseen": 36,
+                "exact_other": 93,
+                "exact_person": 8,
+                "exact_place_suggestions": 233,
+                "ordered_output_sha256": "30e3ee3e04c4d2aeba08a1003d1e61ed266c210fffb6812b850959aebea48304",
+                "other_suggestions": 725,
+                "partial": 76,
+                "people_exact_loc": 8,
+                "people_partial_only_loc": 5,
+                "per_suggestions": 853,
+                "suggestions": 615,
+                "unmarked": 205,
+                "unmatched": 382
+              },
+              "heuristic": {
+                "correct": 0,
+                "correct_after_cue": 0,
+                "correct_seen": 0,
+                "correct_typed_people": 0,
+                "correct_unseen": 0,
+                "exact_other": 0,
+                "exact_person": 0,
+                "exact_place_suggestions": 0,
+                "ordered_output_sha256": "dc8d481c1090734707b56ef64551410b29499e01891b6110c07d6b1b03b5ba87",
+                "other_suggestions": 0,
+                "partial": 0,
+                "people_exact_loc": 0,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 0,
+                "suggestions": 0,
+                "unmarked": 0,
+                "unmatched": 0
+              },
+              "majority": {
+                "correct": 165,
+                "correct_after_cue": 76,
+                "correct_seen": 165,
+                "correct_typed_people": 0,
+                "correct_unseen": 0,
+                "exact_other": 5,
+                "exact_person": 1,
+                "exact_place_suggestions": 165,
+                "ordered_output_sha256": "fdb4511f3fa8fdbde9a930a1a04a4837dad751cfd29702937a9eae9a35295ac1",
+                "other_suggestions": 0,
+                "partial": 17,
+                "people_exact_loc": 1,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 0,
+                "suggestions": 196,
+                "unmarked": 8,
+                "unmatched": 31
+              },
+              "nuner": {
+                "correct": 224,
+                "correct_after_cue": 113,
+                "correct_seen": 181,
+                "correct_typed_people": 142,
+                "correct_unseen": 43,
+                "exact_other": 94,
+                "exact_person": 7,
+                "exact_place_suggestions": 224,
+                "ordered_output_sha256": "6749492476998eddc683c6a10ef10b5af3f8e1d6d06e8972175e64cd0aae3c0e",
+                "other_suggestions": 764,
+                "partial": 78,
+                "people_exact_loc": 7,
+                "people_partial_only_loc": 5,
+                "per_suggestions": 871,
+                "suggestions": 612,
+                "unmarked": 209,
+                "unmatched": 388
+              }
+            },
+            "rows": 2817
+          },
+          "full": {
+            "calls": {
+              "always_nuner": 2974,
+              "conditional_nuner": 2786,
+              "skipped_nuner": 188
+            },
+            "distinct_templates": 2848,
+            "distinct_texts": 2951,
+            "marked_people": 219,
+            "marked_places": 280,
+            "marked_places_after_cue": 130,
+            "marked_places_seen": 214,
+            "marked_places_unseen": 66,
+            "ordered_gold_sha256": "95bb8824248e99344da0254026959a2780317598bf50deec4b51b63aef890969",
+            "ordered_source_sha256": "2dbf0e47b7a41c0738c7249c3f13c89a9fd4a9a3d44e0669d838025f4f7675c3",
+            "paired": {
+              "added_loc": 39,
+              "added_loc_exact_other": 3,
+              "added_loc_exact_person": 1,
+              "added_loc_exact_place": 20,
+              "added_loc_partial": 13,
+              "added_loc_touching_base_correct_person": 1,
+              "added_loc_touching_person": 1,
+              "added_loc_unmarked": 2,
+              "new_exact_loc_on_person": 1,
+              "new_loc_on_base_correct_person": 1,
+              "new_loc_on_person": 1,
+              "new_loc_on_retained_correct_person": 0,
+              "new_partial_only_loc_on_person": 0,
+              "person_gained": 0,
+              "person_lost": 2,
+              "person_retained": 141,
+              "place_gained": 20,
+              "place_gained_seen": 20,
+              "place_gained_unseen": 0,
+              "place_lost": 11,
+              "place_lost_seen": 4,
+              "place_lost_unseen": 7,
+              "place_retained": 218,
+              "removed_loc": 35
+            },
+            "queues": {
+              "conditional": {
+                "correct": 238,
+                "correct_after_cue": 114,
+                "correct_seen": 202,
+                "correct_typed_people": 141,
+                "correct_unseen": 36,
+                "exact_other": 98,
+                "exact_person": 9,
+                "exact_place_suggestions": 238,
+                "ordered_output_sha256": "1a1cc4ef7bc818d4db53947b8a198e27a8e9d96d121d2181b3195198325b0360",
+                "other_suggestions": 761,
+                "partial": 78,
+                "people_exact_loc": 9,
+                "people_partial_only_loc": 5,
+                "per_suggestions": 892,
+                "suggestions": 638,
+                "unmarked": 215,
+                "unmatched": 400
+              },
+              "heuristic": {
+                "correct": 0,
+                "correct_after_cue": 0,
+                "correct_seen": 0,
+                "correct_typed_people": 0,
+                "correct_unseen": 0,
+                "exact_other": 0,
+                "exact_person": 0,
+                "exact_place_suggestions": 0,
+                "ordered_output_sha256": "de8332f94197af6996547643885726fd90e0ae33e00ab8d9c7d7303b8ca52290",
+                "other_suggestions": 0,
+                "partial": 0,
+                "people_exact_loc": 0,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 0,
+                "suggestions": 0,
+                "unmarked": 0,
+                "unmatched": 0
+              },
+              "majority": {
+                "correct": 170,
+                "correct_after_cue": 80,
+                "correct_seen": 170,
+                "correct_typed_people": 0,
+                "correct_unseen": 0,
+                "exact_other": 6,
+                "exact_person": 1,
+                "exact_place_suggestions": 170,
+                "ordered_output_sha256": "b9de74fb092bc63702a188ee4a1945bc7773548df2edc7bd86d0bd12edc2105e",
+                "other_suggestions": 0,
+                "partial": 17,
+                "people_exact_loc": 1,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 0,
+                "suggestions": 202,
+                "unmarked": 8,
+                "unmatched": 32
+              },
+              "nuner": {
+                "correct": 229,
+                "correct_after_cue": 117,
+                "correct_seen": 186,
+                "correct_typed_people": 143,
+                "correct_unseen": 43,
+                "exact_other": 98,
+                "exact_person": 8,
+                "exact_place_suggestions": 229,
+                "ordered_output_sha256": "19640085123dc3bee8a6d18b17221343e8b497ed303b9191bf5305e92f747542",
+                "other_suggestions": 801,
+                "partial": 80,
+                "people_exact_loc": 8,
+                "people_partial_only_loc": 5,
+                "per_suggestions": 910,
+                "suggestions": 634,
+                "unmarked": 219,
+                "unmatched": 405
+              }
+            },
+            "rows": 2974
+          },
+          "new_template": {
+            "calls": {
+              "always_nuner": 2500,
+              "conditional_nuner": 2351,
+              "skipped_nuner": 149
+            },
+            "distinct_templates": 2481,
+            "distinct_texts": 2491,
+            "marked_people": 177,
+            "marked_places": 221,
+            "marked_places_after_cue": 90,
+            "marked_places_seen": 172,
+            "marked_places_unseen": 49,
+            "ordered_gold_sha256": "e9d3611377264a3f634c04c131af35d7e12ef27529b380a3f47cac481abfbe94",
+            "ordered_source_sha256": "7dcc53e429057233b56a859499b6db36ce04c09fa11f6f6bf1e1fe466f273106",
+            "paired": {
+              "added_loc": 36,
+              "added_loc_exact_other": 3,
+              "added_loc_exact_person": 1,
+              "added_loc_exact_place": 18,
+              "added_loc_partial": 12,
+              "added_loc_touching_base_correct_person": 1,
+              "added_loc_touching_person": 1,
+              "added_loc_unmarked": 2,
+              "new_exact_loc_on_person": 1,
+              "new_loc_on_base_correct_person": 1,
+              "new_loc_on_person": 1,
+              "new_loc_on_retained_correct_person": 0,
+              "new_partial_only_loc_on_person": 0,
+              "person_gained": 0,
+              "person_lost": 2,
+              "person_retained": 118,
+              "place_gained": 18,
+              "place_gained_seen": 18,
+              "place_gained_unseen": 0,
+              "place_lost": 8,
+              "place_lost_seen": 4,
+              "place_lost_unseen": 4,
+              "place_retained": 169,
+              "removed_loc": 29
+            },
+            "queues": {
+              "conditional": {
+                "correct": 187,
+                "correct_after_cue": 79,
+                "correct_seen": 162,
+                "correct_typed_people": 118,
+                "correct_unseen": 25,
+                "exact_other": 72,
+                "exact_person": 6,
+                "exact_place_suggestions": 187,
+                "ordered_output_sha256": "6fbefa3a882c4f2748e02cc001fa501d5f4f40d54a8bfc2ef5c221edc0fc2a2a",
+                "other_suggestions": 629,
+                "partial": 60,
+                "people_exact_loc": 6,
+                "people_partial_only_loc": 5,
+                "per_suggestions": 790,
+                "suggestions": 526,
+                "unmarked": 201,
+                "unmatched": 339
+              },
+              "heuristic": {
+                "correct": 0,
+                "correct_after_cue": 0,
+                "correct_seen": 0,
+                "correct_typed_people": 0,
+                "correct_unseen": 0,
+                "exact_other": 0,
+                "exact_person": 0,
+                "exact_place_suggestions": 0,
+                "ordered_output_sha256": "c13f827fd9855a8e001ae6a3f4b31658dc63b99ea5f813f223e00c9cf733ad25",
+                "other_suggestions": 0,
+                "partial": 0,
+                "people_exact_loc": 0,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 0,
+                "suggestions": 0,
+                "unmarked": 0,
+                "unmatched": 0
+              },
+              "majority": {
+                "correct": 132,
+                "correct_after_cue": 56,
+                "correct_seen": 132,
+                "correct_typed_people": 0,
+                "correct_unseen": 0,
+                "exact_other": 5,
+                "exact_person": 1,
+                "exact_place_suggestions": 132,
+                "ordered_output_sha256": "4eea6dad8685f1308ba1355cc4a665355d6cbfb5d1ab38ab45a5eb7196202df0",
+                "other_suggestions": 0,
+                "partial": 16,
+                "people_exact_loc": 1,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 0,
+                "suggestions": 162,
+                "unmarked": 8,
+                "unmatched": 30
+              },
+              "nuner": {
+                "correct": 177,
+                "correct_after_cue": 80,
+                "correct_seen": 148,
+                "correct_typed_people": 120,
+                "correct_unseen": 29,
+                "exact_other": 72,
+                "exact_person": 5,
+                "exact_place_suggestions": 177,
+                "ordered_output_sha256": "0b8a35c5d1375089bcd7bcbf3ee593d46f661e664ef0d8792ab4b9ff46a1280a",
+                "other_suggestions": 666,
+                "partial": 62,
+                "people_exact_loc": 5,
+                "people_partial_only_loc": 5,
+                "per_suggestions": 807,
+                "suggestions": 519,
+                "unmarked": 203,
+                "unmatched": 342
+              }
+            },
+            "rows": 2500
+          }
+        },
+        "person_labels": [
+          "person"
+        ],
+        "place_labels": [
+          "place_name"
+        ],
+        "schema": "anno.lowercase-place-routing/v1",
+        "source": "massive",
+        "split": "test"
+      },
+      "stock": {
+        "backend": {
+          "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+          "checkpoint_sha256": {
+            "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+            "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+            "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+          },
+          "executable_sha256": "d52dccaa983a064dcfd6d0cc258d4cc0c431e066f3d1ac99bf34f702a6455e7e",
+          "input": "Original supplied text and case",
+          "observed": "nuner",
+          "prompts": [
+            "person",
+            "organization",
+            "location"
+          ],
+          "requested": "nuner",
+          "threshold": 0.5,
+          "version": "anno 0.16.0"
+        },
+        "cohort": "MASSIVE nb-NO",
+        "person_labels": [
+          "person"
+        ],
+        "place_labels": [
+          "place_name"
+        ],
+        "schema": "anno.norwegian-nuner-places/v1",
+        "scoring": "Charge every LOC and PER using the supplied Unicode extents. Partial means any overlapping reference at different boundaries. Unmarked means no overlapping reference. All output labels count toward workload. Count each recovered source entity once per predicted type.",
+        "source": {
+          "files_sha256": {
+            "CHANGELOG.md": "cec9628a93c718dbbe44cfd63400b5828fb0200264de4cf9c4d3c434ceb435e9",
+            "CITATION.md": "96d21569b0e2f3b64e7e8a2ff22a5b15570ec3f7f93ffdc26efb01d366fe073f",
+            "LICENSE": "c2e6ea015269147de02117ebdd91f30ef09831251f5345fa8365273b1db1d435",
+            "NOTICE.md": "b90534ccd20c6f0e1e5239567af0d150496339542b75a15bfbc3e1e737593ddb",
+            "nb-NO.jsonl": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2"
+          },
+          "release": "1.1",
+          "url": "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz"
+        },
+        "splits": {
+          "test": {
+            "duplicate_typed_suggestions": {},
+            "ordered_gold_sha256": "95bb8824248e99344da0254026959a2780317598bf50deec4b51b63aef890969",
+            "ordered_output_sha256": "19640085123dc3bee8a6d18b17221343e8b497ed303b9191bf5305e92f747542",
+            "ordered_publisher_fields_sha256": "0e6f4e3fe751649c8d7e60b1376e19c83c66ac0e932915bcaeb53c3077d8adfe",
+            "ordered_source_sha256": "2dbf0e47b7a41c0738c7249c3f13c89a9fd4a9a3d44e0669d838025f4f7675c3",
+            "output_suggestions": {
+              "LOC": 634,
+              "ORG": 801,
+              "PER": 910
+            },
+            "recorded_slots": {
+              "alarm_type": 3,
+              "app_name": 5,
+              "artist_name": 60,
+              "audiobook_author": 5,
+              "audiobook_name": 23,
+              "business_name": 92,
+              "business_type": 32,
+              "change_amount": 8,
+              "coffee_type": 4,
+              "color_type": 26,
+              "cooking_type": 8,
+              "currency_name": 50,
+              "date": 417,
+              "definition_word": 51,
+              "device_type": 57,
+              "drink_type": 1,
+              "email_address": 9,
+              "email_folder": 5,
+              "event_name": 258,
+              "food_type": 72,
+              "game_name": 26,
+              "general_frequency": 20,
+              "house_place": 58,
+              "ingredient": 5,
+              "joke_type": 11,
+              "list_name": 56,
+              "meal_type": 18,
+              "media_type": 126,
+              "movie_name": 2,
+              "movie_type": 3,
+              "music_album": 1,
+              "music_descriptor": 7,
+              "music_genre": 46,
+              "news_topic": 48,
+              "order_type": 19,
+              "person": 219,
+              "personal_info": 14,
+              "place_name": 280,
+              "player_setting": 39,
+              "playlist_name": 15,
+              "podcast_descriptor": 23,
+              "podcast_name": 17,
+              "radio_name": 32,
+              "relation": 59,
+              "song_name": 37,
+              "time": 194,
+              "time_zone": 13,
+              "timeofday": 60,
+              "transport_agency": 9,
+              "transport_descriptor": 2,
+              "transport_name": 4,
+              "transport_type": 62,
+              "weather_descriptor": 81
+            },
+            "rows": 2974,
+            "rows_with_predictions": 1829,
+            "suggestion_outcomes": {
+              "LOC": {
+                "exact_person": 8,
+                "exact_place": 229,
+                "other_exact": 98,
+                "partial": 80,
+                "unmarked": 219
+              },
+              "PER": {
+                "exact_person": 143,
+                "exact_place": 1,
+                "other_exact": 91,
+                "partial": 100,
+                "unmarked": 575
+              }
+            },
+            "unique_exact_slots": {
+              "LOC": {
+                "person": 8,
+                "place_name": 229
+              },
+              "PER": {
+                "person": 143,
+                "place_name": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "massive-train": {
+      "budget": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "cohort": "MASSIVE nb-NO",
+        "marked_people": 863,
+        "marked_places": 1079,
+        "marked_places_seen": 1079,
+        "marked_places_unseen": 0,
+        "method_commit": "d59e44bd4d77b588eecd9806050f9cc8b334e4da",
+        "neural_calls": 11514,
+        "ordered_confidence_sha256": "182067d0c1cd71c840bf1e438dfd5f073ebd628aaa923f9dec5b63b5564cd480",
+        "ordered_gold_sha256": "333396617686bc9f027e3c2314eb483733115b7483d309035254ffe97b0fe455",
+        "ordered_output_sha256": "971d89cddb34ba721452242dc5c42d486fbb2f6d59744878963dd5f1aa365bcb",
+        "ordered_source_sha256": "554502b128107969b618ca082b560e4142a87e4f700e1fb86e0195596a73fc99",
+        "person_labels": [
+          "person"
+        ],
+        "place_labels": [
+          "place_name"
+        ],
+        "queues": {
+          "nuner": {
+            "correct": 909,
+            "correct_seen": 909,
+            "correct_typed_people": 574,
+            "correct_unseen": 0,
+            "exact_other": 429,
+            "exact_person": 32,
+            "exact_place_suggestions": 909,
+            "loc_suggestions_touching_person": 62,
+            "ordered_output_sha256": "971d89cddb34ba721452242dc5c42d486fbb2f6d59744878963dd5f1aa365bcb",
+            "other_suggestions": 3090,
+            "partial": 324,
+            "people_exact_loc": 32,
+            "people_partial_only_loc": 30,
+            "per_suggestions": 3581,
+            "suggestions": 2585,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 2585,
+              "numerator": 2349765
+            },
+            "unmarked": 891,
+            "unmatched": 1676
+          },
+          "score_090": {
+            "correct": 779,
+            "correct_seen": 779,
+            "correct_typed_people": 574,
+            "correct_unseen": 0,
+            "exact_other": 115,
+            "exact_person": 7,
+            "exact_place_suggestions": 779,
+            "loc_suggestions_touching_person": 13,
+            "ordered_output_sha256": "f7d929df56d61a39fe37788b47ed8332f5a9437a63c9dcd74da2aa5cecf5d527",
+            "other_suggestions": 3090,
+            "partial": 86,
+            "people_exact_loc": 7,
+            "people_partial_only_loc": 6,
+            "per_suggestions": 3581,
+            "suggestions": 1164,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 2585,
+              "numerator": 1058076
+            },
+            "unmarked": 177,
+            "unmatched": 385
+          },
+          "top_200": {
+            "correct": 173,
+            "correct_seen": 173,
+            "correct_typed_people": 574,
+            "correct_unseen": 0,
+            "exact_other": 4,
+            "exact_person": 0,
+            "exact_place_suggestions": 173,
+            "loc_suggestions_touching_person": 0,
+            "ordered_output_sha256": "c6316d56465e87dcabf69cd05420d56089e43246a7b9ac6f2c1b4859d6566572",
+            "other_suggestions": 3090,
+            "partial": 11,
+            "people_exact_loc": 0,
+            "people_partial_only_loc": 0,
+            "per_suggestions": 3581,
+            "suggestions": 200,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 2585,
+              "numerator": 181800
+            },
+            "unmarked": 12,
+            "unmatched": 27
+          }
+        },
+        "rows": 11514,
+        "schema": "anno.norwegian-place-review-budget/v1",
+        "selection": {
+          "score_090_inclusive": 0.9,
+          "score_090_native_float32_bits": 1063675494,
+          "score_order": "Compare nonnegative IEEE 754 binary32 confidences. The inclusive 0.90 cutoff rounds to 0.8999999761581421 in binary32.",
+          "ties": "publisher row order, then native entity order",
+          "top_200_maximum": 200
+        },
+        "source": "massive",
+        "split": "train"
+      },
+      "routing": {
+        "call_unit": "utterances requesting NuNER, simulated from saved predictions",
+        "catalog": {
+          "entries": 341,
+          "entries_sha256": "8b779117cf22b2936529184468a79ef5d1c3c988672e8918ee5b183c2813a1c6",
+          "training_rows": 11514
+        },
+        "cohort": "MASSIVE nb-NO",
+        "groups": {
+          "full": {
+            "calls": {
+              "always_nuner": 11514,
+              "conditional_nuner": 10578,
+              "skipped_nuner": 936
+            },
+            "distinct_templates": 10284,
+            "distinct_texts": 11222,
+            "marked_people": 863,
+            "marked_places": 1079,
+            "marked_places_after_cue": 513,
+            "marked_places_seen": 1079,
+            "marked_places_unseen": 0,
+            "ordered_gold_sha256": "333396617686bc9f027e3c2314eb483733115b7483d309035254ffe97b0fe455",
+            "ordered_source_sha256": "554502b128107969b618ca082b560e4142a87e4f700e1fb86e0195596a73fc99",
+            "paired": {
+              "added_loc": 176,
+              "added_loc_exact_other": 4,
+              "added_loc_exact_person": 0,
+              "added_loc_exact_place": 134,
+              "added_loc_partial": 24,
+              "added_loc_touching_base_correct_person": 0,
+              "added_loc_touching_person": 0,
+              "added_loc_unmarked": 14,
+              "new_exact_loc_on_person": 0,
+              "new_loc_on_base_correct_person": 0,
+              "new_loc_on_person": 0,
+              "new_loc_on_retained_correct_person": 0,
+              "new_partial_only_loc_on_person": 0,
+              "person_gained": 0,
+              "person_lost": 12,
+              "person_retained": 562,
+              "place_gained": 134,
+              "place_gained_seen": 134,
+              "place_gained_unseen": 0,
+              "place_lost": 15,
+              "place_lost_seen": 15,
+              "place_lost_unseen": 0,
+              "place_retained": 894,
+              "removed_loc": 136
+            },
+            "queues": {
+              "conditional": {
+                "correct": 1028,
+                "correct_after_cue": 502,
+                "correct_seen": 1028,
+                "correct_typed_people": 562,
+                "correct_unseen": 0,
+                "exact_other": 427,
+                "exact_person": 32,
+                "exact_place_suggestions": 1028,
+                "ordered_output_sha256": "258187ed2480b1a05521f46ab0fe8c650220ebdb82bd9f0213e8b9d28935c28f",
+                "other_suggestions": 2871,
+                "partial": 258,
+                "people_exact_loc": 32,
+                "people_partial_only_loc": 29,
+                "per_suggestions": 3476,
+                "suggestions": 2625,
+                "unmarked": 880,
+                "unmatched": 1597
+              },
+              "heuristic": {
+                "correct": 0,
+                "correct_after_cue": 0,
+                "correct_seen": 0,
+                "correct_typed_people": 0,
+                "correct_unseen": 0,
+                "exact_other": 0,
+                "exact_person": 0,
+                "exact_place_suggestions": 0,
+                "ordered_output_sha256": "f3df3e43dffe52df435d9d3e056308cf8cdcf910f1beac638ab3b2d5b9cb374d",
+                "other_suggestions": 0,
+                "partial": 0,
+                "people_exact_loc": 0,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 0,
+                "suggestions": 0,
+                "unmarked": 0,
+                "unmatched": 0
+              },
+              "majority": {
+                "correct": 924,
+                "correct_after_cue": 442,
+                "correct_seen": 924,
+                "correct_typed_people": 0,
+                "correct_unseen": 0,
+                "exact_other": 9,
+                "exact_person": 0,
+                "exact_place_suggestions": 924,
+                "ordered_output_sha256": "f222f5af6aba68f4b8187ca642cddc2a33c048f4863fa85aa427bad47fdb3794",
+                "other_suggestions": 0,
+                "partial": 42,
+                "people_exact_loc": 0,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 0,
+                "suggestions": 1012,
+                "unmarked": 37,
+                "unmatched": 88
+              },
+              "nuner": {
+                "correct": 909,
+                "correct_after_cue": 467,
+                "correct_seen": 909,
+                "correct_typed_people": 574,
+                "correct_unseen": 0,
+                "exact_other": 429,
+                "exact_person": 32,
+                "exact_place_suggestions": 909,
+                "ordered_output_sha256": "971d89cddb34ba721452242dc5c42d486fbb2f6d59744878963dd5f1aa365bcb",
+                "other_suggestions": 3090,
+                "partial": 324,
+                "people_exact_loc": 32,
+                "people_partial_only_loc": 30,
+                "per_suggestions": 3581,
+                "suggestions": 2585,
+                "unmarked": 891,
+                "unmatched": 1676
+              }
+            },
+            "rows": 11514
+          }
+        },
+        "person_labels": [
+          "person"
+        ],
+        "place_labels": [
+          "place_name"
+        ],
+        "schema": "anno.lowercase-place-routing/v1",
+        "source": "massive",
+        "split": "train"
+      },
+      "stock": {
+        "backend": {
+          "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+          "checkpoint_sha256": {
+            "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+            "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+            "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+          },
+          "executable_sha256": "d52dccaa983a064dcfd6d0cc258d4cc0c431e066f3d1ac99bf34f702a6455e7e",
+          "input": "Original supplied text and case",
+          "observed": "nuner",
+          "prompts": [
+            "person",
+            "organization",
+            "location"
+          ],
+          "requested": "nuner",
+          "threshold": 0.5,
+          "version": "anno 0.16.0"
+        },
+        "cohort": "MASSIVE nb-NO",
+        "person_labels": [
+          "person"
+        ],
+        "place_labels": [
+          "place_name"
+        ],
+        "schema": "anno.norwegian-nuner-places/v1",
+        "scoring": "Charge every LOC and PER using the supplied Unicode extents. Partial means any overlapping reference at different boundaries. Unmarked means no overlapping reference. All output labels count toward workload. Count each recovered source entity once per predicted type.",
+        "source": {
+          "files_sha256": {
+            "CHANGELOG.md": "cec9628a93c718dbbe44cfd63400b5828fb0200264de4cf9c4d3c434ceb435e9",
+            "CITATION.md": "96d21569b0e2f3b64e7e8a2ff22a5b15570ec3f7f93ffdc26efb01d366fe073f",
+            "LICENSE": "c2e6ea015269147de02117ebdd91f30ef09831251f5345fa8365273b1db1d435",
+            "NOTICE.md": "b90534ccd20c6f0e1e5239567af0d150496339542b75a15bfbc3e1e737593ddb",
+            "nb-NO.jsonl": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2"
+          },
+          "release": "1.1",
+          "url": "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz"
+        },
+        "splits": {
+          "train": {
+            "duplicate_typed_suggestions": {},
+            "ordered_gold_sha256": "333396617686bc9f027e3c2314eb483733115b7483d309035254ffe97b0fe455",
+            "ordered_output_sha256": "971d89cddb34ba721452242dc5c42d486fbb2f6d59744878963dd5f1aa365bcb",
+            "ordered_publisher_fields_sha256": "fe56cff911a9dd0b17a5bccd19c556e98d04954f16755f2a428536df1617cdd6",
+            "ordered_source_sha256": "554502b128107969b618ca082b560e4142a87e4f700e1fb86e0195596a73fc99",
+            "output_suggestions": {
+              "LOC": 2585,
+              "ORG": 3090,
+              "PER": 3581
+            },
+            "recorded_slots": {
+              "alarm_type": 9,
+              "app_name": 48,
+              "artist_name": 228,
+              "audiobook_author": 6,
+              "audiobook_name": 72,
+              "business_name": 383,
+              "business_type": 186,
+              "change_amount": 49,
+              "coffee_type": 22,
+              "color_type": 100,
+              "cooking_type": 17,
+              "currency_name": 217,
+              "date": 1809,
+              "definition_word": 225,
+              "device_type": 225,
+              "drink_type": 9,
+              "email_address": 32,
+              "email_folder": 32,
+              "event_name": 995,
+              "food_type": 293,
+              "game_name": 85,
+              "game_type": 1,
+              "general_frequency": 84,
+              "house_place": 198,
+              "ingredient": 20,
+              "joke_type": 35,
+              "list_name": 177,
+              "meal_type": 62,
+              "media_type": 474,
+              "movie_name": 16,
+              "movie_type": 10,
+              "music_album": 1,
+              "music_descriptor": 45,
+              "music_genre": 175,
+              "news_topic": 178,
+              "order_type": 106,
+              "person": 863,
+              "personal_info": 75,
+              "place_name": 1079,
+              "player_setting": 163,
+              "playlist_name": 62,
+              "podcast_descriptor": 68,
+              "podcast_name": 53,
+              "radio_name": 130,
+              "relation": 251,
+              "song_name": 126,
+              "sport_type": 5,
+              "time": 791,
+              "time_zone": 56,
+              "timeofday": 239,
+              "transport_agency": 31,
+              "transport_descriptor": 8,
+              "transport_name": 9,
+              "transport_type": 297,
+              "weather_descriptor": 320
+            },
+            "rows": 11514,
+            "rows_with_predictions": 7212,
+            "suggestion_outcomes": {
+              "LOC": {
+                "exact_person": 32,
+                "exact_place": 909,
+                "other_exact": 429,
+                "partial": 324,
+                "unmarked": 891
+              },
+              "PER": {
+                "exact_person": 574,
+                "exact_place": 6,
+                "other_exact": 421,
+                "partial": 380,
+                "unmarked": 2200
+              }
+            },
+            "unique_exact_slots": {
+              "LOC": {
+                "person": 32,
+                "place_name": 909
+              },
+              "PER": {
+                "person": 574,
+                "place_name": 6
+              }
+            }
+          }
+        }
+      }
+    },
+    "massive-validation": {
+      "budget": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "cohort": "MASSIVE nb-NO",
+        "marked_people": 132,
+        "marked_places": 209,
+        "marked_places_seen": 159,
+        "marked_places_unseen": 50,
+        "method_commit": "d59e44bd4d77b588eecd9806050f9cc8b334e4da",
+        "neural_calls": 2033,
+        "ordered_confidence_sha256": "90febd8be4db159adfac01e4f7f46ae1513814796abc39cdd9fa2231c4ece801",
+        "ordered_gold_sha256": "b31080cf6b923b154540684af8fa28ffc7eeead6d8af7e67a863b9bb12e10527",
+        "ordered_output_sha256": "045576e9d764350e780453e4f3be0897e62b4fb7262cafc2bf3a54bf29257edd",
+        "ordered_source_sha256": "5779ae7aca870ca222803d9d502f818626d6d001a3d829ff38e32cc675252fe9",
+        "person_labels": [
+          "person"
+        ],
+        "place_labels": [
+          "place_name"
+        ],
+        "queues": {
+          "nuner": {
+            "correct": 176,
+            "correct_seen": 139,
+            "correct_typed_people": 90,
+            "correct_unseen": 37,
+            "exact_other": 80,
+            "exact_person": 2,
+            "exact_place_suggestions": 176,
+            "loc_suggestions_touching_person": 5,
+            "ordered_output_sha256": "045576e9d764350e780453e4f3be0897e62b4fb7262cafc2bf3a54bf29257edd",
+            "other_suggestions": 517,
+            "partial": 43,
+            "people_exact_loc": 2,
+            "people_partial_only_loc": 3,
+            "per_suggestions": 616,
+            "suggestions": 470,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 470,
+              "numerator": 82720
+            },
+            "unmarked": 169,
+            "unmatched": 294
+          },
+          "score_090": {
+            "correct": 151,
+            "correct_seen": 120,
+            "correct_typed_people": 90,
+            "correct_unseen": 31,
+            "exact_other": 20,
+            "exact_person": 1,
+            "exact_place_suggestions": 151,
+            "loc_suggestions_touching_person": 1,
+            "ordered_output_sha256": "262d909ab5d7bb37a60cd39e998099d505e9a1693178f5b8f4ab20e3a82ac7a0",
+            "other_suggestions": 517,
+            "partial": 12,
+            "people_exact_loc": 1,
+            "people_partial_only_loc": 0,
+            "per_suggestions": 616,
+            "suggestions": 217,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 470,
+              "numerator": 38192
+            },
+            "unmarked": 33,
+            "unmatched": 66
+          },
+          "top_200": {
+            "correct": 147,
+            "correct_seen": 118,
+            "correct_typed_people": 90,
+            "correct_unseen": 29,
+            "exact_other": 16,
+            "exact_person": 1,
+            "exact_place_suggestions": 147,
+            "loc_suggestions_touching_person": 1,
+            "ordered_output_sha256": "929c6bbb5f716ab012433f52f3dad40022149367e74cbf95de0bc8f1358d1910",
+            "other_suggestions": 517,
+            "partial": 9,
+            "people_exact_loc": 1,
+            "people_partial_only_loc": 0,
+            "per_suggestions": 616,
+            "suggestions": 200,
+            "uniform_expected_exact_suggestions": {
+              "denominator": 470,
+              "numerator": 35200
+            },
+            "unmarked": 27,
+            "unmatched": 53
+          }
+        },
+        "rows": 2033,
+        "schema": "anno.norwegian-place-review-budget/v1",
+        "selection": {
+          "score_090_inclusive": 0.9,
+          "score_090_native_float32_bits": 1063675494,
+          "score_order": "Compare nonnegative IEEE 754 binary32 confidences. The inclusive 0.90 cutoff rounds to 0.8999999761581421 in binary32.",
+          "ties": "publisher row order, then native entity order",
+          "top_200_maximum": 200
+        },
+        "source": "massive",
+        "split": "validation"
+      },
+      "routing": {
+        "call_unit": "utterances requesting NuNER, simulated from saved predictions",
+        "catalog": {
+          "entries": 341,
+          "entries_sha256": "8b779117cf22b2936529184468a79ef5d1c3c988672e8918ee5b183c2813a1c6",
+          "training_rows": 11514
+        },
+        "cohort": "MASSIVE nb-NO",
+        "groups": {
+          "full": {
+            "calls": {
+              "always_nuner": 2033,
+              "conditional_nuner": 1884,
+              "skipped_nuner": 149
+            },
+            "distinct_templates": 1949,
+            "distinct_texts": 2022,
+            "marked_people": 132,
+            "marked_places": 209,
+            "marked_places_after_cue": 94,
+            "marked_places_seen": 159,
+            "marked_places_unseen": 50,
+            "ordered_gold_sha256": "b31080cf6b923b154540684af8fa28ffc7eeead6d8af7e67a863b9bb12e10527",
+            "ordered_source_sha256": "5779ae7aca870ca222803d9d502f818626d6d001a3d829ff38e32cc675252fe9",
+            "paired": {
+              "added_loc": 23,
+              "added_loc_exact_other": 0,
+              "added_loc_exact_person": 0,
+              "added_loc_exact_place": 14,
+              "added_loc_partial": 7,
+              "added_loc_touching_base_correct_person": 0,
+              "added_loc_touching_person": 0,
+              "added_loc_unmarked": 2,
+              "new_exact_loc_on_person": 0,
+              "new_loc_on_base_correct_person": 0,
+              "new_loc_on_person": 0,
+              "new_loc_on_retained_correct_person": 0,
+              "new_partial_only_loc_on_person": 0,
+              "person_gained": 0,
+              "person_lost": 1,
+              "person_retained": 89,
+              "place_gained": 14,
+              "place_gained_seen": 14,
+              "place_gained_unseen": 0,
+              "place_lost": 9,
+              "place_lost_seen": 1,
+              "place_lost_unseen": 8,
+              "place_retained": 167,
+              "removed_loc": 17
+            },
+            "queues": {
+              "conditional": {
+                "correct": 181,
+                "correct_after_cue": 86,
+                "correct_seen": 152,
+                "correct_typed_people": 89,
+                "correct_unseen": 29,
+                "exact_other": 79,
+                "exact_person": 2,
+                "exact_place_suggestions": 181,
+                "ordered_output_sha256": "eaebdfae4024c78f6cc523e0b135226c9dd9195b9824cace624f5e02c7ed908c",
+                "other_suggestions": 489,
+                "partial": 47,
+                "people_exact_loc": 2,
+                "people_partial_only_loc": 3,
+                "per_suggestions": 593,
+                "suggestions": 476,
+                "unmarked": 167,
+                "unmatched": 295
+              },
+              "heuristic": {
+                "correct": 0,
+                "correct_after_cue": 0,
+                "correct_seen": 0,
+                "correct_typed_people": 0,
+                "correct_unseen": 0,
+                "exact_other": 0,
+                "exact_person": 0,
+                "exact_place_suggestions": 0,
+                "ordered_output_sha256": "ee6dd95335e7068d2f29811b5987e82be50ccd7a899f0d1cef79cd0f38fc5612",
+                "other_suggestions": 0,
+                "partial": 0,
+                "people_exact_loc": 0,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 0,
+                "suggestions": 0,
+                "unmarked": 0,
+                "unmatched": 0
+              },
+              "majority": {
+                "correct": 138,
+                "correct_after_cue": 66,
+                "correct_seen": 138,
+                "correct_typed_people": 0,
+                "correct_unseen": 0,
+                "exact_other": 3,
+                "exact_person": 0,
+                "exact_place_suggestions": 138,
+                "ordered_output_sha256": "5d2f6a1a619a75d604d4c685f2d09d3869b5f9b49b554841a999bfc330043446",
+                "other_suggestions": 0,
+                "partial": 16,
+                "people_exact_loc": 0,
+                "people_partial_only_loc": 0,
+                "per_suggestions": 0,
+                "suggestions": 163,
+                "unmarked": 6,
+                "unmatched": 25
+              },
+              "nuner": {
+                "correct": 176,
+                "correct_after_cue": 88,
+                "correct_seen": 139,
+                "correct_typed_people": 90,
+                "correct_unseen": 37,
+                "exact_other": 80,
+                "exact_person": 2,
+                "exact_place_suggestions": 176,
+                "ordered_output_sha256": "045576e9d764350e780453e4f3be0897e62b4fb7262cafc2bf3a54bf29257edd",
+                "other_suggestions": 517,
+                "partial": 43,
+                "people_exact_loc": 2,
+                "people_partial_only_loc": 3,
+                "per_suggestions": 616,
+                "suggestions": 470,
+                "unmarked": 169,
+                "unmatched": 294
+              }
+            },
+            "rows": 2033
+          }
+        },
+        "person_labels": [
+          "person"
+        ],
+        "place_labels": [
+          "place_name"
+        ],
+        "schema": "anno.lowercase-place-routing/v1",
+        "source": "massive",
+        "split": "validation"
+      },
+      "stock": {
+        "backend": {
+          "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+          "checkpoint_sha256": {
+            "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+            "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+            "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+          },
+          "executable_sha256": "d52dccaa983a064dcfd6d0cc258d4cc0c431e066f3d1ac99bf34f702a6455e7e",
+          "input": "Original supplied text and case",
+          "observed": "nuner",
+          "prompts": [
+            "person",
+            "organization",
+            "location"
+          ],
+          "requested": "nuner",
+          "threshold": 0.5,
+          "version": "anno 0.16.0"
+        },
+        "cohort": "MASSIVE nb-NO",
+        "person_labels": [
+          "person"
+        ],
+        "place_labels": [
+          "place_name"
+        ],
+        "schema": "anno.norwegian-nuner-places/v1",
+        "scoring": "Charge every LOC and PER using the supplied Unicode extents. Partial means any overlapping reference at different boundaries. Unmarked means no overlapping reference. All output labels count toward workload. Count each recovered source entity once per predicted type.",
+        "source": {
+          "files_sha256": {
+            "CHANGELOG.md": "cec9628a93c718dbbe44cfd63400b5828fb0200264de4cf9c4d3c434ceb435e9",
+            "CITATION.md": "96d21569b0e2f3b64e7e8a2ff22a5b15570ec3f7f93ffdc26efb01d366fe073f",
+            "LICENSE": "c2e6ea015269147de02117ebdd91f30ef09831251f5345fa8365273b1db1d435",
+            "NOTICE.md": "b90534ccd20c6f0e1e5239567af0d150496339542b75a15bfbc3e1e737593ddb",
+            "nb-NO.jsonl": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2"
+          },
+          "release": "1.1",
+          "url": "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz"
+        },
+        "splits": {
+          "validation": {
+            "duplicate_typed_suggestions": {},
+            "ordered_gold_sha256": "b31080cf6b923b154540684af8fa28ffc7eeead6d8af7e67a863b9bb12e10527",
+            "ordered_output_sha256": "045576e9d764350e780453e4f3be0897e62b4fb7262cafc2bf3a54bf29257edd",
+            "ordered_publisher_fields_sha256": "70f423b691388c91f627b28191933bb19bdf7c3d0752ad798589ba6f382a10ca",
+            "ordered_source_sha256": "5779ae7aca870ca222803d9d502f818626d6d001a3d829ff38e32cc675252fe9",
+            "output_suggestions": {
+              "LOC": 470,
+              "ORG": 517,
+              "PER": 616
+            },
+            "recorded_slots": {
+              "alarm_type": 2,
+              "app_name": 8,
+              "artist_name": 45,
+              "audiobook_author": 1,
+              "audiobook_name": 16,
+              "business_name": 58,
+              "business_type": 33,
+              "change_amount": 6,
+              "coffee_type": 2,
+              "color_type": 16,
+              "cooking_type": 2,
+              "currency_name": 45,
+              "date": 338,
+              "definition_word": 43,
+              "device_type": 35,
+              "drink_type": 3,
+              "email_address": 3,
+              "email_folder": 6,
+              "event_name": 159,
+              "food_type": 51,
+              "game_name": 18,
+              "game_type": 1,
+              "general_frequency": 15,
+              "house_place": 25,
+              "ingredient": 4,
+              "joke_type": 7,
+              "list_name": 36,
+              "meal_type": 12,
+              "media_type": 97,
+              "movie_name": 2,
+              "movie_type": 1,
+              "music_descriptor": 8,
+              "music_genre": 37,
+              "news_topic": 40,
+              "order_type": 19,
+              "person": 132,
+              "personal_info": 9,
+              "place_name": 209,
+              "player_setting": 37,
+              "playlist_name": 7,
+              "podcast_descriptor": 10,
+              "podcast_name": 7,
+              "radio_name": 21,
+              "relation": 42,
+              "song_name": 23,
+              "sport_type": 1,
+              "time": 137,
+              "time_zone": 5,
+              "timeofday": 49,
+              "transport_agency": 9,
+              "transport_name": 2,
+              "transport_type": 50,
+              "weather_descriptor": 59
+            },
+            "rows": 2033,
+            "rows_with_predictions": 1236,
+            "suggestion_outcomes": {
+              "LOC": {
+                "exact_person": 2,
+                "exact_place": 176,
+                "other_exact": 80,
+                "partial": 43,
+                "unmarked": 169
+              },
+              "PER": {
+                "exact_person": 90,
+                "exact_place": 4,
+                "other_exact": 82,
+                "partial": 61,
+                "unmarked": 379
+              }
+            },
+            "unique_exact_slots": {
+              "LOC": {
+                "person": 2,
+                "place_name": 176
+              },
+              "PER": {
+                "person": 90,
+                "place_name": 4
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

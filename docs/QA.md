@@ -18,11 +18,15 @@ From the checkout under review, ask the agent to compare a saved paired-arm summ
 
 ## Checks for silent data loss and false passes
 
+When you fix a bug, keep the smallest example that fails through a caller and name the general contract it violated. A generated test can vary the input shapes that exercise that contract. Show that it catches the old implementation. If two quantities have different meanings, such as a byte offset and a Unicode character offset, carry their distinct types to the point where they are used.
+
 | Contract | Regression that exercises it |
 | --- | --- |
 | Import and export preserve the dataset or report an error | Put a malformed BRAT mention after a valid one and prefill the destination. Check the exit status and the destination bytes. Round-trip a mention with a word in the gap through each advertised format and compare the exact segments. |
 | Scores depend on the annotations | Permute predictions, reverse an undirected edge with differently typed endpoints, and include duplicate spans with different labels. Check one-to-one matches, both per-label denominators, and deterministic tied votes. |
 | A model result still points into the source | Pad the same token sequence or repeat whitespace between words while holding the model outputs fixed. Check the source spans and surfaces at the public interface. |
+| Flat extraction keeps every compatible dictionary match | Enumerate the eligible source occurrences independently. Every omitted occurrence must overlap a retained one with higher priority. Check the full ordered result through the compiled example on nested names, crossing chains, adjacent spans and Unicode text. [Lexicon properties](../crates/anno/src/backends/lexicon/proptests.rs) · [Executable check](../scripts/verification/check_lexicon_panel.py) |
+| Splitting an input preserves extraction results | Feed identical typed candidates through one chunk and several overlapping chunks. Assert the ordered ranges, labels and provenance, including distinct labels on identical bounds and a duplicate seen in two chunks. [Chunked extraction and regression cases](../crates/anno/src/backends/chunking.rs) |
 | QA credits the implementation that ran | Give two requested backends the same reported runtime identity, replay with a different selector, or change the model inventory. Check the saved receipt and the downstream coverage decision. |
 | A release or cache can be verified by another job | Compare the tag, manifest version and registry checksum. Exercise duplicate uploads with mismatched bytes. Check the workflow’s saved paths against its retention policy. |
 
