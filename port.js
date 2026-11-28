@@ -2,15 +2,20 @@ import init, {extract, inspect} from './engine/pkg/saltglass_reader.js?v=tide1';
 
 const $ = selector => document.querySelector(selector);
 const log = "From the landing field at Saltglass Reach you can usually see two of the three moons. To find the third, stand beside the mail shed and look through the gap in the observatory stairs. Iona Vale painted a white mark on the step for visitors. She touches it up every spring.\n\nVale captains the Kestrel for the Brackwater Packet Company. Yesterday she brought the company’s new tide tables over from Low Bell, along with one passenger and a crate of dry socks. The tables say the mail road stays dry until noon. The passenger walked in at eleven with his boots full of water.";
+const dispatch = 'Iona Vale brought the Kestrel into Low Bell for the Brackwater Packet Company. The passenger and his crate stayed aboard.';
+const landing = [
+  'At Saltglass Reach you can see two moons from the landing field. For the third, stand on the white mark beside the mail shed. Captain Vale touches it up every spring.',
+  'The Kestrel brought the new tide tables in this morning. According to the tables, the mail road stayed dry until noon. The passenger who walked in at eleven has left his socks on the radio.'
+];
 const catalog = {
+  vessels: ['Vessel register', 6, 'A brass index of hulls licensed at Low Bell. The clerk has filed the Kestrel under K, despite three requests from the captain to file her under “boats that float.”'],
   neural:['Survey receiver',9,'Tune the receiver to the kinds of names you want to find. Its GLiNER-small-v2 cartridge runs locally on the survey bench.'],
   tide:['Tide comparator',5,'Two recording heads read the same dispatch. A split line on the tape tells the clerk where to check a name by hand.'],
   pilot: ['Harbor pilot', 7, 'Splices the port index and stamp reader into the CRF feed. A registered name gets first claim on its span.'],
   crf: ['CRF reader', 2, 'Reads a name by its neighbors. Uses Anno’s hand-tuned sequence rules. Try moving the same signature between two sentences.'],
   registry: ['Port gazetteer', 0, 'A drum index of local names. The clerk cut a second groove for Vale under her surname.'],
   heuristic: ['Heuristic reader', 1, 'Picks names from capitals and nearby words. The carbon-copy test drops the case from an incoming wire.'],
-  patterns: ['Pattern reader', 4, 'Finds dates and contact marks in the mail. Pull the privacy shutter to see what survives on a public copy.'],
-  vessels: ['Vessel register', 6, 'A supplement to the harbor index. Slide in the ship roll to distinguish the boat from the rest of its address.']
+  patterns: ['Pattern reader', 4, 'Finds dates and contact marks in the mail. Pull the privacy shutter to see what survives on a public copy.']
 };
 const readers = ['pilot','crf','registry','heuristic','patterns'];
 const benchCards = {
@@ -19,7 +24,7 @@ const benchCards = {
   registry: ['Alias index','Full signature','Surname only','Iona Vale reached Low Bell.','Vale reached Low Bell.'],
   heuristic: ['Wire receiver','Typescript','Carbon copy','Dr. Alice Smith arrived in Paris.','dr. alice smith arrived in paris.'],
   patterns: ['Mail shutter','Incoming wire','Public copy','Send the May 12, 2026 sounding to iona@example.org.'],
-  vessels: ['Ship roll','Roll withdrawn','Roll inserted','Vale booked the Kestrel for Low Bell.']
+  vessels: ['West berth · Harbor pilot','Register out','Register in',dispatch]
 };
 let benchSide=0, useNotice=false;
 const key = 'anno.saltglass.v1';
@@ -69,7 +74,7 @@ function category(label) {
   return ({PER:'person',PERSON:'person',ORG:'organization',ORGANIZATION:'organization',
     LOC:'place',LOCATION:'place',GPE:'place',VESSEL:'vessel'})[label.toUpperCase()] || label.toLowerCase();
 }
-function annotated(text,entities) {
+function annotated(text,entities,compact=false) {
   const part=el('div'); const detail=el('output',undefined,'span-detail'); const chars=Array.from(text);
   let paragraph=el('p'), cursor=0;
   part.append(paragraph);
@@ -88,7 +93,7 @@ function annotated(text,entities) {
     const reveal=()=>{
       part.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
       mark.setAttribute('aria-pressed','true');
-      detail.textContent=e.text+' · '+type+' · characters ['+e.start+', '+e.end+')'+(Number.isFinite(e.score)?' · model score '+e.score.toFixed(2):'');};
+      detail.textContent=compact?e.text+' · '+type:e.text+' · '+type+' · characters ['+e.start+', '+e.end+')'+(Number.isFinite(e.score)?' · model score '+e.score.toFixed(2):'');};
     mark.setAttribute('aria-pressed','false');mark.tabIndex=0;mark.setAttribute('role','button');mark.onclick=reveal;
     mark.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();reveal();}};
     mark.title=type;mark.setAttribute('aria-label',mark.textContent+', '+type);
@@ -200,20 +205,35 @@ function draw(rerun=false) {
   $('#port-fix').textContent=state.away?'On approach':'West berth';
   $('#ship-rail').dataset.outbound=String(state.mission==='delivered');
   $('#orbit-message').textContent=state.mission==='delivered'?'The Kestrel clears the flats with the corrected tide tables.':'A lamp burns above the mail shed. The port is accepting arrivals.';
-  $('#heading').textContent=({log:'Saltglass Reach',lab:'Reader lab',board:'Mission BBS'})[screen];
+  $('#heading').textContent=({log:'Saltglass Reach',ledger:'Port ledger',lab:'Reader lab',board:'Mission BBS'})[screen];
   document.querySelectorAll('[data-screen]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.screen===screen)));
+  $('#landing-tab').hidden=screen==='log';
+  $('#export').hidden=screen==='log';
   $('#export').onclick=exportPortLog;
   $('#export').disabled=!ready || (screen==='board' && state.mission!=='accepted' && !state.receipt);
   const formatLabel = {brat:'Download .ann',conll:'Download BIO'};
   $('#export').textContent=screen==='board'?(state.receipt?'Export receipt':'Export dispatch'):(screen==='lab' && formatLabel[experiment])||'Export log';
   if(screen==='log'){
-    const rows=ready?read(log):[];
-    content.append(annotated(log,rows));
+    content.append(...landing.map(line=>el('p',line)));
+  }
+  if(screen==='ledger'){
+    const sheet=el('section',undefined,'ledger-sheet');
+    sheet.append(el('strong','West berth · arrivals','bench-label'));
+    const entities=ready?read(dispatch,'pilot',state.vessels):[];
+    sheet.append(annotated(dispatch,entities,true));
+    content.append(sheet);
+    const hull=entities.find(row=>row.text==='Kestrel' && category(row.label)==='vessel');
+    const entry=el('div',undefined,'hull-entry');
+    entry.append(el('span','Kestrel · '+(ready?(hull?'registered vessel':'no hull entry'):'reader starting')));
+    const view=action('View in Outfitter',()=>openShop('vessels'));
+    view.id='view-register';entry.append(view);content.append(entry);
+    content.append(el('p','Harbor pilot · vessel register '+(state.vessels?'fitted':'out'),'small'));
     if(ready){
       const ledger=el('details',undefined,'watch-ledger');
       ledger.append(el('summary','Watch ledger · trace the captain'));
       ledger.ontoggle=()=>{
         if(!ledger.open || ledger.children.length>1)return;
+        const rows=read(log);
         const chain=JSON.parse(inspect(log,state.reader,state.vessels,'links'));
         const record=el('ol');
         for(const match of log.matchAll(/Iona Vale|\bVale\b|\b[Ss]he\b/g)){
@@ -224,7 +244,7 @@ function draw(rerun=false) {
           const status=linked?'linked to '+linked.filter(m=>m.start!==start).map(m=>m.text).join(', '):mention?'detected · '+category(mention.label):'missed';
           record.append(el('li',match[0]+' · '+status));
         }
-        ledger.append(el('p','Clerk’s reading, in passage order, checked against the '+catalog[state.reader][0]+'.','small'),record);
+        ledger.append(annotated(log,rows),record);
       };
       content.append(ledger);
     }
@@ -363,7 +383,7 @@ function drawBoard(content){
   const send=action('Deliver notice '+notice.number,()=>{
     if(state.notice==='posted'){feedback.textContent='Held at the mail hook. This is yesterday’s prediction. Find the observation from the flooded berth.';return;}
     if(!state.amendment){feedback.textContent='The clerk needs a named witness. Check the signature and the following pronoun.';return;}
-    if(!spans.some(e=>category(e.label)==='vessel')){feedback.textContent='Ship unverified. Fit the vessel register in the Outfitter to read the addressee.';return;}
+    if(!spans.some(e=>category(e.label)==='vessel')){feedback.textContent=state.vessels?'Ship unverified. Fit Harbor pilot or Port gazetteer to read the hull register.':'Ship unverified. Fit the vessel register in the Outfitter to read the addressee.';return;}
     state.mission='delivered';state.receipt=true;save();draw();$('#heading').focus();
   });
   send.disabled=!ready;content.append(send,feedback);
@@ -371,6 +391,7 @@ function drawBoard(content){
 function isFitted(id) {return id==='vessels'?state.vessels:state.reader===id;}
 function sprite(node,i){node.style.backgroundPosition=(i%4)*100/3+'% '+Math.floor(i/4)*50+'%';}
 function shop(){
+  $('#done').textContent=(screen==='ledger' || (screen==='log' && selected==='vessels' && state.vessels))?'Return to ledger':'Done';
   const inv=$('#inventory');inv.replaceChildren();
   for(const [id,[name,index]] of Object.entries(catalog)){
     const tile=action('',()=>{selected=id;benchSide=0;shop();$('#tile-'+id).focus();});tile.id='tile-'+id;tile.className='tile';
@@ -415,7 +436,7 @@ function shop(){
   const text=onNotice?notices[state.notice].text:(benchSide && back?back:front);
   let reader=selected;
   if(selected==='pilot' && !onNotice && !benchSide)reader='crf';
-  if(selected==='vessels')reader='registry';
+  if(selected==='vessels')reader='pilot';
   const withRoll=selected==='vessels'?(onNotice || Boolean(benchSide)):state.vessels;
   const shutter=selected==='patterns' && !onNotice && benchSide;
   const rows=read(text,reader,withRoll);
@@ -429,29 +450,52 @@ function shop(){
     preview.append(switches);
   }
   if(shutter)preview.append(el('p',inspect(text,reader,withRoll,'redact'),'bench-copy'));
-  else preview.append(annotated(text,rows));
+  else preview.append(annotated(text,rows,selected==='vessels'));
   const count=shutter?'Public copy':rows.length+' '+(rows.length===1?'mention':'mentions');
   $('#equipment').textContent=(isFitted(selected)?'Fitted':'Available')+' · '+(selected==='vessels'?'index supplement':'reader bay')+' · '+count;
 
 }
 function updateFit(){
   labResult=null;save();shop();draw();
+  if(selected==='vessels')$('#done').focus();
   $('#signal').textContent='Anno WebAssembly · '+catalog[state.reader][0];
 }
 $('#fit').onclick=()=>{if(selected==='neural' || selected==='tide'){
   if(screen==='board' && state.mission==='accepted')state.sample=notices[state.notice].text;
   else if(state.sample===log)state.sample=experiments[selected][1];
   screen='lab';experiment=selected;labResult=null;$('#outfitter').close();draw();$('#heading').focus();return;
-}if(selected==='vessels'){state.vessels=true;if(state.reader!=='pilot')state.reader='registry';}else state.reader=selected;updateFit();};
-$('#remove').onclick=()=>{state.vessels=false;updateFit();};
-$('#shop').onclick=()=>{selected=state.reader;benchSide=0;useNotice=screen==='board' && state.mission==='accepted';shop();$('#outfitter').showModal();};
-$('#done').onclick=()=>$('#outfitter').close();
+}if(selected==='vessels'){state.vessels=true;benchSide=1;}else state.reader=selected;updateFit();};
+$('#remove').onclick=()=>{state.vessels=false;benchSide=0;updateFit();};
+let shopEntry;
+function openShop(item){
+  shopEntry=document.activeElement;
+  selected=item;benchSide=Number(item==='vessels' && state.vessels);
+  useNotice=screen==='board' && state.mission==='accepted';
+  shop();$('#outfitter').showModal();$('#tile-'+item).focus();
+}
+$('#shop').onclick=()=>openShop(screen==='log'?'vessels':state.reader);
+$('#done').onclick=()=>{
+  if(screen==='log' && selected==='vessels' && state.vessels){
+    screen='ledger';draw();shopEntry=$('#view-register');
+  }
+  $('#outfitter').close();
+};
+$('#outfitter').addEventListener('close',()=>{
+  if(screen==='lab' && ['neural','tide'].includes(selected))return;
+  const origin=shopEntry?.id?document.getElementById(shopEntry.id):null;
+  (origin || $('#shop')).focus();
+  if(screen==='ledger' && selected==='vessels' && state.vessels){
+    const mark=$('.ledger-sheet mark.vessel');
+    if(mark){mark.classList.remove('stamp');void mark.offsetWidth;mark.classList.add('stamp');}
+  }
+});
 document.querySelectorAll('[data-screen]').forEach(b=>b.onclick=()=>{screen=b.dataset.screen;draw();$('#heading').focus();});
 $('#leave').onclick=()=>{state.away=true;save();draw();$('#land').focus();};
 $('#land').onclick=()=>{state.away=false;screen='log';save();draw();$('#heading').focus();};
 function exportPortLog(){
-  const text=screen==='board'?notices[state.notice].text:log;
-  const report={entities:read(text)};
+  const text=screen==='board'?notices[state.notice].text:dispatch;
+  const reader=screen==='ledger'?'pilot':state.reader;
+  const report={reader,entities:read(text,reader)};
   if(screen==='board'){
     report.notice=notices[state.notice].number;
     if(state.notice==='amended' && state.amendment)report.amendment=clerkRecord();
@@ -473,5 +517,5 @@ try {
   readerModule=WebAssembly.compileStreaming && response.headers.get('Content-Type')?.split(';')[0]==='application/wasm'
     ? await WebAssembly.compileStreaming(response)
     : await WebAssembly.compile(await response.arrayBuffer());
-  await init({module_or_path:readerModule});ready=true;draw();$('#signal').textContent='Anno WebAssembly · '+catalog[state.reader][0];}
+  await init({module_or_path:readerModule});ready=true;draw();if($('#outfitter').open)shop();$('#signal').textContent='Anno WebAssembly · '+catalog[state.reader][0];}
 catch {$('#signal').textContent='Reader unavailable. Reload to retry.';}
