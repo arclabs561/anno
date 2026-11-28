@@ -461,3 +461,4 @@ Crypto NER,https://github.com/juand-r/entity-recognition-datasets,en,crypto,CoNL
 Telenovela NER,https://github.com/juand-r/entity-recognition-datasets,es,entertainment,CoNLL,TelenovelaNER,Public,,Registry metadata only,,,,GitHub project or collection pointer; see the repository file surveys
 Tarot NER,https://github.com/juand-r/entity-recognition-datasets,en,divination,CoNLL,TarotNER,Public,,Registry metadata only,,,,GitHub project or collection pointer; see the repository file surveys
 Beekeeping NER,https://github.com/juand-r/entity-recognition-datasets,en,agriculture,CoNLL,BeekeepingNER,Public,,Registry metadata only,,,,GitHub project or collection pointer; see the repository file surveys
+MoriscoNER,https://huggingface.co/datasets/AchrafSoltani/morisco-ner/resolve/10d3c3fa35e315984fbdcab0f0702844667177e3/arabizi_gold.jsonl,ary,Moroccan Darija in Latin script,JSONL,MoriscoNER,HuggingFace,test,Tagged token counts,36857,2576,284,

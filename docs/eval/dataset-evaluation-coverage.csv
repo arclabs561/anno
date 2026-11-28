@@ -663,6 +663,7 @@ MewsliX,news,Other corpus counts,el|entity_linking|ned,test,,,,,,,No indexed eva
 MitMovie,entertainment,Tagged-token counts,ner|slot_filling,,,,,,,,No indexed evaluation,,,,,,,,,,,,
 MitRestaurant,restaurant,Tagged-token counts,ner|slot_filling,,,,,,,,No indexed evaluation,,,,,,,,,,,,
 MixRED,mixed,Other corpus counts,,,,,,,,,No indexed evaluation,,,,,,,,,,,,
+MoriscoNER,Moroccan Darija in Latin script,Tagged-token counts,ner,test,,,,,,,No indexed evaluation,,,,,,,,,,,,
 MovieCoref,literature,Other corpus counts,coref,all,,,,,,,No indexed evaluation,,,,,,,,,,,,
 MuDoCo,dialogue,Other corpus counts,,,,,,,,,No indexed evaluation,,,,,,,,,,,,
 MultiBioNERLong,biomedical,No independent measurement,ner,train|dev|test,,,,,,,No indexed evaluation,,,,,,,,,,,,

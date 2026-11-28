@@ -130,6 +130,7 @@ use std::path::PathBuf;
 ///
 pub use super::dataset_registry::DatasetId;
 
+mod morisco;
 mod norne;
 
 const NORNE_UD_URL: &str =
@@ -148,6 +149,7 @@ enum DatasetParsePlan {
     Conll,
     Agcner,
     Norne,
+    MoriscoNer,
     JsonlNer,
     WikiannJson,
     TweetNer7,
@@ -514,6 +516,9 @@ impl LoadableDatasetId {
         // Hybrids / special cases first.
         if id == DatasetId::AgCNER {
             return Some(DatasetParsePlan::Agcner);
+        }
+        if id == DatasetId::MoriscoNER {
+            return Some(DatasetParsePlan::MoriscoNer);
         }
         if id == DatasetId::NorNE {
             return Some(DatasetParsePlan::Norne);
@@ -1382,6 +1387,10 @@ impl DatasetLoadReceipt {
         // public bytes independently of whether they came from a file, S3 or the publisher.
         const WIKIGOLD_SHA256: &str =
             "c797a64d0cf73ed058363f77671486bcfd413e70fda1726ad4a6ba624455225f";
+        if dataset.id == DatasetId::MoriscoNER && content_sha256 == morisco::GOLD_SHA256 {
+            dataset.metadata.split = Some("test".into());
+            dataset.metadata.version = Some(format!("sha256:{content_sha256}"));
+        }
         if dataset.id == DatasetId::WikiGold && content_sha256 == WIKIGOLD_SHA256 {
             dataset.metadata.observed_language = Some("en".into());
             dataset.metadata.version = Some(format!("sha256:{content_sha256}"));
@@ -2358,7 +2367,10 @@ impl DatasetLoader {
 
         // If the registry marks this dataset as HuggingFace-accessible and provides an HF id,
         // prefer fetching via datasets-server (even if the registry `url` is a paper/GitHub homepage).
-        if id.access_status() == super::dataset_registry::DatasetAccessibility::HuggingFace {
+        let pinned_file = Self::is_pinned_hf_dataset_file(&url);
+        if !pinned_file
+            && id.access_status() == super::dataset_registry::DatasetAccessibility::HuggingFace
+        {
             if let Some(hf_ds) = id.hf_id().map(|s| s.to_string()) {
                 if let Ok((config, split)) =
                     self.resolve_hf_config_split_prefer(&hf_ds, preferred_hf_config.as_deref())
@@ -2394,7 +2406,7 @@ impl DatasetLoader {
         // Example:
         // - page:  https://huggingface.co/datasets/KevinSpaghetti/cadec
         // - API:   https://datasets-server.huggingface.co/rows?dataset=KevinSpaghetti%2Fcadec&...
-        if url.contains("huggingface.co/datasets/") {
+        if !pinned_file && url.contains("huggingface.co/datasets/") {
             // Prefer the registry's `hf_id` when available (more reliable than parsing the URL).
             let hf_ds = id
                 .hf_id()
@@ -2462,6 +2474,20 @@ impl DatasetLoader {
 
         let content = self.download_attempt(&url)?;
         Ok((content, url))
+    }
+
+    /// A pinned file names the exact edition. Viewer config discovery could select
+    /// different bytes or another split, even from the same repository.
+    #[cfg(feature = "eval")]
+    fn is_pinned_hf_dataset_file(url: &str) -> bool {
+        let Some(path) = url.strip_prefix("https://huggingface.co/datasets/") else {
+            return false;
+        };
+        let mut parts = path.splitn(5, '/');
+        matches!((parts.next(), parts.next(), parts.next(), parts.next(), parts.next()),
+            (Some(owner), Some(dataset), Some("resolve" | "raw"), Some(revision), Some(file))
+            if !owner.is_empty() && !dataset.is_empty() && !file.is_empty()
+                && revision.len() == 40 && revision.bytes().all(|b| b.is_ascii_hexdigit()))
     }
 
     /// Extract `<org>/<dataset>` from `https://huggingface.co/datasets/<org>/<dataset>(/...)`.
@@ -3472,7 +3498,7 @@ impl DatasetLoader {
         // whose registry format is CoNLL. Dispatch it before the format-specific
         // parser: treating the one-line JSON document as CoNLL creates one enormous
         // token and can make downstream model evaluation exhaust memory.
-        if id != DatasetId::PreCo
+        if !matches!(id, DatasetId::PreCo | DatasetId::MoriscoNER)
             && plan != DatasetParsePlan::Tacred
             && plan != DatasetParsePlan::SciErcJson
             && self.is_hf_api_response(content)
@@ -3497,6 +3523,7 @@ impl DatasetLoader {
             DatasetParsePlan::Conll => self.parse_conll(content, id),
             DatasetParsePlan::Agcner => self.parse_agcner(content),
             DatasetParsePlan::Norne => self.parse_norne(content),
+            DatasetParsePlan::MoriscoNer => self.parse_morisco(content),
             DatasetParsePlan::JsonlNer => self.parse_jsonl_ner(content, id),
             DatasetParsePlan::WikiannJson => self.parse_wikiann_json(content, id),
             DatasetParsePlan::TweetNer7 => self.parse_tweetner7(content, id),
