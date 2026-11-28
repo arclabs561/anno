@@ -3,9 +3,12 @@ use proptest::prelude::*;
 
 proptest! {
     #[test]
-    fn extraction_never_panics(text in ".*") {
+    fn every_extracted_type_is_advertised(text in ".*") {
         let ner = RegexNER::new();
-        let _ = ner.extract_entities(&text, None);
+        let declared = ner.supported_types();
+        for entity in ner.extract_entities(&text, None).unwrap() {
+            prop_assert!(declared.contains(&entity.entity_type));
+        }
     }
 
     #[test]
@@ -18,6 +21,59 @@ proptest! {
                 prop_assert!(e.end() <= text_char_len);
                 prop_assert!(e.start() <= e.end());
             }
+        }
+    }
+
+    #[test]
+    fn declared_types_have_exact_witnesses_and_stack_preserves_social_labels(
+        handle in "[a-zA-ZÉé学अ_0-9]{1,12}",
+        tag in "[a-zA-ZÉé学अ_0-9]{1,16}",
+    ) {
+        use std::collections::HashSet;
+
+        let mention = format!("@{handle}");
+        let hashtag = format!("#{tag}");
+        let witnesses = [
+            ("DATE", "2032-09-18"),
+            ("TIME", "3:30 PM"),
+            ("MONEY", "$42"),
+            ("PERCENT", "17%"),
+            ("EMAIL", "reader@example.org"),
+            ("URL", "https://example.org/@owner#news"),
+            ("PHONE", "(555) 123-4567"),
+            ("Mention", mention.as_str()),
+            ("Hashtag", hashtag.as_str()),
+        ];
+        let text = witnesses.iter()
+            .map(|(_, surface)| *surface)
+            .collect::<Vec<_>>()
+            .join(" | ");
+        let regex = RegexNER::new();
+        let declared: HashSet<_> = regex.supported_types().into_iter().collect();
+        let entities = regex.extract_entities(&text, None).unwrap();
+        let emitted: HashSet<_> = entities.iter().map(|e| e.entity_type.clone()).collect();
+        prop_assert_eq!(&declared, &emitted);
+        for label in ["Mention", "Hashtag"] {
+            prop_assert!(declared.contains(&EntityType::custom(label, crate::EntityCategory::Misc)));
+        }
+        let actual: Vec<_> = entities.iter()
+            .map(|e| (e.entity_type.as_label(), e.text.as_str()))
+            .collect();
+        prop_assert_eq!(actual.as_slice(), witnesses.as_slice());
+
+        let heuristic = crate::HeuristicNER::new();
+        let expected: HashSet<_> = declared.into_iter()
+            .chain(heuristic.supported_types())
+            .collect();
+        let stack = crate::StackedNER::with_layers(vec![Box::new(regex), Box::new(heuristic)]);
+        prop_assert_eq!(stack.supported_types().into_iter().collect::<HashSet<_>>(), expected);
+        let stacked = stack.extract_entities(&text, None).unwrap();
+        for e in &entities {
+            let preserved = stacked.iter().any(|s| {
+                s.entity_type == e.entity_type && s.start() == e.start()
+                    && s.end() == e.end() && s.text == e.text
+            });
+            prop_assert!(preserved);
         }
     }
 

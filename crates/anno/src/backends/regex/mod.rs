@@ -10,6 +10,7 @@
 //! - Emails: user@example.com
 //! - URLs: `https://example.com`
 //! - Phone numbers: (555) 123-4567, +1-555-123-4567
+//! - Social mentions and hashtags: `@reader`, `#linguistics`
 //!
 //! For Person/Organization/Location, use ML models (BERT ONNX, GLiNER).
 
@@ -35,6 +36,8 @@ use std::sync::LazyLock;
 /// | Email | "user@example.com" |
 /// | URL | `https://example.com` |
 /// | Phone | "(555) 123-4567", "+1-555-1234" |
+/// | Mention | `@reader` |
+/// | Hashtag | `#linguistics` |
 ///
 /// Output spans are flat. A numeric date component in an HTTP(S) path can
 /// be included in the complete URL span.
@@ -61,6 +64,14 @@ impl RegexNER {
     pub fn new() -> Self {
         Self
     }
+}
+
+fn mention_type() -> EntityType {
+    EntityType::custom("Mention", crate::EntityCategory::Misc)
+}
+
+fn hashtag_type() -> EntityType {
+    EntityType::custom("Hashtag", crate::EntityCategory::Misc)
 }
 
 impl Default for RegexNER {
@@ -698,17 +709,14 @@ impl Model for RegexNER {
             }
         }
 
-        // Social Media (@mentions and #hashtags) - note: mapping to Other for now as specific types don't exist yet
         for m in MENTION.find_iter(text) {
-            // Using a custom "Mention" type via Other
-            // In future refactor: Add EntityType::Mention
             let char_start = converter.byte_to_char(m.start());
             let char_end = converter.byte_to_char(m.end());
             if !overlaps(&entities, char_start, char_end) {
                 // We use EntityType::custom for now, but specific string "Mention"
                 entities.push(Entity::with_provenance(
                     m.as_str(),
-                    EntityType::custom("Mention", crate::EntityCategory::Misc),
+                    mention_type(),
                     char_start,
                     char_end,
                     0.95,
@@ -728,7 +736,7 @@ impl Model for RegexNER {
             if !overlaps(&entities, char_start, char_end) {
                 entities.push(Entity::with_provenance(
                     m.as_str(),
-                    EntityType::custom("Hashtag", crate::EntityCategory::Misc),
+                    hashtag_type(),
                     char_start,
                     char_end,
                     0.95,
@@ -753,6 +761,8 @@ impl Model for RegexNER {
             EntityType::Email,
             EntityType::Url,
             EntityType::Phone,
+            mention_type(),
+            hashtag_type(),
         ]
     }
 
@@ -765,7 +775,7 @@ impl Model for RegexNER {
     }
 
     fn description(&self) -> &'static str {
-        "Regex-based NER (dates, times, money, percentages, emails, URLs, phones)"
+        "Regex-based NER (dates, times, money, percentages, emails, URLs, phones, mentions, hashtags)"
     }
 
     fn capabilities(&self) -> crate::ModelCapabilities {
