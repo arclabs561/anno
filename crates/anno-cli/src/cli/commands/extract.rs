@@ -389,7 +389,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
         let entities = backend
             .extract_entities(&text, None)
             .map_err(|e| CliError::from(format!("Extraction failed: {e}")))?;
-        Ok((entities, backend.runtime_name()))
+        Ok((entities, RuntimeModel::of(&*backend)))
     };
     let mut ran_joint = false;
     let mut relation_provenance = None;
@@ -409,7 +409,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
                 .map_err(|e| CliError::from(format!("Relation extraction failed: {e}")))?;
             ran_joint = true;
             relation_provenance = producer;
-            (out.entities, out.relations, backend.runtime_name())
+            (out.entities, out.relations, RuntimeModel::of(&*backend))
         } else {
             #[cfg(feature = "onnx-local")]
             if matches!(model, ModelBackend::GlinerRelex) {
@@ -432,7 +432,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
                 }
             }
             .map_err(|e| CliError::from(format!("Extraction failed: {e}")))?;
-            (entities, Vec::new(), backend.runtime_name())
+            (entities, Vec::new(), RuntimeModel::of(&*backend))
         }
     } else {
         let (entities, runtime) = standard_extraction()?;
@@ -671,12 +671,13 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
             let mut provenance = build_provenance(
                 &text,
                 model,
-                runtime_model,
+                runtime_model.name,
                 &entities_out,
                 elapsed,
                 language,
                 source_url.as_deref(),
             );
+            provenance["runtime_model_version"] = runtime_model.version.as_str().into();
             if let Some(producer) = &relation_provenance {
                 provenance["relation_producer"] = serde_json::json!(producer);
             }
@@ -998,6 +999,20 @@ fn validate_confidence_threshold(flag: &str, value: Option<f64>) -> Result<(), C
     Ok(())
 }
 
+struct RuntimeModel {
+    name: &'static str,
+    version: String,
+}
+
+impl RuntimeModel {
+    fn of(model: &dyn anno::Model) -> Self {
+        Self {
+            name: model.runtime_name(),
+            version: model.version(),
+        }
+    }
+}
+
 /// Extract entities using zero-shot models with custom entity types.
 fn extract_with_custom_types(
     backend: &super::super::parser::ModelBackend,
@@ -1005,7 +1020,7 @@ fn extract_with_custom_types(
     custom_types: &[String],
     threshold: Option<f64>,
     quiet: bool,
-) -> Result<(Vec<anno::Entity>, &'static str), CliError> {
+) -> Result<(Vec<anno::Entity>, RuntimeModel), CliError> {
     use super::super::output::color;
 
     // When ONNX is not enabled, `--extract-types` is unsupported and these become unused.
@@ -1028,7 +1043,7 @@ fn extract_with_custom_types(
                     .map_err(|e| CliError::from(e.to_string()))?;
                 return model
                     .extract_with_types(text, &type_refs, threshold)
-                    .map(|entities| (entities, anno::Model::runtime_name(&model)))
+                    .map(|entities| (entities, RuntimeModel::of(&model)))
                     .map_err(|e| CliError::from(e.to_string()));
             }
             ModelBackend::GlinerPoly => {
@@ -1037,7 +1052,7 @@ fn extract_with_custom_types(
                         .map_err(|e| CliError::from(format!("Failed to create GLiNER Poly: {e}")))?;
                 return model
                     .extract_with_types(text, &type_refs, threshold)
-                    .map(|entities| (entities, anno::Model::runtime_name(&model)))
+                    .map(|entities| (entities, RuntimeModel::of(&model)))
                     .map_err(|e| CliError::from(format!("Zero-shot extraction failed: {e}")));
             }
             ModelBackend::Gliner | ModelBackend::GlinerRelex => {
@@ -1050,7 +1065,7 @@ fn extract_with_custom_types(
                     .map_err(|e| CliError::from(format!("Failed to create GLiNER model: {}", e)))?;
                 return model
                     .extract_with_types(text, &type_refs, threshold)
-                    .map(|entities| (entities, anno::Model::runtime_name(&model)))
+                    .map(|entities| (entities, RuntimeModel::of(&model)))
                     .map_err(|e| CliError::from(format!("Zero-shot extraction failed: {}", e)));
             }
             ModelBackend::GlinerMultitask => {
@@ -1062,7 +1077,7 @@ fn extract_with_custom_types(
                 })?;
                 return model
                     .extract_with_types(text, &type_refs, threshold)
-                    .map(|entities| (entities, anno::Model::runtime_name(&model)))
+                    .map(|entities| (entities, RuntimeModel::of(&model)))
                     .map_err(|e| CliError::from(format!("Zero-shot extraction failed: {}", e)));
             }
             ModelBackend::Nuner => {
@@ -1072,7 +1087,7 @@ fn extract_with_custom_types(
                     .ok_or_else(|| CliError::from("NuNER does not expose zero-shot extraction"))?;
                 return ner
                     .extract_with_types(text, &type_refs, threshold)
-                    .map(|entities| (entities, model.runtime_name()))
+                    .map(|entities| (entities, RuntimeModel::of(&*model)))
                     .map_err(|e| CliError::from(format!("Zero-shot extraction failed: {}", e)));
             }
             _ => {}
@@ -1090,7 +1105,7 @@ fn extract_with_custom_types(
     let model = backend.create_model().map_err(CliError::from)?;
     model
         .extract_entities(text, None)
-        .map(|entities| (entities, model.runtime_name()))
+        .map(|entities| (entities, RuntimeModel::of(&*model)))
         .map_err(|e| CliError::from(format!("Extraction failed: {}", e)))
 }
 
