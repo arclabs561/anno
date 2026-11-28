@@ -58,3 +58,23 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 .tide-tape th[scope=row]{max-width:14em;overflow-wrap:anywhere;font-weight:normal}
 .tide-tape small{display:block;color:#aca995}.tide-tape td{color:var(--ink,#aca995)}.tide-tape .split-reading th{border-left:2px solid #cc9d6c}
 #content a{color:#c9c5a5}
+
+.ledger-sheet{padding-top:10px}
+.hull-entry{border-block:1px solid #595449;padding:7px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;font:12px/1.4 monospace;color:#e2d5aa}
+.hull-entry button{flex-shrink:0}
+@keyframes hull-stamp{from{background:#71643a;color:white}to{background:transparent}}
+@media(prefers-reduced-motion:no-preference){.stamp{animation:hull-stamp 1.6s ease-out}}
+@media(max-width:760px){#ship-rail{display:block;grid-column:1}.scope{display:none}#ship-rail dl{display:flex;align-items:baseline;justify-content:space-around;flex-wrap:wrap;padding:3px;gap:3px}#ship-rail dt,#ship-rail dd{margin:0;padding:2px;border:0}}
+.vista{aspect-ratio:612/285}
+@media(min-width:651px){#outfitter .shop-body{grid-template-columns:44% 28% 28%}}
+@media(max-width:650px){
+  #outfitter .shop-body{display:grid;grid-template-columns:minmax(0,1fr)}
+  #outfitter #inventory{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #outfitter .tile{min-height:58px;padding:3px 1px;font-size:11px}
+  #outfitter .tile .sprite{width:32px}
+  #outfitter .details{grid-area:auto;padding:6px}
+  #outfitter .stats{display:flex;align-items:center;gap:10px;padding:4px 8px}
+  #outfitter .stats .sprite{width:52px;flex:none;margin:0}
+  #equipment{flex:1;margin:0;padding:0;border:0}
+  #outfitter .actions{position:sticky;bottom:0;background:#383637}
+}
