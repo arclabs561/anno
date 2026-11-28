@@ -9,8 +9,11 @@ from unittest.mock import patch
 
 import norwegian_clinical_source as clinical
 import norwegian_massive_source as massive
+from assemble_norwegian_place_receipts import check_budget, check_pair
 from english_ner_source_replay import canonical, sha
 from lowercase_place_routing import group_memberships, replay, score_split
+from norwegian_nuner_places import measure as measure_stock
+from norwegian_place_review_budget import score_budget
 from norwegian_review_transfer import SourceRow
 
 
@@ -28,7 +31,13 @@ def raw_prediction(record, spans):
         "source_sha256": sha(record.text.encode()),
         "entity_count": len(spans),
         "entities": [
-            {"start": a, "end": b, "type": label, "text": record.text[a:b]}
+            {
+                "start": a,
+                "end": b,
+                "type": label,
+                "text": record.text[a:b],
+                "confidence": 0.8125,
+            }
             for a, b, label in spans
         ],
     }
@@ -216,6 +225,26 @@ class RoutingTest(unittest.TestCase):
             self.assertEqual(full["queues"]["conditional"]["correct_after_cue"], 1)
             self.assertEqual(full["paired"]["person_lost"], 1)
             self.assertNotIn(external.text, json.dumps(receipt))
+            with patch.object(clinical, "ROWS", 1):
+                stock = measure_stock(
+                    [external], [result], "local-build", "test", "clinical"
+                )
+                check_pair("clinical", "external", stock, receipt)
+                budget = score_budget(
+                    [external], [result], "clinical", "external", {"sol"}
+                )
+                check_budget("clinical", "external", stock, receipt, budget)
+                with (
+                    patch.dict(budget["selection"], score_090_inclusive=0.80),
+                    self.assertRaisesRegex(ValueError, "score_090_inclusive"),
+                ):
+                    check_budget("clinical", "external", stock, receipt, budget)
+                budget["queues"]["top_200"]["per_suggestions"] = 0
+                with self.assertRaisesRegex(ValueError, "non-location"):
+                    check_budget("clinical", "external", stock, receipt, budget)
+                stock["splits"]["external"]["ordered_output_sha256"] = "wrong"
+                with self.assertRaisesRegex(ValueError, "ordered_output_sha256"):
+                    check_pair("clinical", "external", stock, receipt)
             private.write_bytes(canonical(dict(result, id="another")) + b"\n")
             with self.assertRaisesRegex(ValueError, "identity"):
                 replay(Path(work), "clinical", "external", Path("panel"), private)

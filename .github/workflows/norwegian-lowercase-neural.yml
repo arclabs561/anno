@@ -20,12 +20,11 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
+       (github.event.action != 'edited' || github.event.changes.body) &&
        ((contains(github.event.pull_request.body, '<!-- run-norwegian-lowercase-neural -->') &&
-         (github.event.action != 'edited' || (github.event.changes.body &&
-          !contains(github.event.changes.body.from, '<!-- run-norwegian-lowercase-neural -->')))) ||
+         !contains(github.event.changes.body.from, '<!-- run-norwegian-lowercase-neural -->')) ||
         (contains(github.event.pull_request.body, '<!-- measure-norwegian-lowercase-neural -->') &&
-         (github.event.action != 'edited' || (github.event.changes.body &&
-          !contains(github.event.changes.body.from, '<!-- measure-norwegian-lowercase-neural -->'))))))
+         !contains(github.event.changes.body.from, '<!-- measure-norwegian-lowercase-neural -->'))))
     name: ${{ matrix.source }} ${{ matrix.split }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.minutes }}
@@ -53,25 +52,15 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - name: Prepare the local replay and reference
+      - name: Prepare the local replay
         shell: bash
         run: |
           umask 077
           work="$RUNNER_TEMP/norwegian-neural"
-          mkdir -p "$work/private" "$work/aggregate" "$work/ort"
+          mkdir -p "$work/private/tmp" "$work/aggregate" "$work/ort"
           echo "WORK=$work" >> "$GITHUB_ENV"
-          if [[ "$VERIFY" == true ]]; then
-            python - "$SOURCE-$SPLIT" "$work/private" <<'PY'
-          import json
-          import sys
-          from pathlib import Path
-
-          shard, directory = sys.argv[1:]
-          study = json.loads(Path("docs/eval/norwegian-lowercase-neural.json").read_bytes())
-          for name in ("stock", "routing"):
-              Path(directory, f"expected-{name}.json").write_text(json.dumps(study["splits"][shard][name]))
-          PY
-          fi
+          echo "TMPDIR=$work/private/tmp" >> "$GITHUB_ENV"
+          echo "ANNO_CACHE_DIR=$work/private/anno-cache" >> "$GITHUB_ENV"
       - name: Verify the ONNX Runtime CPU wheel
         shell: bash
         run: |
@@ -122,15 +111,13 @@ jobs:
         shell: bash
         run: |
           umask 077
-          expected=()
-          if [[ "$VERIFY" == true ]]; then expected=(--expected "$WORK/private/expected-stock.json"); fi
           python scripts/qa/norwegian_nuner_places.py \
             --anno target/debug/anno --source "$SOURCE" --split "$SPLIT" \
             --cache "$WORK/private/sources" --checkpoint "$WORK/private/checkpoint" \
-            --fetch-checkpoint --fetch-source "${expected[@]}" \
+            --fetch-checkpoint --fetch-source \
             --private-predictions "$WORK/private/predictions.jsonl" \
             --output "$WORK/aggregate/stock.json" > "$WORK/private/stock.log" 2>&1 || {
-              echo "::error::Stock NuNER failed its complete-split replay or reference comparison."
+              echo "::error::Stock NuNER failed its complete-split replay."
               exit 1
             }
       - name: Measure dictionary-first routing on the same predictions
@@ -144,39 +131,68 @@ jobs:
               echo "::error::The dictionary-first replay failed to align the source and model predictions."
               exit 1
             }
-      - name: Check the aggregate receipts
+      - name: Measure confidence-ranked review budgets on the same predictions
         shell: bash
         run: |
-          python - <<'PY'
+          umask 077
+          python scripts/qa/norwegian_place_review_budget.py \
+            --cache "$WORK/private/sources" --source "$SOURCE" --split "$SPLIT" \
+            --nuner-predictions "$WORK/private/predictions.jsonl" \
+            --output "$WORK/aggregate/budget.json" > "$WORK/private/budget.log" 2>&1 || {
+              echo "::error::The confidence-budget replay failed to align the source and model predictions."
+              exit 1
+            }
+      - name: Check the measured split, costs and ordered fingerprints
+        id: alignment
+        shell: bash
+        run: |
+          PYTHONPATH=scripts/qa python - "$WORK/aggregate" "$SOURCE" "$SPLIT" <<'PY'
           import json
-          import os
+          import sys
           from pathlib import Path
+          from assemble_norwegian_place_receipts import check_budget, check_pair
 
-          work = Path(os.environ["WORK"])
-          split, source = os.environ["SPLIT"], os.environ["SOURCE"]
-          stock = json.loads((work / "aggregate/stock.json").read_bytes())
-          routing = json.loads((work / "aggregate/routing.json").read_bytes())
-          if (stock["schema"], routing["schema"], routing["source"], routing["split"]) != (
-              "anno.norwegian-nuner-places/v1", "anno.lowercase-place-routing/v1", source, split
-          ) or set(stock["splits"]) != {split}:
-              raise SystemExit("Unexpected aggregate schema or split")
-          full, panel = routing["groups"]["full"], stock["splits"][split]
-          if any(panel[key] != full[key] for key in ("rows", "ordered_source_sha256", "ordered_gold_sha256")):
-              raise SystemExit("The native policies evaluated different inputs")
-          if full["queues"]["nuner"]["ordered_output_sha256"] != panel["ordered_output_sha256"]:
-              raise SystemExit("Routing used a different stock prediction stream")
-          if os.environ["VERIFY"] == "true":
-              expected = json.loads((work / "private/expected-routing.json").read_bytes())
-              if routing != expected:
-                  raise SystemExit("Routing counts or ordered fingerprints differ from the checked-in receipt")
-          print(f"Verified {panel['rows']:,} source rows and matching prediction fingerprints.")
+          directory, source, split = sys.argv[1:]
+          stock, routing, budget = (
+              json.loads((Path(directory) / f"{name}.json").read_bytes()) for name in ("stock", "routing", "budget")
+          )
+          check_pair(source, split, stock, routing)
+          check_budget(source, split, stock, routing, budget)
+          print(f"Verified {budget['rows']:,} source rows and matching prediction fingerprints.")
           PY
-      - name: Save the two aggregate receipts
+      - name: Compare the measured receipts with the checked-in reference
+        if: env.VERIFY == 'true'
+        shell: bash
+        run: |
+          PYTHONPATH=scripts/qa python - "$WORK/aggregate" "$SOURCE-$SPLIT" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          from assemble_norwegian_place_receipts import SCHEMA
+          from norwegian_nuner_places import verify_receipt
+
+          directory, shard = sys.argv[1:]
+          study = json.loads(Path("docs/eval/norwegian-lowercase-neural.json").read_bytes())
+          if study["schema"] != SCHEMA:
+              raise SystemExit("Unexpected reference receipt schema")
+          expected = study["splits"][shard]
+          stock = json.loads((Path(directory) / "stock.json").read_bytes())
+          verify_receipt(stock, expected["stock"])
+          for name in ("routing", "budget"):
+              measured = json.loads((Path(directory) / f"{name}.json").read_bytes())
+              if name == "budget" and measured["ordered_confidence_sha256"] != expected[name]["ordered_confidence_sha256"]:
+                  print("::warning::Ordered native confidence bits differ from the checked-in receipt.")
+              if measured != expected[name]:
+                  raise SystemExit(f"The {name} aggregate differs from the checked-in receipt")
+          PY
+      - name: Save the three aggregate receipts
+        if: ${{ !cancelled() && steps.alignment.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: norwegian-neural-${{ matrix.source }}-${{ matrix.split }}
           path: |
             ${{ runner.temp }}/norwegian-neural/aggregate/stock.json
             ${{ runner.temp }}/norwegian-neural/aggregate/routing.json
+            ${{ runner.temp }}/norwegian-neural/aggregate/budget.json
           if-no-files-found: error
           retention-days: 30
