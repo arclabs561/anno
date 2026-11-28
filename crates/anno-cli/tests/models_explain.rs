@@ -11,6 +11,7 @@ fn command(root: &Path, args: &[&str]) -> Command {
         .env("ANNO_CONFIG_DIR", root)
         .env("ANNO_NO_DOWNLOADS", "1")
         .env("HF_HUB_OFFLINE", "1")
+        .env_remove("GLINER_MODEL_DIR")
         .env("ANNO_GLINEREL_MODEL_DIR", root.join("glinerel"))
         .env("ANNO_GLINEREL_PYTHON", root.join("missing-python"))
         .env("OTTER_CROSS_MODEL_DIR", root.join("otter-cross"))
@@ -114,6 +115,47 @@ fn native_schema_route_uses_a_provisioned_hub_snapshot_offline() {
     }
     let cached = plan(dir.path(), &args);
     assert_eq!(cached["planned_first_attempt"], "gliner");
+}
+
+#[cfg(feature = "onnx-local")]
+#[test]
+fn local_gliner_directory_routes_schema_requests_independently_of_the_stock_stack() {
+    let root = tempdir().unwrap();
+    let export = root.path().join("local gliner");
+    let args = [
+        "models",
+        "explain",
+        "extract",
+        "--extract-types",
+        "product",
+        "--json",
+    ];
+    let local_plan =
+        |args: &[&str]| read_plan(command(root.path(), args).env("GLINER_MODEL_DIR", &export));
+    let missing = local_plan(&args);
+    let gliner = missing["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["model"] == "gliner")
+        .unwrap();
+    assert_eq!(gliner["eligible"], false);
+    assert_eq!(gliner["checkpoint_override"], export.to_str().unwrap());
+
+    fs::create_dir_all(export.join("onnx")).unwrap();
+    for file in ["onnx/model.onnx", "tokenizer.json", "gliner_config.json"] {
+        fs::write(export.join(file), b"preflight only").unwrap();
+    }
+    assert_eq!(local_plan(&args)["planned_first_attempt"], "gliner");
+    let stack = local_plan(&["models", "explain", "extract", "--json"]);
+    let layer = stack["stacked_layers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["model"] == "gliner")
+        .unwrap();
+    assert_eq!(layer["eligible"], false);
+    assert!(layer.get("checkpoint_override").is_none());
 }
 
 #[test]

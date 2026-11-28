@@ -69,7 +69,7 @@
     "source": "onnx-community/gliner_small-v2.1",
     "preparation": "",
     "guide": "docs/BACKENDS.md",
-    "notes": "The extraction CLI uses the ONNX shared-encoder span model. Entity types may be supplied at inference."
+    "notes": "Set GLINER_MODEL_DIR to a prepared GLiNER v1 ONNX directory to run offline. Otherwise the CLI uses the shared-encoder Hub checkpoint. Supply entity labels with --extract-types."
   },
   {
     "id": "gliner-bi-edge",

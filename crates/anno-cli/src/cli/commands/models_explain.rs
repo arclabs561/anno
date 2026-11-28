@@ -171,7 +171,7 @@ fn plan(args: &ExplainArgs) -> Plan {
             ModelBackend::Nuner,
             ModelBackend::Gliner,
         ] {
-            stacked_layers.push(preflight(layer, false, false));
+            stacked_layers.push(super::model_routing::stacked_layer_preflight(layer));
         }
         for layer in [ModelBackend::Pattern, ModelBackend::Heuristic] {
             stacked_layers.push(preflight(layer, false, false));

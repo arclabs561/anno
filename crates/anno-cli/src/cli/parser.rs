@@ -380,6 +380,8 @@ impl ModelBackend {
             Self::Gliner2Pii => Some("GLINER2_PII_MODEL_DIR"),
 
             #[cfg(feature = "onnx-local")]
+            Self::Gliner => Some("GLINER_MODEL_DIR"),
+            #[cfg(feature = "onnx-local")]
             Self::BertOnnx => Some("BERT_ONNX_MODEL_PATH"),
             #[cfg(feature = "onnx-local")]
             Self::Nuner => Some("NUNER_MODEL_PATH"),
@@ -395,6 +397,13 @@ impl ModelBackend {
 
     /// Create a model instance from this backend type.
     pub fn create_model(self) -> Result<Box<dyn anno::Model>, String> {
+        #[cfg(feature = "onnx-local")]
+        if let (Self::Gliner, Some(dir)) = (self, self.checkpoint_override()) {
+            let dir = std::path::Path::new(&dir);
+            return anno::GLiNEROnnx::from_local(dir)
+                .map(|model| Box::new(model) as Box<dyn anno::Model>)
+                .map_err(|err| format!("GLiNER checkpoint {}: {err}", dir.display()));
+        }
         #[cfg(feature = "onnx-local")]
         if let (Self::Nuner | Self::BertOnnx, Some(checkpoint)) = (self, self.checkpoint_override())
         {

@@ -98,14 +98,23 @@ fn worker_assets(model: ModelBackend, explicit: bool, configured: bool) -> Asset
     )
 }
 
-pub(super) fn preflight(model: ModelBackend, explicit: bool, _joint: bool) -> Preflight {
+pub(super) fn preflight(model: ModelBackend, explicit: bool, joint: bool) -> Preflight {
+    check_assets(model, explicit, joint, model.checkpoint_override())
+}
+
+#[cfg(feature = "onnx-local")]
+pub(super) fn stacked_layer_preflight(model: ModelBackend) -> Preflight {
+    // The stock stack loads compiled checkpoint IDs even when an explicit selector is configured.
+    check_assets(model, false, false, None)
+}
+
+fn check_assets(
+    model: ModelBackend,
+    explicit: bool,
+    _joint: bool,
+    checkpoint_override: Option<std::ffi::OsString>,
+) -> Preflight {
     use ModelBackend::*;
-    let checkpoint_override = match model {
-        // Stacked always uses the compiled checkpoint IDs.
-        #[cfg(feature = "onnx-local")]
-        BertOnnx | Nuner if !explicit => None,
-        _ => model.checkpoint_override(),
-    };
     let configured = checkpoint_override.is_some();
     let (eligible, assets, reason) = match model {
         OtterCross | OtterBi | Kniv | Glinerel72m => worker_assets(model, explicit, configured),
@@ -149,6 +158,14 @@ pub(super) fn preflight(model: ModelBackend, explicit: bool, _joint: bool) -> Pr
         GlinerRelex => local(
             anno::GLiNEROnnx::relex_joint_export_available(),
             "Joint extraction requires a prepared GLiNER-RelEx graph with the joint export marker.",
+        ),
+        #[cfg(feature = "onnx-local")]
+        Gliner if configured => local(
+            checkpoint_override
+                .as_deref()
+                .map(std::path::Path::new)
+                .is_some_and(anno::GLiNEROnnx::local_assets_available),
+            "GLINER_MODEL_DIR selects a prepared local GLiNER ONNX directory.",
         ),
         #[cfg(feature = "onnx-local")]
         Gliner | GlinerPii => {
