@@ -1,4 +1,4 @@
-import init, {extract, inspect} from './engine/pkg/saltglass_reader.js?v=tide1';
+import init, {extract, inspect} from './engine/pkg/saltglass_reader.js?v=contact1';
 
 const $ = selector => document.querySelector(selector);
 const log = "From the landing field at Saltglass Reach you can usually see two of the three moons. To find the third, stand beside the mail shed and look through the gap in the observatory stairs. Iona Vale painted a white mark on the step for visitors. She touches it up every spring.\n\nVale captains the Kestrel for the Brackwater Packet Company. Yesterday she brought the company’s new tide tables over from Low Bell, along with one passenger and a crate of dry socks. The tables say the mail road stays dry until noon. The passenger walked in at eleven with his boots full of water.";
@@ -75,7 +75,7 @@ function category(label) {
   return ({PER:'person',PERSON:'person',ORG:'organization',ORGANIZATION:'organization',
     LOC:'place',LOCATION:'place',GPE:'place',VESSEL:'vessel'})[label.toUpperCase()] || label.toLowerCase();
 }
-function annotated(text,entities,compact=false) {
+function annotated(text,entities,compact=false,showEntry=false) {
   const part=el('div'); const detail=el('output',undefined,'span-detail'); const chars=Array.from(text);
   let paragraph=el('p'), cursor=0;
   part.append(paragraph);
@@ -94,7 +94,14 @@ function annotated(text,entities,compact=false) {
     const reveal=()=>{
       part.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
       mark.setAttribute('aria-pressed','true');
-      detail.textContent=compact?e.text+' · '+type:e.text+' · '+type+' · characters ['+e.start+', '+e.end+')'+(Number.isFinite(e.score)?' · model score '+e.score.toFixed(2):'');};
+      detail.textContent=compact?e.text+' · '+type:e.text+' · '+type+' · characters ['+e.start+', '+e.end+')'+(Number.isFinite(e.score)?' · model score '+e.score.toFixed(2):'');
+      if(showEntry && e.source){
+        const book=e.rule==='lexicon:Saltglass port registry'
+          ? (type==='vessel'?'Vessel register':'Port gazetteer')
+          : e.source;
+        detail.append(el('small','Filed by '+book));
+      }
+    };
     mark.setAttribute('aria-pressed','false');mark.tabIndex=0;mark.setAttribute('role','button');mark.onclick=reveal;
     mark.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();reveal();}};
     mark.title=type;mark.setAttribute('aria-label',mark.textContent+', '+type);
@@ -203,6 +210,7 @@ function draw(rerun=false) {
   $('#harbor-call').textContent = {open:'Mail road flooded · use west berth', accepted:'West berth · Kestrel awaiting dispatch', delivered:'Channel clear · Kestrel outbound'}[state.mission];
   $('#berth').textContent=state.mission==='delivered'?'Vacant':'Kestrel';
   $('#ship-reader').textContent=catalog[state.reader][0];
+  sprite($('#fitted-icon'),catalog[state.reader][1]);
   $('#port-fix').textContent=state.away?'On approach':'West berth';
   $('#ship-rail').dataset.outbound=String(state.mission==='delivered');
   if(state.away){
@@ -231,7 +239,7 @@ function draw(rerun=false) {
     const sheet=el('section',undefined,'ledger-sheet');
     sheet.append(el('strong','West berth · arrivals','bench-label'));
     const entities=ready?read(dispatch,'pilot',state.vessels):[];
-    sheet.append(annotated(dispatch,entities,true));
+    sheet.append(annotated(dispatch,entities,true,true));
     content.append(sheet);
     const hull=entities.find(row=>row.text==='Kestrel' && category(row.label)==='vessel');
     const entry=el('div',undefined,'hull-entry');
@@ -284,7 +292,7 @@ function draw(rerun=false) {
       };
       try {
         const module = labWorker ? undefined : readerModule;
-        labWorker ??= new Worker(new URL('./reader-worker.js?v=tide1',import.meta.url),{type:'module'});
+        labWorker ??= new Worker(new URL('./reader-worker.js?v=contact1',import.meta.url),{type:'module'});
         const worker=labWorker;
         pending=true;scan.disabled=true;exporter.disabled=true;
         stop.hidden=false;result.textContent=experiment==='neural'?'Opening survey receiver…':'Reading manifest…';
@@ -537,7 +545,7 @@ function saveReport(report,text){
 };
 draw();
 try {
-  const response=await fetch(new URL('./engine/pkg/saltglass_reader_bg.wasm?v=tide1',import.meta.url));
+  const response=await fetch(new URL('./engine/pkg/saltglass_reader_bg.wasm?v=contact1',import.meta.url));
   if(!response.ok)throw new Error('Reader download failed');
   readerModule=WebAssembly.compileStreaming && response.headers.get('Content-Type')?.split(';')[0]==='application/wasm'
     ? await WebAssembly.compileStreaming(response)

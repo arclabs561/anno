@@ -80,7 +80,9 @@ fn mentions(text: &str, reader: &str, vessels: bool) -> Result<Vec<anno::Entity>
 pub fn extract(text: &str, reader: &str, vessels: bool) -> Result<String, JsValue> {
     let entities = mentions(text, reader, vessels)?;
     let rows: Vec<_> = entities.into_iter().map(|e| serde_json::json!({
-        "text": e.text, "label": e.entity_type.as_label(), "start": e.start(), "end": e.end()
+        "text": e.text, "label": e.entity_type.as_label(), "start": e.start(), "end": e.end(),
+        "source": e.provenance.as_ref().map(|p| &p.source),
+        "rule": e.provenance.as_ref().and_then(|p| p.pattern.as_ref())
     })).collect();
     Ok(serde_json::Value::Array(rows).to_string())
 }

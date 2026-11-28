@@ -1,4 +1,4 @@
-import {initSync, extract, inspect} from './engine/pkg/saltglass_reader.js?v=tide1';
+import {initSync, extract, inspect} from './engine/pkg/saltglass_reader.js?v=contact1';
 
 function analyze({text,reader,vessels,experiment,readers}) {
   const read = (text,id=reader) => JSON.parse(extract(text,id,vessels));
@@ -15,7 +15,7 @@ self.onmessage = async ({data}) => {
   try {
     if(data.module)initSync({module:data.module});
     if(data.experiment==='tide'){
-      const {compareTides}=await import('./tide-comparator.js?v=tide1');
+      const {compareTides}=await import('./tide-comparator.js?v=contact1');
       const report=await compareTides(data.text,status=>self.postMessage({status}));
       self.postMessage({report});
     }else if(data.experiment==='neural'){
