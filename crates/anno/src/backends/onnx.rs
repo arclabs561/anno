@@ -539,6 +539,7 @@ impl BertNEROnnx {
         );
         // Alternative formats
         map.insert("PER".to_string(), EntityType::Person);
+        map.insert("PERS".to_string(), EntityType::from_label("PERS"));
         map.insert("ORG".to_string(), EntityType::Organization);
         map.insert("LOC".to_string(), EntityType::Location);
         map.insert(
@@ -1481,6 +1482,7 @@ mod tests {
     #[test]
     fn build_label_to_entity_type_standard() {
         let map = BertNEROnnx::build_label_to_entity_type();
+        assert_eq!(map["PERS"], EntityType::Person);
         assert_eq!(map["B-PER"], EntityType::Person);
         assert_eq!(map["I-PER"], EntityType::Person);
         assert_eq!(map["B-ORG"], EntityType::Organization);
