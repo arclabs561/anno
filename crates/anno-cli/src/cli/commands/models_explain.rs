@@ -1,4 +1,6 @@
 //! Explain a model selection request without constructing the backend.
+#[cfg(feature = "onnx-local")]
+use crate::cli::commands::model_routing::stacked_layer_preflight;
 use crate::cli::commands::model_routing::{
     automatic_contact_rules, extract_candidates, preflight, Preflight,
 };
@@ -171,7 +173,7 @@ fn plan(args: &ExplainArgs) -> Plan {
             ModelBackend::Nuner,
             ModelBackend::Gliner,
         ] {
-            stacked_layers.push(super::model_routing::stacked_layer_preflight(layer));
+            stacked_layers.push(stacked_layer_preflight(layer));
         }
         for layer in [ModelBackend::Pattern, ModelBackend::Heuristic] {
             stacked_layers.push(preflight(layer, false, false));
