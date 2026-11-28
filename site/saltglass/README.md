@@ -2,9 +2,9 @@
 
 The Anno project's playable GitHub Pages port. Reader lab input stays in the browser. The port gazetteer uses Anno's LexiconNER with a fictional local registry. The pattern and heuristic readers run Anno's RegexNER and HeuristicNER. Each instrument has a two-position bench test. At the mission desk, the Outfitter also previews the selected tide notice. Local storage keeps equipment and dispatch progress. Edited passages stay in page memory. The lab compares the five readers, groups detected mentions with SimpleCorefResolver, runs heuristic relation extraction and previews pattern-based PII redaction. Redaction exports contain the preview without the original passage.
 
-Run `git lfs pull` and serve this directory with a static HTTP server. GitHub Pages serves a materialized copy from the gh-pages branch. The generated WebAssembly and JavaScript bindings are checked in so loading the port requires no build service.
+Serve this branch with a static HTTP server. GitHub Pages serves its root. The generated WebAssembly and JavaScript bindings are checked in so loading the port requires no build service.
 
-From this directory, to rebuild the reader with Rust and wasm-bindgen-cli 0.2.130:
+To rebuild the reader with Rust and wasm-bindgen-cli 0.2.130:
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -18,4 +18,6 @@ Fresh pilots start with Harbor pilot, which keeps registered names first, then n
 
 The optional Survey receiver runs GLiNER-small-v2 through GLiNER.js and ONNX Runtime Web, alongside the fitted Anno WASM reader. Open its Outfitter bench, enter a passage and entity labels, and start the scan. The first scan retrieves 183,403,734 bytes of quantized weights from the pinned onnx-community checkpoint, plus tokenizer and runtime files. Model weights can be cached by the browser. The JSON log includes both readings, the checkpoint revision, requested labels, threshold, model scores and Unicode character offsets. The adapted GLiNER.js browser module comes from npm package gliner 0.0.19 with its distributed license in vendor/gliner-LICENSE.
 
-[Model weight inventory](model-weights.json) records the pinned external checkpoint and the historical CRF table. The survey worker verifies downloaded and browser-cached weights against the recorded SHA-256 before inference and includes the digest in exported survey logs.
+[Model weight inventory](model-weights.json) records the external survey checkpoint, the two classical tables, and the historical CRF table. The survey worker verifies downloaded and browser-cached weights against the recorded SHA-256 before inference and includes the digest in exported survey logs.
+
+The Tide comparator in the Outfitter compares the trained Anno CRF and HMM on the same editable dispatch. Its first pull retrieves 963,895 bytes of model tables from the pinned [Anno classical release](https://huggingface.co/arclabs561/anno-classical-ner/tree/d0432ebd218a5e1434f40a2d8903ae207729122a). Each table is size-checked and SHA-256-verified before the worker installs it. The browser can cache the tables for later pulls. The comparison tape aligns exact character ranges and labels. The JSON receipt includes both predictions, timings, table digests and release revision.

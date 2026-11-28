@@ -1,8 +1,41 @@
 use anno::{EntityCategory, EntityType, HashMapLexicon, LexiconNER, Model};
 use wasm_bindgen::prelude::*;
 
+thread_local! {
+    static TRAINED_CRF: std::cell::OnceCell<anno::backends::CrfNER> = const { std::cell::OnceCell::new() };
+    static TRAINED_HMM: std::cell::OnceCell<anno::backends::HmmNER> = const { std::cell::OnceCell::new() };
+}
+
+/// Install a table verified by the host in this worker's WASM instance.
+#[wasm_bindgen]
+pub fn install_table(reader: &str, bytes: &[u8]) -> Result<(), JsValue> {
+    match reader {
+        "trained_crf" => {
+            let weights = serde_json::from_slice(bytes).map_err(|e| JsValue::from_str(&e.to_string()))?;
+            TRAINED_CRF.with(|slot| { slot.get_or_init(|| anno::backends::CrfNER::from_weights(weights)); });
+        }
+        "trained_hmm" => {
+            let model = anno::backends::HmmNER::from_params_json(bytes).map_err(|e| JsValue::from_str(&e.to_string()))?;
+            TRAINED_HMM.with(|slot| { slot.get_or_init(|| model); });
+        }
+        _ => return Err(JsValue::from_str("Unknown table")),
+    }
+    Ok(())
+}
+
 fn mentions(text: &str, reader: &str, vessels: bool) -> Result<Vec<anno::Entity>, JsValue> {
     if text.len() > 32_000 { return Err(JsValue::from_str("Log exceeds 32 KB")); }
+    if reader == "trained_crf" || reader == "trained_hmm" {
+        let run = |model: Option<&dyn Model>| {
+            model.ok_or_else(|| JsValue::from_str("Fit the trained table first"))?
+                .extract_entities(text, None).map_err(|e| JsValue::from_str(&e.to_string()))
+        };
+        return if reader == "trained_crf" {
+            TRAINED_CRF.with(|slot| run(slot.get().map(|m| m as &dyn Model)))
+        } else {
+            TRAINED_HMM.with(|slot| run(slot.get().map(|m| m as &dyn Model)))
+        };
+    }
     if reader == "pilot" {
         // Local register entries take precedence, followed by structured patterns.
         // Keep CRF predictions for spans outside those two sources.

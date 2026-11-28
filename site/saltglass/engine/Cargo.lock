@@ -14,7 +14,7 @@ dependencies = [
 [[package]]
 name = "anno"
 version = "0.16.0"
-source = "git+https://github.com/arclabs561/anno?rev=136a7e7aea5c8abc6b722822c2b5f5473f5ede88#136a7e7aea5c8abc6b722822c2b5f5473f5ede88"
+source = "git+https://github.com/arclabs561/anno?rev=457316034a6828b5a0c030a4c90691bffdc7d570#457316034a6828b5a0c030a4c90691bffdc7d570"
 dependencies = [
  "dirs",
  "log",
