@@ -10,6 +10,9 @@ on:
       - 'crates/anno/Cargo.toml'
       - 'crates/anno/examples/maverick_export.rs'
       - 'scripts/download_maverick_weights.py'
+      - 'scripts/_prepare_snapshot.py'
+      - 'scripts/qa/prepare_replay_cache.py'
+      - 'scripts/qa/test_prepare_replay_cache.py'
       - 'scripts/qa/maverick/**'
 
 permissions:
@@ -46,6 +49,26 @@ jobs:
           python -m pip install -r scripts/qa/maverick/requirements-cpu-py312.txt
           python -m pip check
       - name: Test local checkpoint preparation
-        run: python -m unittest discover -s scripts/qa/maverick -p test_weights.py
+        run: |
+          python -m unittest discover -s scripts/qa/maverick -p test_weights.py
+          python -m unittest discover -s scripts/qa -p test_prepare_replay_cache.py
+      - name: Restore reviewed public Maverick and encoder files
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/maverick-public-model-files/sapienzanlp--maverick-mes-ontonotes/weights.ckpt
+            ${{ runner.temp }}/maverick-public-model-files/sapienzanlp--maverick-mes-ontonotes/config.yaml
+            ${{ runner.temp }}/maverick-public-model-files/microsoft--deberta-v3-large/config.json
+            ${{ runner.temp }}/maverick-public-model-files/microsoft--deberta-v3-large/pytorch_model.bin
+            ${{ runner.temp }}/maverick-public-model-files/microsoft--deberta-v3-large/spm.model
+            ${{ runner.temp }}/maverick-public-model-files/microsoft--deberta-v3-large/tokenizer_config.json
+          key: maverick-public-v1-${{ hashFiles('crates/anno/src/backends/coref/maverick_models.json', 'scripts/qa/prepare_replay_cache.py', 'scripts/_prepare_snapshot.py') }}
+      - name: Verify and stage the inputs for offline checkpoint conversion
+        env:
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+        run: python scripts/qa/prepare_replay_cache.py maverick "$RUNNER_TEMP/maverick-public-model-files" "$RUNNER_TEMP/maverick-qa/hub"
       - name: Verify checkpoint and encoder digests and run offline inference
+        env:
+          HF_HUB_OFFLINE: '1'
+          ANNO_NO_DOWNLOADS: '1'
         run: python scripts/qa/maverick/verify.py "$RUNNER_TEMP"
