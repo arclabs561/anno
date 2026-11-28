@@ -4,6 +4,7 @@ const $ = selector => document.querySelector(selector);
 const log = "From the landing field at Saltglass Reach you can usually see two of the three moons. To find the third, stand beside the mail shed and look through the gap in the observatory stairs. Iona Vale painted a white mark on the step for visitors. She touches it up every spring.\n\nVale captains the Kestrel for the Brackwater Packet Company. Yesterday she brought the company’s new tide tables over from Low Bell, along with one passenger and a crate of dry socks. The tables say the mail road stays dry until noon. The passenger walked in at eleven with his boots full of water.";
 const catalog = {
   neural:['Survey receiver',9,'Tune the receiver to the kinds of names you want to find. Its GLiNER-small-v2 cartridge runs locally on the survey bench.'],
+  tide:['Tide comparator',5,'Two recording heads read the same dispatch. A split line on the tape tells the clerk where to check a name by hand.'],
   pilot: ['Harbor pilot', 7, 'Splices the port index and stamp reader into the CRF feed. A registered name gets first claim on its span.'],
   crf: ['CRF reader', 2, 'Reads a name by its neighbors. Uses Anno’s hand-tuned sequence rules. Try moving the same signature between two sentences.'],
   registry: ['Port gazetteer', 0, 'A drum index of local names. The clerk cut a second groove for Vale under her surname.'],
@@ -44,6 +45,7 @@ const notices = {
 };
 const experiments = {
   neural:['Neural survey · GLiNER','🌙 Iona Vale sounded the west berth. She reports the mail road underwater. Send the Kestrel by the Low Bell channel.'],
+  tide:['Tide comparator · CRF / HMM','🌙 Low Bell, third watch. Captain Iona Vale of the Brackwater Packet Company took the Kestrel through Fox Cut. At Saltglass Reach, Mara Fox signed for the tide book. Her receipt lists one missing page.'],
   mentions:['Mentions', log],
   compare:['Compare readers', '🌙 Iona Vale reached Low Bell. Contact iona@example.org on May 12, 2026.'],
   links:['Linked mentions', 'Iona Vale sailed to Low Bell. Iona Vale returned to Saltglass Reach.'],
@@ -110,9 +112,50 @@ function cancelAnalysis() {
   }
 }
 
+function showTideTape(result,text,report){
+  const spans=new Map();
+  for(const reading of report.readings){
+    for(const entity of reading.entities){
+      const key=entity.start+'-'+entity.end;
+      if(!spans.has(key))spans.set(key,{...entity,labels:{}});
+      spans.get(key).labels[reading.reader]=entity.label;
+    }
+  }
+  const rows=[...spans.values()].sort((a,b)=>a.start-b.start || b.end-a.end);
+  const tape=el('table',undefined,'tide-tape');
+  const header=tape.createTHead().insertRow();
+  for(const title of ['Marked span',...report.readings.map(r=>r.name)]){
+    const th=el('th',title);th.scope='col';header.append(th);
+  }
+  const body=tape.createTBody();
+  let differences=0;
+  for(const span of rows){
+    const tr=body.insertRow();
+    const marks=report.readings.map(r=>span.labels[r.reader]);
+    if(marks[0]!==marks[1]){differences++;tr.className='split-reading';}
+    const name=el('th',span.text);name.scope='row';
+    name.append(el('small','['+span.start+', '+span.end+')'));tr.append(name);
+    for(const mark of marks)tr.append(el('td',mark?category(mark):'—',mark?category(mark):''));
+  }
+  if(rows.length){
+    const caption=tape.createCaption();caption.textContent='Comparison tape · '+differences+' split '+(differences===1?'reading':'readings');
+    result.append(tape,el('p','— means the head left that character range unmarked.','small'));
+  }else result.append(el('p','Blank tape. Neither head marked a name in this dispatch.'));
+  for(const r of report.readings){
+    const strip=el('details');
+    const timing=r.inference_ms<0.1?'<0.1':r.inference_ms.toFixed(1);
+    strip.append(el('summary',r.name+' tape · '+r.entities.length+' marks · '+timing+' ms'),annotated(text,r.entities));
+    result.append(strip);
+  }
+  const source=el('a','Cartridge record · '+report.revision.slice(0,8));source.href='https://huggingface.co/'+report.repository+'/tree/'+report.revision;
+  source.target='_blank';source.rel='noopener';result.append(source);
+}
+
 function showAnalysis(result,text,report){
   result.replaceChildren();
-  if(report.entities){
+  if(report.experiment==='tide'){
+    showTideTape(result,text,report);
+  } else if(report.entities){
     const summary=report.experiment==='neural'?'GLiNER · '+report.entities.length+(report.entities.length===1?' return':' returns')+' · '+report.scan_ms+' ms':report.entities.length+' mentions';
     result.append(el('p',summary,'small'),annotated(text,report.entities));
     if(report.baseline){
@@ -191,9 +234,11 @@ function draw(rerun=false) {
     const caption=el('label','Local text · '+catalog[state.reader][0]);caption.htmlFor=input.id;
     const result=el('div');result.setAttribute('aria-live','polite');
     const exporter=$('#export');
+    const neural=experiment==='neural', tide=experiment==='tide';
+    const externalBench=neural || tide;
     const reset=()=>{
       cancelAnalysis();labResult=null;result.replaceChildren();
-      scan.disabled=!ready;exporter.disabled=!ready || experiment==='neural';stop.hidden=true;
+      scan.disabled=!ready;exporter.disabled=!ready || externalBench;stop.hidden=true;
     };
     const run=(download=false)=>{
       if(pending)return;
@@ -204,7 +249,7 @@ function draw(rerun=false) {
         return;
       }
       const fail=message=>{
-        cancelAnalysis();result.textContent=message;scan.disabled=false;exporter.disabled=experiment==='neural';stop.hidden=true;
+        cancelAnalysis();result.textContent=message;scan.disabled=false;exporter.disabled=externalBench;stop.hidden=true;
       };
       try {
         const module = labWorker ? undefined : readerModule;
@@ -229,11 +274,11 @@ function draw(rerun=false) {
       } catch(error){fail(String(error));}
     };
     input.oninput=()=>{state.sample=input.value;reset();};
-    const neural=experiment==='neural';
+    if(tide)$('#heading').textContent='Tide comparator';
     if(neural)$('#heading').textContent='Survey receiver';
-    const scan=action(neural?'Run local survey':'Run Anno',()=>run());scan.disabled=!ready;
+    const scan=action(tide?'Pull comparison tape':neural?'Run local survey':'Run Anno',()=>run());scan.disabled=!ready;
     const stop=action('Cancel scan',()=>{reset();result.textContent='Scan canceled.';scan.focus();});stop.hidden=true;
-    if(neural)exporter.disabled=!labResult || !ready;
+    if(externalBench)exporter.disabled=!labResult || !ready;
     exporter.onclick=()=>run(true);
     const selector=el('select');
     selector.id='experiment';
@@ -244,9 +289,13 @@ function draw(rerun=false) {
     selector.onchange=()=>{experiment=selector.value;labResult=null;draw();$('#experiment').focus();};
     const mode=el('label','Experiment ');mode.append(selector);
     const example=action('Load example',()=>{
-      input.value=experiments[experiment][1]; input.oninput(); if(ready && !neural)run();
+      input.value=experiments[experiment][1]; input.oninput(); if(ready && !externalBench)run();
     });
     content.append(mode);
+    if(tide){
+      caption.textContent='Dispatch copy';
+      content.append(el('p','First pull loads 941 KiB of English WikiANN tables. Both heads read locally in Anno WebAssembly.','small'));
+    }
     if(neural){
       caption.textContent='Survey passage · up to 1,200 characters';
       const label=el('label','Scan for (comma-separated)');
@@ -333,7 +382,15 @@ function shop(){
   sprite($('#large-icon'),index);
   $('#equipment').textContent=isFitted(selected)?'Fitted':'Available';
   $('#fit').disabled=!ready||isFitted(selected);$('#remove').disabled=!ready||selected!=='vessels'||!state.vessels;
-  $('#fit').textContent=selected==='neural'?'Open bench':'Fit';
+  $('#fit').textContent=['neural','tide'].includes(selected)?'Open bench':'Fit';
+  if(selected==='tide'){
+    $('#preview').replaceChildren(el('strong','West berth · dispatch carbon','bench-label'),el('p','Fox Cut is a channel. Mara Fox signed the receipt. Pull both tapes to see how the heads mark the two names.'));
+    const plate=el('dl',undefined,'spec-plate');
+    for(const [name,value] of [['Left head','CRF'],['Right head','HMM'],['Reels','941 KiB'],['Training','WikiANN · English']])
+      plate.append(el('dt',name),el('dd',value));
+    $('#equipment').replaceChildren(plate);
+    return;
+  }
   if(selected==='neural'){
     $('#preview').replaceChildren(el('strong','Variable-label survey','bench-label'),el('p','Set the dial to vessel and try the tide sounding without the ship roll.'));
     const plate=el('dl',undefined,'spec-plate');
@@ -381,10 +438,10 @@ function updateFit(){
   labResult=null;save();shop();draw();
   $('#signal').textContent='Anno WebAssembly · '+catalog[state.reader][0];
 }
-$('#fit').onclick=()=>{if(selected==='neural'){
+$('#fit').onclick=()=>{if(selected==='neural' || selected==='tide'){
   if(screen==='board' && state.mission==='accepted')state.sample=notices[state.notice].text;
-  else if(state.sample===log)state.sample=experiments.neural[1];
-  screen='lab';experiment='neural';labResult=null;$('#outfitter').close();draw();$('#heading').focus();return;
+  else if(state.sample===log)state.sample=experiments[selected][1];
+  screen='lab';experiment=selected;labResult=null;$('#outfitter').close();draw();$('#heading').focus();return;
 }if(selected==='vessels'){state.vessels=true;if(state.reader!=='pilot')state.reader='registry';}else state.reader=selected;updateFit();};
 $('#remove').onclick=()=>{state.vessels=false;updateFit();};
 $('#shop').onclick=()=>{selected=state.reader;benchSide=0;useNotice=screen==='board' && state.mission==='accepted';shop();$('#outfitter').showModal();};
@@ -405,7 +462,8 @@ function exportPortLog(){
 function saveReport(report,text){
   const source=report.experiment==='redact'?{}:{text};
   const manifest='manifest' in report;
-  const blob=new Blob([manifest?report.manifest:JSON.stringify({reader:report.experiment==='neural'?report.model:state.reader,vessel_register:state.vessels,...report,...source},null,2)],{type:manifest?'text/plain':'application/json'});
+  const fitted=report.experiment==='tide'?{}:{reader:report.experiment==='neural'?report.model:state.reader,vessel_register:state.vessels};
+  const blob=new Blob([manifest?report.manifest:JSON.stringify({...fitted,...report,...source},null,2)],{type:manifest?'text/plain':'application/json'});
   const a=el('a');a.href=URL.createObjectURL(blob);a.download=manifest?(experiment==='brat'?'saltglass.ann':'saltglass.bio'):'saltglass-log.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 draw();
