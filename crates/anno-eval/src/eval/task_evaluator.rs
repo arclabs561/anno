@@ -5899,9 +5899,9 @@ mod tests {
         let id = DatasetId::MitMovie;
         let fixture = LoadedDataset {
             id,
-            sentences: vec![AnnotatedSentence {
-                source_dataset: id,
-                tokens: [
+            sentences: vec![AnnotatedSentence::from_tokens(
+                id,
+                [
                     ("movies", "O"),
                     ("directed", "O"),
                     ("by", "O"),
@@ -5914,7 +5914,7 @@ mod tests {
                     ner_tag: tag.into(),
                 })
                 .collect(),
-            }],
+            )],
             loaded_at: "test".into(),
             source_url: "fixture".into(),
             data_source: DataSource::Embedded,
