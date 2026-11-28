@@ -1729,6 +1729,40 @@ mod tests {
     }
 
     #[test]
+    fn persisted_legacy_timestamp_survives_append_and_reopen() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("history.jsonl");
+        // Written independently of today's serializer, without newer optional fields.
+        let legacy = r#"{"timestamp":"2025-01-02T02:30:00.123456789+02:30","backend":"test-backend","dataset":"test-dataset","task":"NER","seed":1,"f1":0.5,"n":1}"#;
+        std::fs::write(&path, format!("{legacy}\n")).unwrap();
+        let history = EvalHistory::new(&path).unwrap();
+        assert_eq!(history.load_all().unwrap()[0].seed, 1);
+        history.rebuild_index().unwrap();
+        let mut new = test_entry(2, 1);
+        new.timestamp = "2025-01-02T00:00:00.123456790Z".into();
+        history.append_entry(&new).unwrap();
+        drop(history);
+
+        let history = EvalHistory::new(&path).unwrap();
+        assert_eq!(history.load_all().unwrap().len(), 2);
+        let seeds =
+            |rows: Vec<EvalHistoryEntry>| rows.into_iter().map(|r| r.seed).collect::<Vec<_>>();
+        assert_eq!(
+            seeds(history.query_recent("test-backend", 2).unwrap()),
+            [2, 1]
+        );
+        for (instant, seed) in [
+            ("2025-01-02T00:00:00.123456789Z", 1),
+            (new.timestamp.as_str(), 2),
+        ] {
+            assert_eq!(
+                seeds(history.query_by_date_range(instant, instant, None).unwrap()),
+                [seed]
+            );
+        }
+    }
+
+    #[test]
     fn history_range_compares_instants_in_both_stores() {
         let temp = TempDir::new().unwrap();
         let file = temp.path().join("history.jsonl");
