@@ -1,5 +1,5 @@
 // Only opened from the tide bench. The posted text stays in the worker.
-import {extract, install_table} from './engine/pkg/saltglass_reader.js?v=tide1';
+import {extract, install_table} from './engine/pkg/saltglass_reader.js?v=contact1';
 
 const loaded = new Map();
 
@@ -45,7 +45,7 @@ let release;
 export async function compareTides(text, status) {
   if (!text.trim()) throw new Error('Write a tide notice before pulling the tape.');
   if (!release) {
-    const response = await fetch(new URL('./model-weights.json?v=tide1', import.meta.url));
+    const response = await fetch(new URL('./model-weights.json?v=contact1', import.meta.url));
     if (!response.ok) throw new Error('Could not read the comparator cartridge record.');
     release = (await response.json()).classical;
   }

@@ -94,3 +94,29 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 #orbit .vista{height:auto}
 #orbit .harbor-strip{text-align:left}
 #orbit-message{max-width:38em;margin:12px auto;padding:0 15px;text-align:left;font:15px/1.45 Georgia,serif}
+
+/* Phosphor range marks and removable equipment behind the instrument glass. */
+.scope{background:
+  linear-gradient(90deg,transparent 49.5%,#51716666 50%,transparent 50.5%),
+  linear-gradient(0deg,transparent 49.5%,#51716666 50%,transparent 50.5%),
+  repeating-radial-gradient(circle at center,transparent 0 15px,#55857555 16px,transparent 17px),
+  radial-gradient(circle at center,#24362f,#0c1715 68%,#080c0d 70%)}
+.scope i,.scope b{box-shadow:0 0 3px currentColor}
+#ship-rail dt{background:linear-gradient(#292a26,#1e201d);color:#c7c3ac;border-bottom:1px solid #4c4d43;font:11px/1.4 monospace;letter-spacing:.025em;padding:4px 2px}
+#ship-rail dd{color:#d9ddcd}
+.berth-glass,.reader-glass{display:grid;place-items:center;margin:6px auto 0;max-width:116px;height:88px;background:radial-gradient(ellipse,#1f2526,#0a0c0d 73%);overflow:hidden}
+.berth-glass img{display:block;width:90%;image-rendering:pixelated}
+.reader-glass .sprite{width:68px}
+#ship-rail[data-outbound=true] .berth-glass img{visibility:hidden}
+@media(min-width:761px){
+  #ship-rail dl{display:flex;flex-direction:column;flex:initial}
+  #ship-rail dl>div{display:block}
+  #ship-rail{background:repeating-linear-gradient(0deg,#333430 0 1px,#393a36 1px 3px)}
+  #ship-rail::after{content:"";display:block;width:72%;height:20px;margin:auto auto 12px;background:repeating-linear-gradient(0deg,#181a17 0 2px,#51534d 2px 3px,transparent 3px 5px)}
+}
+@media(max-width:760px){
+  .reader-glass,.berth-glass{display:none}
+  #ship-rail dt{font-size:10px}
+}
+.ledger-sheet .span-detail:not(:empty){display:inline-block;margin:.65em 0 .15em;padding:4px 9px;border:1px solid #687565;box-shadow:inset 0 0 0 2px #d8d8be;background:#d4d5ba;font:bold 12px/1.4 monospace}
+.ledger-sheet .span-detail small{display:block;font:11px/1.4 monospace;color:#394c40}
