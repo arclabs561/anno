@@ -1,5 +1,5 @@
 {
-  "source_commit": "070973d3cd0cabe6c4580e4758d9b57bc34271c2",
+  "source_commit": "bf7358eafbf9a345236aac223c9531932304a9df",
   "checkout": "Independent clean clone detached at source_commit.",
   "profile": "release",
   "cargo_locked": true,
@@ -18,8 +18,8 @@
   "wheels": {
     "default": {
       "filename": "anno_py-0.1.0-cp39-abi3-manylinux_2_39_x86_64.whl",
-      "bytes": 1484888,
-      "sha256": "842c7db03e8d8064cc030e6d0de1426412dcf20053a9709ef4c13bf1067d2dbd",
+      "bytes": 1483583,
+      "sha256": "fd2fa78a5e92121cf2db6eaed2967645d6bfb493318290f59b704da15f724111",
       "cargo_features": [
         "extension-module"
       ],
@@ -36,8 +36,8 @@
     },
     "onnx-fastino": {
       "filename": "anno_py-0.1.0-cp39-abi3-manylinux_2_39_x86_64.whl",
-      "bytes": 22128923,
-      "sha256": "b1f717ea14eba80f03a36f0ddb2df7377a88846f27bd3f3cefcb1ecf9697ef80",
+      "bytes": 22119958,
+      "sha256": "3520daa0c9565d04f8c98da9efc8a21a47277848b5a95eb8618ec53548591ae3",
       "cargo_features": [
         "extension-module",
         "onnx",
@@ -70,7 +70,7 @@
       "onnx",
       "gliner2-fastino"
     ],
-    "sha256": "023b967fb725b16b506b6b83ba60bee42a9ef6507b12c90a6ee8da5b2cb99aa9",
+    "sha256": "75ff6db64d4a9b4d8fb2c718190f0d407522339370b0a7c488c0ffddce1feb2a",
     "hf_hub_cache_smoke": {
       "backend": "gliner-pii",
       "cached_predictions": [
@@ -87,6 +87,46 @@
       ],
       "empty_cache_exit": 1,
       "empty_cache_error": "ANNO_NO_DOWNLOADS is set; cache lookup failed"
+    },
+    "runtime": "Dynamically linked to CPU ONNX Runtime 1.32.0.",
+    "bytes": 41848704,
+    "explicit_acquisition_preflight": {
+      "command": "models explain extract --model BACKEND --json",
+      "backends": [
+        "glinerel-72m",
+        "gliner2-pii"
+      ],
+      "cache": "Empty cache, unreachable Hub endpoint. Each plan reported runtime_checked=false.",
+      "case_result_fields": [
+        "local_assets",
+        "eligible"
+      ],
+      "results_for_each_backend": {
+        "offline_default": [
+          "missing",
+          false
+        ],
+        "offline_invalid_override": [
+          "missing",
+          false
+        ],
+        "offline_prepared_override": [
+          "present",
+          true
+        ],
+        "acquisition_allowed_default": [
+          "missing",
+          true
+        ],
+        "acquisition_allowed_invalid_override": [
+          "missing",
+          false
+        ],
+        "acquisition_allowed_prepared_override": [
+          "present",
+          true
+        ]
+      }
     }
   },
   "reproduction": {
@@ -97,5 +137,33 @@
     ],
     "cli_command": "cargo build --release --locked -p anno-cli --no-default-features --features extractor-readability,onnx,gliner2-fastino --bin anno"
   },
-  "scope": "Local Linux wheels and CPU checkpoints. The base suite skips tests gated on a different wheel profile or specific default Hub caches. The separate local model cases are listed for each profile."
+  "scope": "Local Linux wheels and CPU checkpoints. The base suite skips tests gated on a different wheel profile or specific default Hub caches. The separate local model cases are listed for each profile.",
+  "time_date_regression": {
+    "checkpoint": "onnx-community/gliner_small-v2.1@8142fb00740ccea973e64b1272949ff48653df5e",
+    "input": "📅 The train departs at 8:30 PM on February 12, 2025.",
+    "prompt_types": [
+      "time",
+      "date"
+    ],
+    "threshold": 0.3,
+    "older_wheel_commit": "070973d3cd0cabe6c4580e4758d9b57bc34271c2",
+    "older_wheel_labels": [
+      "DATE",
+      "DATE"
+    ],
+    "optimized_cli_and_feature_wheel": [
+      [
+        "TIME",
+        23,
+        30,
+        "8:30 PM"
+      ],
+      [
+        "DATE",
+        34,
+        51,
+        "February 12, 2025"
+      ]
+    ]
+  }
 }
