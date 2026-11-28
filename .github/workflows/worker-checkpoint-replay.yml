@@ -22,6 +22,7 @@ on:
       - 'scripts/prepare_otter.py'
       - 'scripts/qa/ner_language_length.py'
       - 'scripts/qa/prepare_worker_checkpoints.py'
+      - 'scripts/qa/checkpoint_replay/require_pytest_cases.py'
 
   push:
     branches: [main]
@@ -44,6 +45,7 @@ on:
       - 'scripts/prepare_otter.py'
       - 'scripts/qa/ner_language_length.py'
       - 'scripts/qa/prepare_worker_checkpoints.py'
+      - 'scripts/qa/checkpoint_replay/require_pytest_cases.py'
 
 permissions:
   contents: read
@@ -127,10 +129,4 @@ jobs:
           suite=crates/anno-py/tests/test_local_checkpoints.py::test_local_checkpoint
           "$RUNNER_TEMP/installed/bin/python" -I -m pytest -q --junitxml="$RUNNER_TEMP/worker-tests.xml" \
             "${suite}[otter-cross]" "${suite}[otter-bi]" "${suite}[glinerel-72m]" "${suite}[kniv]"
-          python - "$RUNNER_TEMP/worker-tests.xml" <<'PYTEST'
-          import sys
-          from xml.etree import ElementTree
-          cases = ElementTree.parse(sys.argv[1]).findall(".//testcase")
-          if len(cases) != 4 or any(case.find("skipped") is not None for case in cases):
-              raise SystemExit("All four real checkpoint tests must execute")
-          PYTEST
+          python scripts/qa/checkpoint_replay/require_pytest_cases.py "$RUNNER_TEMP/worker-tests.xml" 4
