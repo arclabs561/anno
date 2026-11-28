@@ -13,9 +13,18 @@ from pathlib import Path
 REVISION = "b262dfb77285ea00993af8d453387fd7bf81228b"
 
 
+def csv_limit(path):
+    # Older CPython versions on Windows accept a signed C long for this limit.
+    return max(csv.field_size_limit(), min(Path(path).stat().st_size, 2**31 - 1))
+
+
 def rows(path):
-    with Path(path).open(encoding="utf-8", newline="") as stream:
-        return list(csv.DictReader(stream))
+    previous = csv.field_size_limit(csv_limit(path))
+    try:
+        with Path(path).open(encoding="utf-8", newline="") as stream:
+            return list(csv.DictReader(stream))
+    finally:
+        csv.field_size_limit(previous)
 
 
 def documents(dataset):
@@ -263,11 +272,14 @@ def retrieve(upstream, model_dir, dataset, top_k, device, native=None, bounded_i
     print()
 
 
-SEED_AND_RUN = """
-import os, runpy, sys
-from transformers import set_seed
-set_seed(int(sys.argv[1]))
-sys.argv = sys.argv[2:]
+RUN_PROMPT = """
+import csv, os, runpy, sys
+seed, limit = sys.argv[1:3]
+csv.field_size_limit(int(limit))
+if seed:
+    from transformers import set_seed
+    set_seed(int(seed))
+sys.argv = sys.argv[3:]
 sys.path[0] = os.path.dirname(sys.argv[0])
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
@@ -299,9 +311,9 @@ def rerank(upstream, model_dir, dataset, candidate_path, top_k, threshold, nativ
                     writer.writerow({**doc, "text": doc["text"].replace("\r\n", " \n").replace("\r", "\n")})
         path = Path(tmp) / "candidates.json"
         path.write_text(json.dumps(candidates), encoding="utf-8")
-        launcher = [sys.executable]
-        if seed is not None:
-            launcher.extend(["-c", SEED_AND_RUN, str(seed)])
+        # The publisher's process also reads the full source paragraphs with csv.DictReader.
+        limit = csv_limit(Path(dataset) / "paragraphs_test.csv")
+        launcher = [sys.executable, "-c", RUN_PROMPT, "" if seed is None else str(seed), str(limit)]
         subprocess.run([*launcher, str(upstream/"filter_and_prompt_chain.py"),
                         "--json_f", str(path), "--dataset_path", str(dataset),
                         "--output_dir", tmp, "--model_id", str(model_dir),
