@@ -61,7 +61,7 @@
     "source": "https://huggingface.co/sntcristian/WikiBELA/tree/82b71b08c596b821e4a44c29a23d1c5fecd8165c",
     "preparation": "",
     "guide": "docs/models/mhel.md",
-    "notes": "Requires the upstream retrieval environment and 25.3 GB of WikiBELA artifacts. Full retrieval remains unverified."
+    "notes": "Requires the upstream retrieval environment and 25.3 GB of WikiBELA artifacts. The hosted CPU replay searches the full FAISS index."
   },
   {
     "id": "relik",
