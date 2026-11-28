@@ -119,7 +119,8 @@ impl GLiNEROnnx {
             })?;
         let input_ids: Vec<i64> = enc.get_ids().iter().map(|&v| i64::from(v)).collect();
         let count = words.len();
-        let (span_idx, span_mask) = self.make_span_tensors(count);
+        let (span_idx, span_mask) =
+            crate::backends::inference::span::gliner_span_inputs(count, MAX_SPAN_WIDTH)?;
         let slots = span_mask.len();
         let idx = |indices: &[usize]| indices.iter().map(|&i| positions[i]).collect::<Vec<i64>>();
         let vector = |v: Vec<i64>| Tensor::from_array(([v.len()], v)).map_err(inference_error);

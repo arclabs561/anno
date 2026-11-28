@@ -180,35 +180,7 @@ fn continues_bio_entity(
 }
 
 #[cfg(feature = "onnx-local")]
-fn local_model_dir(model_name: &str) -> Result<Option<&std::path::Path>> {
-    use std::{ffi::OsStr, io::ErrorKind, path::Path};
-
-    let path = Path::new(model_name);
-    match path.metadata() {
-        Ok(meta) if meta.is_dir() => Ok(Some(path)),
-        Ok(_) => Err(Error::Retrieval(format!(
-            "Model path is not a directory: {model_name}"
-        ))),
-        Err(error) => {
-            // Only a bare name or owner/name can refer to a Hub repository.
-            // Keep explicit paths local even when their directory is missing.
-            let mut parts = model_name.split('/');
-            let hub_shape = parts.clone().count() <= 2
-                && !model_name.contains(['\\', ':'])
-                && parts.all(|part| Path::new(part).file_name() == Some(OsStr::new(part)));
-            if hub_shape
-                && matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
-                && !path.is_symlink()
-            {
-                Ok(None)
-            } else {
-                Err(Error::Retrieval(format!(
-                    "Cannot open model directory {model_name}: {error}"
-                )))
-            }
-        }
-    }
-}
+use crate::backends::hf_loader::local_model_dir;
 
 #[cfg(feature = "onnx-local")]
 impl BertNEROnnx {
