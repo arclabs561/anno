@@ -184,6 +184,27 @@ fn parse_dotenv(contents: &str) {
     }
 }
 
+/// Returns `true` when Anno or the Hub is configured for offline use.
+///
+/// The flag blocks *new* network fetches; cached models still load via
+/// the model loader. Backends constructed from local paths bypass
+/// this layer entirely.
+pub fn model_downloads_disabled() -> bool {
+    ["ANNO_NO_DOWNLOADS", "HF_HUB_OFFLINE"]
+        .iter()
+        .any(|key| no_downloads_from(std::env::var(key).ok().as_deref()))
+}
+
+pub(crate) fn no_downloads_from(value: Option<&str>) -> bool {
+    match value {
+        Some(v) => matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "y" | "on"
+        ),
+        None => false,
+    }
+}
+
 /// Check if HuggingFace token is available.
 #[must_use]
 pub fn has_hf_token() -> bool {

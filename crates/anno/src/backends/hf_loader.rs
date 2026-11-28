@@ -19,26 +19,9 @@
 
 use crate::{Error, Result};
 
-/// Returns `true` when Anno or the Hub is configured for offline use.
-///
-/// The flag blocks *new* network fetches; cached models still load via
-/// [`download_model_file`]. Backends constructed from local paths bypass
-/// this layer entirely.
-pub fn no_downloads() -> bool {
-    ["ANNO_NO_DOWNLOADS", "HF_HUB_OFFLINE"]
-        .iter()
-        .any(|key| no_downloads_from(std::env::var(key).ok().as_deref()))
-}
-
-fn no_downloads_from(value: Option<&str>) -> bool {
-    match value {
-        Some(v) => matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "1" | "true" | "yes" | "y" | "on"
-        ),
-        None => false,
-    }
-}
+pub(crate) use crate::env::model_downloads_disabled as no_downloads;
+#[cfg(test)]
+use crate::env::no_downloads_from;
 
 /// Initialize the Hugging Face client with the process environment's token and cache.
 pub fn hf_api() -> Result<hf_hub::api::sync::Api> {

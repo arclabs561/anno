@@ -44,108 +44,188 @@ pub(super) struct Preflight {
     pub checkpoint_override: Option<String>,
 }
 
-pub(super) fn preflight(model: ModelBackend, explicit: bool, _joint: bool) -> Preflight {
+type AssetCheck = (bool, &'static str, &'static str);
+
+fn local(present: bool, reason: &'static str) -> AssetCheck {
+    let state = if present { "present" } else { "missing" };
+    (present, state, reason)
+}
+
+fn hub(present: bool, eligible: bool) -> AssetCheck {
+    if present {
+        (true, "present", "Checkpoint files found locally.")
+    } else if eligible {
+        (
+            true,
+            "missing",
+            "Inference may acquire missing checkpoint files from the Hub.",
+        )
+    } else {
+        (
+            false,
+            "missing",
+            "Checkpoint files are missing and downloads are disabled.",
+        )
+    }
+}
+
+fn worker_assets(model: ModelBackend, explicit: bool, configured: bool) -> AssetCheck {
     use anno_eval::eval::backend_factory::BackendFactory;
+    let canonical = model.name().replace('-', "_");
+    let present = BackendFactory::optional_model_files_available(&canonical) == Some(true);
+    if configured {
+        return local(
+            present,
+            if present {
+                "Configured checkpoint files passed preflight. Worker startup is unchecked."
+            } else {
+                "The configured directory is missing required checkpoint files."
+            },
+        );
+    }
+    if explicit && matches!(model, ModelBackend::Glinerel72m) {
+        return hub(present, !anno::env::model_downloads_disabled());
+    }
+    let state = if present {
+        "cached_unconfigured"
+    } else {
+        "unconfigured"
+    };
+    (
+        false,
+        state,
+        "This route requires the worker checkpoint directory to be configured.",
+    )
+}
+
+pub(super) fn preflight(model: ModelBackend, explicit: bool, _joint: bool) -> Preflight {
     use ModelBackend::*;
     let checkpoint_override = match model {
+        // Stacked always uses the compiled checkpoint IDs.
         #[cfg(feature = "onnx")]
-        BertOnnx | Nuner if !explicit => None, // Stacked uses its compiled checkpoint IDs.
+        BertOnnx | Nuner if !explicit => None,
         _ => model.checkpoint_override(),
-    }
-    .map(|value| value.to_string_lossy().into_owned());
-    let local = |present| if present { "present" } else { "missing" };
-    #[cfg(any(feature = "onnx", feature = "candle"))]
-    let hub = |present, eligible| {
-        (
-            eligible,
-            local(present),
-            if present {
-                "Checkpoint files found in the local cache."
-            } else if eligible {
-                "Inference may acquire missing checkpoint files from the Hub."
-            } else {
-                "Checkpoint files are missing and downloads are disabled."
-            },
-        )
     };
+    let configured = checkpoint_override.is_some();
     let (eligible, assets, reason) = match model {
-        OtterCross | OtterBi | Kniv | Glinerel72m => {
-            let configured = model.checkpoint_override().is_some();
-            let cached = BackendFactory::optional_model_files_available(&model.name().replace('-', "_")) == Some(true);
-            if matches!(model, Glinerel72m) && !configured && explicit {
-                (cached, local(cached), "Local preflight checks the pinned snapshot. Explicit selection can fetch it when downloads are enabled.")
-            } else if !configured {
-                (false, if cached { "cached_unconfigured" } else { "unconfigured" }, "This route requires the worker checkpoint directory to be configured.")
-            } else if cached {
-                (true, "present", "Configured checkpoint files passed preflight. The Python interpreter and model have not been started.")
-            } else {
-                (false, "missing", "The configured directory is missing required checkpoint files.")
-            }
+        OtterCross | OtterBi | Kniv | Glinerel72m => worker_assets(model, explicit, configured),
+        #[cfg(feature = "onnx")]
+        BertOnnx => {
+            let id = checkpoint_override
+                .as_deref()
+                .and_then(std::ffi::OsStr::to_str)
+                .unwrap_or(anno::DEFAULT_BERT_ONNX_MODEL);
+            hub(
+                anno::BertNEROnnx::cached_assets_available(id),
+                anno::BertNEROnnx::model_files_available(id),
+            )
         }
         #[cfg(feature = "onnx")]
-        BertOnnx | Nuner => {
-            let bert = matches!(model, BertOnnx);
-            let default = if bert { anno::DEFAULT_BERT_ONNX_MODEL } else { anno::DEFAULT_NUNER_MODEL };
-            let configured = if explicit { model.checkpoint_override() } else { None };
-            let id = configured.as_deref().and_then(std::ffi::OsStr::to_str).unwrap_or(default);
-            if bert {
-                hub(anno::BertNEROnnx::cached_assets_available(id), anno::BertNEROnnx::model_files_available(id))
-            } else {
-                hub(anno::NuNER::cached_assets_available(id), anno::NuNER::model_files_available(id))
-            }
+        Nuner => {
+            let id = checkpoint_override
+                .as_deref()
+                .and_then(std::ffi::OsStr::to_str)
+                .unwrap_or(anno::DEFAULT_NUNER_MODEL);
+            hub(
+                anno::NuNER::cached_assets_available(id),
+                anno::NuNER::model_files_available(id),
+            )
         }
         #[cfg(feature = "gliner2-fastino")]
         Gliner25 => {
-            let present = model.checkpoint_override().is_some_and(|dir| anno::backends::gliner25::GLiNER25::model_files_available(std::path::Path::new(&dir)));
-            (present, local(present), "GLiNER2.5 requires a local FP32 boundary export.")
+            use anno::backends::gliner25::GLiNER25;
+            let present = checkpoint_override
+                .as_deref()
+                .map(std::path::Path::new)
+                .is_some_and(GLiNER25::model_files_available);
+            local(present, "GLiNER2.5 requires a local FP32 boundary export.")
         }
         #[cfg(feature = "onnx")]
-        GlinerRelex => {
-            if explicit && !_joint {
-                let present = anno::GLiNEROnnx::relex_entity_export_available();
-                return Preflight { checkpoint_override, model: model.name(), eligible: present, local_assets: local(present), reason: "Entity-only extraction uses the local GLiNER-RelEx entity graph." };
-            }
-            let present = anno::GLiNEROnnx::relex_joint_export_available();
-            (present, local(present), "Joint routing requires the prepared GLiNER-RelEx graph and joint export marker.")
+        GlinerRelex if explicit && !_joint => local(
+            anno::GLiNEROnnx::relex_entity_export_available(),
+            "Entity extraction uses the local GLiNER-RelEx entity graph.",
+        ),
+        #[cfg(feature = "onnx")]
+        GlinerRelex => local(
+            anno::GLiNEROnnx::relex_joint_export_available(),
+            "Joint extraction requires a prepared GLiNER-RelEx graph with the joint export marker.",
+        ),
+        #[cfg(feature = "onnx")]
+        Gliner | GlinerPii => {
+            let id = if matches!(model, Gliner) {
+                anno::DEFAULT_GLINER_MODEL
+            } else {
+                anno::models::GLINER_PII
+            };
+            hub(
+                anno::GLiNEROnnx::cached_assets_available(id),
+                anno::GLiNEROnnx::hub_assets_available(id),
+            )
         }
         #[cfg(feature = "onnx")]
-        Gliner => hub(anno::GLiNEROnnx::cached_assets_available(anno::DEFAULT_GLINER_MODEL), anno::GLiNEROnnx::hub_assets_available(anno::DEFAULT_GLINER_MODEL)),
-        #[cfg(feature = "onnx")]
-        GlinerPii => hub(anno::GLiNEROnnx::cached_assets_available(anno::models::GLINER_PII), anno::GLiNEROnnx::hub_assets_available(anno::models::GLINER_PII)),
-        #[cfg(feature = "onnx")]
-        GlinerPoly => {
-            let present = anno::backends::gliner_poly::GLiNERPoly::local_export_available();
-            (present, local(present), "The default GLiNER Poly checkpoint requires a prepared export.")
-        }
+        GlinerPoly => local(
+            anno::backends::gliner_poly::GLiNERPoly::local_export_available(),
+            "The default GLiNER Poly checkpoint requires a prepared export.",
+        ),
         #[cfg(feature = "candle")]
         GlinerCandle => {
             use anno::backends::gliner_candle::GLiNERCandle;
-            hub(GLiNERCandle::cached_assets_available(anno::DEFAULT_GLINER_CANDLE_MODEL), GLiNERCandle::hub_assets_available(anno::DEFAULT_GLINER_CANDLE_MODEL))
+            let id = anno::DEFAULT_GLINER_CANDLE_MODEL;
+            hub(
+                GLiNERCandle::cached_assets_available(id),
+                GLiNERCandle::hub_assets_available(id),
+            )
         }
         #[cfg(feature = "gliner2-fastino")]
         Gliner2Pii => {
             let present = anno::backends::gliner2_fastino::GLiNER2Fastino::pii_assets_available();
-            (present, local(present), if present { "Prepared local PII export found. Runtime loading has not been tested." }
-             else { "Automatic CONTACT inference requires the local PII export. Explicit selection uses the configured directory or pinned Hub revision." })
+            if explicit && !configured {
+                hub(present, !anno::env::model_downloads_disabled())
+            } else {
+                local(present, "This route uses a prepared local PII export.")
+            }
         }
         #[cfg(feature = "onnx")]
         Adaptner | Biomedical => {
-            let present = BackendFactory::optional_model_files_available(model.name()) == Some(true);
-            (present, local(present), "This backend requires a local ONNX export.")
+            use anno_eval::eval::backend_factory::BackendFactory;
+            let present =
+                BackendFactory::optional_model_files_available(model.name()) == Some(true);
+            local(present, "This backend requires a local ONNX export.")
         }
-        Auto | Stacked => (true, "built_in_fallback", "The stack always includes pattern and heuristic layers. With ONNX it tries BERT and NuNER, then GLiNER if neither loads."),
+        Auto | Stacked => (
+            true,
+            "built_in_fallback",
+            concat!(
+            "The stack includes pattern and heuristic layers. With ONNX it tries BERT and NuNER, ",
+            "then GLiNER if neither loads."
+        ),
+        ),
         #[cfg(feature = "heuristic-fr")]
         HeuristicFr => (true, "built_in", "Uses built-in French rules."),
-        UniversalNer => (true, "external_service", "Uses a configured LLM route. No provider or credentials were probed."),
-        Ensemble => (true, "built_in_fallback", "Constructs an ensemble with optional model components and built-in layers."),
-        Pattern | Minimal | Heuristic | HeuristicCrf | Crf | Hmm => (true, "built_in", "Uses built-in rules or parameters."),
-        _ => (true, "not_checked", "No filesystem preflight is defined for this explicit backend."),
+        UniversalNer => (
+            true,
+            "external_service",
+            "Uses a configured LLM route. The service was not probed.",
+        ),
+        Ensemble => (
+            true,
+            "built_in_fallback",
+            "Uses optional model components and built-in layers.",
+        ),
+        Pattern | Minimal | Heuristic | HeuristicCrf | Crf | Hmm => {
+            (true, "built_in", "Uses built-in rules or parameters.")
+        }
+        _ => (
+            true,
+            "not_checked",
+            "No filesystem preflight is defined for this explicit backend.",
+        ),
     };
     Preflight {
         model: model.name(),
         eligible,
-        checkpoint_override,
         local_assets: assets,
         reason,
+        checkpoint_override: checkpoint_override.map(|value| value.to_string_lossy().into_owned()),
     }
 }
