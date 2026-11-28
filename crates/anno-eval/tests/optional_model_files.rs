@@ -33,8 +33,16 @@ fn empty_optional_model_directories_are_not_available() {
         );
     }
     assert!(BackendFactory::create("unknown-checkpoint-qa-fixture").is_err());
-    #[cfg(feature = "onnx")]
+    #[cfg(feature = "onnx-local")]
     {
+        use anno_eval::eval::BackendName;
+        for (alias, backend) in [
+            ("biomedical-ner", BackendName::Biomedical),
+            ("adaptner", BackendName::AdaptNER),
+        ] {
+            assert_eq!(BackendName::try_parse(alias), Some(backend));
+            assert!(BackendName::all_available().contains(&backend));
+        }
         assert!(matches!(
             BackendFactory::create("biomedical"),
             Err(anno::Error::FeatureNotAvailable(_))

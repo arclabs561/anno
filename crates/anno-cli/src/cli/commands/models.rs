@@ -54,8 +54,11 @@ pub enum ModelsAction {
 
     /// Prepare model artifacts for extraction.
     ///
-    /// Hub-backed models load from cache or download missing files. Local-only
-    /// models validate a prepared export and workers also start their interpreter.
+    /// Native backends load cached or prepared exports. The default ONNX build
+    /// can fetch missing files. With onnx-local, populate the model cache first
+    /// with `hf download REPO_ID` or supply a prepared model directory.
+    /// ANNO_NO_DOWNLOADS=1 or HF_HUB_OFFLINE=1 restricts lookup to disk.
+    /// Worker backends also start their interpreter and load the checkpoint.
     #[command(visible_alias = "dl")]
     Download {
         /// One or more model backends to download (e.g., gliner, gliner_multitask, bert-onnx).
@@ -103,7 +106,7 @@ fn prepare_backend(backend: super::super::parser::ModelBackend) -> Result<String
         ),
         OtterCross | OtterBi | Kniv => Ok(format!("local checkpoint loaded by {runtime} worker")),
         Tplinker => Ok(format!("local checkpoint loaded by {runtime}")),
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         Adaptner | Biomedical => Ok(format!("local export loaded by {runtime}")),
         #[cfg(feature = "gliner2-fastino")]
         Gliner25 => Ok(format!("local export loaded by {runtime}")),
@@ -298,7 +301,7 @@ pub fn run(args: ModelsArgs) -> Result<(), String> {
                     }
                 }
 
-                #[cfg(feature = "onnx")]
+                #[cfg(feature = "onnx-local")]
                 if _include_relation
                     && matches!(backend, super::super::parser::ModelBackend::GlinerMultitask)
                 {
@@ -354,7 +357,7 @@ mod tests {
             resolve_backend_metadata("heuristic-crf").map(|info| info.name),
             Some("heuristic_crf")
         );
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         assert_eq!(
             resolve_backend_metadata("bert").map(|info| info.name),
             Some("bert_onnx")

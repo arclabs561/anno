@@ -82,7 +82,7 @@ fn plan(args: &ExplainArgs) -> Plan {
                 || extract_candidates(custom, *extract_relations),
                 |model| vec![model],
             );
-            #[cfg(not(any(feature = "onnx", feature = "candle")))]
+            #[cfg(not(any(feature = "onnx-local", feature = "candle")))]
             if custom && model.is_none() {
                 notes.push("This build has no native ONNX or Candle GLiNER fallback.");
             }
@@ -165,7 +165,7 @@ fn plan(args: &ExplainArgs) -> Plan {
         .iter()
         .any(|candidate| matches!(candidate.model, "stacked" | "auto"))
     {
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         for layer in [
             ModelBackend::BertOnnx,
             ModelBackend::Nuner,

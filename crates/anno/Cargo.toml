@@ -232,4 +232,4 @@ required-features = ["onnx-local"]
 
 [[example]]
 name = "ner_defaults_panel"
-required-features = ["onnx"]
+required-features = ["onnx-local"]

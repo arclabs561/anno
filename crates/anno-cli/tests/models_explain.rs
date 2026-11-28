@@ -79,6 +79,43 @@ fn explains_empty_and_prepared_schema_routes_without_starting_workers() {
     assert_eq!(filtered["planned_first_attempt"], "stacked");
 }
 
+#[cfg(feature = "onnx-local")]
+#[test]
+fn native_schema_route_uses_a_provisioned_hub_snapshot_offline() {
+    let dir = tempdir().unwrap();
+    let args = [
+        "models",
+        "explain",
+        "extract",
+        "--extract-types",
+        "city",
+        "--json",
+    ];
+    let empty = plan(dir.path(), &args);
+    let gliner = empty["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["model"] == "gliner")
+        .unwrap();
+    assert_eq!(gliner["eligible"], false);
+    assert_eq!(gliner["local_assets"], "missing");
+
+    let repo = dir.path().join("hub").join(format!(
+        "models--{}",
+        anno::DEFAULT_GLINER_MODEL.replace('/', "--")
+    ));
+    let snapshot = repo.join("snapshots/revision1");
+    fs::create_dir_all(repo.join("refs")).unwrap();
+    fs::create_dir_all(&snapshot).unwrap();
+    fs::write(repo.join("refs/main"), "revision1").unwrap();
+    for name in ["model.onnx", "tokenizer.json"] {
+        fs::write(snapshot.join(name), b"preflight only").unwrap();
+    }
+    let cached = plan(dir.path(), &args);
+    assert_eq!(cached["planned_first_attempt"], "gliner");
+}
+
 #[test]
 fn explains_contact_rules_and_honors_profile_and_cli_precedence() {
     let dir = tempdir().unwrap();

@@ -116,8 +116,10 @@ jobs:
                 echo "::error::Checkpoint replay failed. Inspect completed model and case counts in the public receipt."
                 exit 1
               }
-      - name: Build the default-stack layer observer
-        run: cargo build --locked -p anno --no-default-features --features onnx --example stacked_nuner_routing
+      - name: Build the local-only CLI and default-stack layer observer
+        run: |
+          cargo build --locked -p anno-cli --no-default-features --features onnx-local,extractor-html2text
+          cargo build --locked -p anno --no-default-features --features onnx-local --example stacked_nuner_routing
       - name: Replay the default CLI and stock routing with and without BERT
         run: |
           sudo systemd-run --pipe --wait --collect --uid="$(id -un)" --working-directory="$PWD" \

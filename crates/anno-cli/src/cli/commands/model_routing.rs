@@ -7,7 +7,7 @@ pub(super) fn extract_candidates(custom_schema: bool, relations: bool) -> Vec<Mo
     let mut candidates = Vec::new();
     if relations {
         candidates.push(Glinerel72m);
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         candidates.push(GlinerRelex);
     }
     if custom_schema {
@@ -16,7 +16,7 @@ pub(super) fn extract_candidates(custom_schema: bool, relations: bool) -> Vec<Mo
             candidates.push(Glinerel72m);
         }
         candidates.push(OtterBi);
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         candidates.push(Gliner);
         #[cfg(feature = "candle")]
         candidates.push(GlinerCandle);
@@ -102,14 +102,14 @@ pub(super) fn preflight(model: ModelBackend, explicit: bool, _joint: bool) -> Pr
     use ModelBackend::*;
     let checkpoint_override = match model {
         // Stacked always uses the compiled checkpoint IDs.
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         BertOnnx | Nuner if !explicit => None,
         _ => model.checkpoint_override(),
     };
     let configured = checkpoint_override.is_some();
     let (eligible, assets, reason) = match model {
         OtterCross | OtterBi | Kniv | Glinerel72m => worker_assets(model, explicit, configured),
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         BertOnnx => {
             let id = checkpoint_override
                 .as_deref()
@@ -120,7 +120,7 @@ pub(super) fn preflight(model: ModelBackend, explicit: bool, _joint: bool) -> Pr
                 anno::BertNEROnnx::model_files_available(id),
             )
         }
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         Nuner => {
             let id = checkpoint_override
                 .as_deref()
@@ -140,17 +140,17 @@ pub(super) fn preflight(model: ModelBackend, explicit: bool, _joint: bool) -> Pr
                 .is_some_and(GLiNER25::model_files_available);
             local(present, "GLiNER2.5 requires a local FP32 boundary export.")
         }
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         GlinerRelex if explicit && !_joint => local(
             anno::GLiNEROnnx::relex_entity_export_available(),
             "Entity extraction uses the local GLiNER-RelEx entity graph.",
         ),
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         GlinerRelex => local(
             anno::GLiNEROnnx::relex_joint_export_available(),
             "Joint extraction requires a prepared GLiNER-RelEx graph with the joint export marker.",
         ),
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         Gliner | GlinerPii => {
             let id = if matches!(model, Gliner) {
                 anno::DEFAULT_GLINER_MODEL
@@ -162,7 +162,7 @@ pub(super) fn preflight(model: ModelBackend, explicit: bool, _joint: bool) -> Pr
                 anno::GLiNEROnnx::hub_assets_available(id),
             )
         }
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         GlinerPoly => local(
             anno::backends::gliner_poly::GLiNERPoly::local_export_available(),
             "The default GLiNER Poly checkpoint requires a prepared export.",
@@ -178,14 +178,15 @@ pub(super) fn preflight(model: ModelBackend, explicit: bool, _joint: bool) -> Pr
         }
         #[cfg(feature = "gliner2-fastino")]
         Gliner2Pii => {
-            let present = anno::backends::gliner2_fastino::GLiNER2Fastino::pii_assets_available();
+            use anno::backends::gliner2_fastino::GLiNER2Fastino;
+            let present = GLiNER2Fastino::pii_assets_available();
             if explicit && !configured {
-                hub(present, !anno::env::model_downloads_disabled())
+                hub(present, GLiNER2Fastino::pii_model_files_available())
             } else {
                 local(present, "This route uses a prepared local PII export.")
             }
         }
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         Adaptner | Biomedical => {
             use anno_eval::eval::backend_factory::BackendFactory;
             let present =

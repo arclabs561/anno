@@ -444,7 +444,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
             relation_provenance = producer;
             (out.entities, out.relations, backend.runtime_name())
         } else {
-            #[cfg(feature = "onnx")]
+            #[cfg(feature = "onnx-local")]
             if matches!(model, ModelBackend::GlinerRelex) {
                 return Err(CliError::from("GLiNER-Relex relations require the joint export. Run uv run scripts/export_gliner_relex_onnx.py --joint"));
             }
@@ -495,7 +495,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
     }
 
     // GLiNER UX: hint when zero entities returned without custom types
-    #[cfg(feature = "onnx")]
+    #[cfg(feature = "onnx-local")]
     if entities.is_empty()
         && extract_types.is_none()
         && matches!(model, ModelBackend::Gliner | ModelBackend::GlinerMultitask)
@@ -1462,7 +1462,7 @@ mod tests {
         .unwrap();
         assert_eq!(result, "otter-bi");
         assert_eq!(attempts, ["otter-cross", "glinerel-72m", "otter-bi"]);
-        #[cfg(feature = "onnx")]
+        #[cfg(feature = "onnx-local")]
         {
             assert_eq!(
                 load_extract_model(

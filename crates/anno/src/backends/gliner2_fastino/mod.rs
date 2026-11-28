@@ -352,6 +352,13 @@ impl GLiNER2Fastino {
         prepared_pii_snapshot().is_some()
     }
 
+    /// Whether an explicit PII request can load local files or acquire the pinned export.
+    #[must_use]
+    pub fn pii_model_files_available() -> bool {
+        (pii_model_dir().is_none() && !crate::backends::hf_loader::no_downloads())
+            || Self::pii_assets_available()
+    }
+
     /// Open an already prepared PII export without contacting the Hub. An explicit
     /// directory takes precedence over the pinned Hugging Face cache snapshot.
     /// Returns `None` for absent or incomplete assets and an error for a load failure.

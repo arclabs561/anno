@@ -154,7 +154,7 @@ pub(crate) mod python_worker;
 /// emission features. Renamed from `bilstm_crf` for honest naming.
 pub mod heuristic_crf;
 
-#[cfg(feature = "onnx")]
+#[cfg(feature = "onnx-local")]
 pub mod adaptner;
 pub mod catalog;
 pub mod crf;
