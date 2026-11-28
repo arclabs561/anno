@@ -301,6 +301,29 @@ def measure(rows, definitions, binary):
     return results
 
 
+def label_definitions():
+    import norwegian_clinical_source as clinical
+    import norwegian_massive_source as massive
+    import norwegian_wikiann_source as wikiann
+
+    return {
+        **{
+            f"NorNE {s}": ("gold", {"LOC", "GPE_LOC"}, {"PER"})
+            for s in ("Bokmål", "Nynorsk")
+        },
+        **{
+            f"WikiANN {s}": ("silver", wikiann.place_labels, wikiann.person_labels)
+            for s in ("no", "nn")
+        },
+        "MASSIVE nb-NO": ("slots", massive.place_labels, massive.person_labels),
+        "NorSynthClinical-PHI": (
+            "clinical",
+            clinical.place_labels,
+            clinical.person_labels,
+        ),
+    }
+
+
 def main():
     import norwegian_clinical_source as clinical
     import norwegian_massive_source as massive
@@ -338,22 +361,7 @@ def main():
         wikiann.fetch(args.cache)
         massive.fetch(args.cache)
         clinical.fetch(args.cache)
-    definitions = {
-        **{
-            f"NorNE {s}": ("gold", {"LOC", "GPE_LOC"}, {"PER"})
-            for s in ("Bokmål", "Nynorsk")
-        },
-        **{
-            f"WikiANN {s}": ("silver", wikiann.place_labels, wikiann.person_labels)
-            for s in ("no", "nn")
-        },
-        "MASSIVE nb-NO": ("slots", massive.place_labels, massive.person_labels),
-        "NorSynthClinical-PHI": (
-            "clinical",
-            clinical.place_labels,
-            clinical.person_labels,
-        ),
-    }
+    definitions = label_definitions()
     rows = [
         *norne_rows(args.norne_archive),
         *wikiann.load(args.cache),

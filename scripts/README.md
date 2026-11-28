@@ -41,6 +41,8 @@ The builder checks each listed report against the native view it names. The opti
 
 The generator includes those same inputs in `docs/eval/figure-catalog.json` and in the CI download. Readers can find them with `anno viz list --dataset NAME`. A figure refresh can update the catalog independently of a CLI release. The builder renders with the public CLI and rasterizes the SVG with resvg and the bundled DejaVu Sans fonts. Embed the SVG with the same file stem. [Chart formats and CLI examples](../docs/QUICKSTART.md#visualize-evaluation-results)
 
+The Norwegian studies illustrate the two steps. The source replay measures dictionary and neural suggestions once. The figure generators then turn aggregate counts into portable charts without downloading corpora or loading the model. `anno viz list --dataset MASSIVE` lists both charts. [Study, source coverage and replay commands](../docs/eval/norwegian-lowercase-places.md#reproduce-and-inspect)
+
 | View | Portable input | What the report shows |
 |---|---|---|
 | `paired` | `anno.paired/v1`, or two `anno eval --json` streams with `--against` | Exact matches gained, lost and retained on the same inputs, total suggestions, and measured calls or latency. |
