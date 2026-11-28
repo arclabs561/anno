@@ -15,6 +15,10 @@ on:
       - 'crates/anno/Cargo.toml'
       - 'crates/anno-cli/Cargo.toml'
       - 'crates/anno-cli/tests/models_explain.rs'
+      - 'crates/anno-py/Cargo.toml'
+      - 'crates/anno-py/pyproject.toml'
+      - 'crates/anno-py/src/**'
+      - 'crates/anno-py/tests/test_local_checkpoints.py'
       - 'crates/anno-eval/src/eval/backend_factory.rs'
       - 'crates/anno-eval/tests/optional_model_files.rs'
       - 'Cargo.toml'
@@ -33,6 +37,10 @@ on:
       - 'crates/anno/Cargo.toml'
       - 'crates/anno-cli/Cargo.toml'
       - 'crates/anno-cli/tests/models_explain.rs'
+      - 'crates/anno-py/Cargo.toml'
+      - 'crates/anno-py/pyproject.toml'
+      - 'crates/anno-py/src/**'
+      - 'crates/anno-py/tests/test_local_checkpoints.py'
       - 'crates/anno-eval/src/eval/backend_factory.rs'
       - 'crates/anno-eval/tests/optional_model_files.rs'
       - 'Cargo.toml'
@@ -141,6 +149,26 @@ jobs:
                 echo "::error::Default-stack routing verification failed. Replay the pinned fixtures to inspect predictions locally."
                 exit 1
               }
+      - name: Install the ONNX and Fastino wheel into a clean environment
+        run: |
+          python -m pip install 'maturin==1.16.0' 'patchelf==0.19.3.0'
+          maturin build --locked --profile dev --manifest-path crates/anno-py/Cargo.toml \
+            --features extension-module,onnx,fastino --out "$RUNNER_TEMP/native-wheels"
+          python -m venv "$RUNNER_TEMP/native-wheel-env"
+          "$RUNNER_TEMP/native-wheel-env/bin/pip" install 'pytest==9.2.0' "$RUNNER_TEMP"/native-wheels/*.whl
+      - name: Test Python checkpoint overrides against the verified BERT and Fastino exports
+        env:
+          ANNO_PY_TEST_MODELS: '1'
+          ANNO_NO_DOWNLOADS: '1'
+          HF_HUB_OFFLINE: '1'
+          ANNO_PY_TEST_BERT_DIR: ${{ runner.temp }}/anno-stacked-weights/bert-base-NER-onnx
+          GLINER2_PII_MODEL_DIR: ${{ runner.temp }}/anno-native-weights/gliner2-pii
+          OMP_NUM_THREADS: '1'
+        run: |
+          suite=crates/anno-py/tests/test_local_checkpoints.py::test_local_checkpoint
+          env -u LD_LIBRARY_PATH "$RUNNER_TEMP/native-wheel-env/bin/python" -I -m pytest \
+            -q --junitxml=native-wheel-tests.xml "${suite}[bert]" "${suite}[gliner2-pii]"
+          python scripts/qa/checkpoint_replay/require_pytest_cases.py native-wheel-tests.xml 2
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -148,3 +176,4 @@ jobs:
           path: |
             checkpoint-receipt.json
             stacked-receipt.json
+            native-wheel-tests.xml
