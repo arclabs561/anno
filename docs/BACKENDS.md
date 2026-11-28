@@ -496,6 +496,32 @@ Minimal native builds can read cached tables with `bundled-hmm-params` or `bundl
   - Default behavior (when `bundled-hmm-params` is enabled): `HmmNER::new()` uses the verified Hub parameters for a real end-to-end baseline.
     - You can disable bundled dynamics via `HmmConfig { use_bundled_dynamics: false, ..Default::default() }` (or `ANNO_HMM_NO_BUNDLED_DYNAMICS=1`).
 
+### Classical reader comparison
+
+On all 1,696 English WikiGold sentences (3,558 annotated entities), the Anno 0.16.0 native
+benchmark measured the following strict span-and-type scores with the same tables as the Hub release.
+
+| Reader | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Heuristic | 36.6 | 39.2 | 37.8 |
+| Trained CRF | 41.0 | 34.5 | 37.5 |
+| Trained HMM | 25.6 | 29.2 | 27.3 |
+
+The CRF had the highest precision. The heuristic recovered more mentions. The first 100
+sampled sentences reversed their F1 order, so use the full corpus for this comparison.
+All three had zero F1 on WikiGold's MISC class. The released CRF trains on PER, ORG and LOC.
+
+With WikiGold and the model snapshot cached, replay with:
+
+```sh
+anno benchmark --tasks ner --datasets WikiGold --backends crf,hmm,heuristic \
+  --max-examples 10000 --seed 42 --cached-only --output-json wikigold.json
+```
+
+The training script scores its original Python tagger. It prunes lexical coefficients for
+export and the Rust decoder adds an outside-label bias. Compare both decoders on identical
+tokens before attributing a span error to the model family.
+
 Pointers (for “what good looks like” in classical NER):
 
 - Stanford NER describes itself as a **CRF sequence model** and ships trained English models. See: `https://techfinder.stanford.edu/technology/stanford-named-entity-recognizer`
