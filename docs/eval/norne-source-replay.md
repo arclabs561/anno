@@ -28,7 +28,7 @@ Both axes use the full queue as their denominator. For every 100 person suggesti
 | Bokmål test | 265 / 1,219 | 106 / 174 | 60.9% | 7 |
 | Nynorsk test | 182 / 945 | 102 / 159 | 64.2% | 4 |
 
-Sixteen test sentences repeated a text from either development split, nine in Bokmål and seven in Nynorsk. They contributed four person suggestions and zero flags. Keep this cue in human review. Automatically labelling every flagged test span as a place would also change 11 correctly identified people. Another 59 flags exactly matched an entity of another type, 54 partially overlapped an annotation and one touched no annotation. Before changing a default, compare a candidate on fresh Norwegian documents and count the correct people it displaces alongside the places it recovers. [Review script](../../scripts/qa/norne_place_review.py)
+Sixteen test sentences repeated a text from either development split, nine in Bokmål and seven in Nynorsk. They contributed four person suggestions and zero flags. Keep this cue in human review. Automatically labelling every flagged test span as a place would also change 11 correctly identified people. Another 59 flags exactly matched an entity of another type, 54 partially overlapped an annotation and one touched no annotation. The independent comparison found higher marked-place yields in both Norwegian Wikipedia configurations and a synthetic clinical collection, and an empty review queue on lowercase assistant requests. [Review script](../../scripts/qa/norne_place_review.py) · [Independent transfer study](norwegian-review-transfer.md)
 
 ## What changed when Anno read the original sentences?
 

@@ -84,8 +84,8 @@ anno = { path = "../anno", version = "0.16.0", default-features = false, feature
   "analysis",
 ] }
 
-rankops = { version = "0.2.0", default-features = false }
-statskit = { version = "0.3.0", default-features = false }
+rankops = { version = "0.2.0", default-features = false, optional = true }
+statskit = { version = "0.3.0", default-features = false, optional = true }
 
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
@@ -115,6 +115,8 @@ candle-core = { workspace = true, optional = true }
 candle-nn = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The standalone CUAD retrieval example reports rank metrics without the eval feature.
+rankops = { version = "0.2.0", default-features = false }
 lexir = { version = "0.5.2", default-features = false }
 proptest = { workspace = true }
 tempfile = "3.27.0"
@@ -126,7 +128,7 @@ default = []
 parallel = ["dep:rayon"]
 # Muxer-backed evaluation harnesses + sampling tooling.
 # Pulls in bundled trained weights so classical backends use real parameters, not heuristics.
-eval = ["dep:ureq", "dep:muxer", "bundled-crf-weights", "bundled-hmm-params"]
+eval = ["dep:rankops", "dep:statskit", "dep:ureq", "dep:muxer", "bundled-crf-weights", "bundled-hmm-params"]
 discourse = ["anno/discourse"]
 eval-profiling = []
 eval-bias = []
