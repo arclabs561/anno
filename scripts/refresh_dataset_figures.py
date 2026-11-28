@@ -185,6 +185,7 @@ def render(directory, config, anno):
         ),
         ("plot_wnut_native.py", EVAL / "wnut-native-comparison.json", directory),
         ("plot_histnero_person_errors.py", EVAL / "histnero-ner-scoring.json", directory),
+        ("plot_norwegian_review_transfer.py", EVAL / "norwegian-review-transfer.json", directory),
         ("plot_nuner_routing.py", EVAL / "nuner-fallback-routing.json", directory),
         ("plot_s3_source_evidence.py", EVAL / "s3-source-coverage.json", directory),
         (

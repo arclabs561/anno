@@ -19,6 +19,7 @@ on:
       - scripts/qa/*agcner*.py
       - scripts/qa/*histnero*.py
       - scripts/qa/*norne*.py
+      - scripts/qa/*norwegian*.py
       - scripts/plot_histnero_person_errors.py
       - scripts/qa/fixtures/vira-dialog-act-sources.json
       - scripts/qa/test_pack_*.py
@@ -84,6 +85,7 @@ on:
       - scripts/qa/*agcner*.py
       - scripts/qa/*histnero*.py
       - scripts/qa/*norne*.py
+      - scripts/qa/*norwegian*.py
       - scripts/plot_histnero_person_errors.py
       - scripts/qa/fixtures/vira-dialog-act-sources.json
       - scripts/qa/test_pack_*.py
@@ -131,7 +133,7 @@ on:
   workflow_dispatch:
     inputs:
       with_norne_replay:
-        description: Replay all six pinned NorNE publisher files and verify the recorded measurements
+        description: Replay NorNE and the independent Norwegian review study from pinned publisher inputs
         type: boolean
         default: false
       with_cache_audit:
@@ -184,6 +186,7 @@ jobs:
           uv run --python 3.12 --with-requirements scripts/refresh_dataset_figures.py python -m unittest discover -s scripts/qa -p 'test_dataset_*.py'
           uv run --python 3.12 --with-requirements scripts/refresh_dataset_figures.py python -m unittest discover -s scripts/qa -p 'test_*histnero*.py'
           python3 -m unittest discover -s scripts/qa -p test_genia_nesting_counts.py
+          uv run --python 3.12 --with-requirements scripts/refresh_dataset_figures.py python -m unittest discover -s scripts/qa -p 'test_*norwegian*.py'
       - name: Replay the complete NorNE release from its publisher
         if: github.event_name == 'workflow_dispatch' && inputs.with_norne_replay
         run: |
@@ -200,6 +203,10 @@ jobs:
           for report in norne-source-replay norne-test-errors norne-place-review; do
             cmp "$study/$report.json" "docs/eval/$report.json"
           done
+          uv run --python 3.12 --script scripts/qa/norwegian_review_transfer.py --fetch \
+            --cache "$study/transfer" --norne-archive "$archive" --anno "$anno" \
+            --output "$study/norwegian-review-transfer.json"
+          cmp "$study/norwegian-review-transfer.json" docs/eval/norwegian-review-transfer.json
       - name: Render and compare the published figures
         id: figures
         run: |
