@@ -168,6 +168,17 @@ extractor uses Anno's general GLiNER labels, which omit email and phone.
 
 #### Selecting NER checkpoints
 
+For a prepared GLiNER v1 shared-encoder export, set `GLINER_MODEL_DIR` to the
+directory containing `tokenizer.json`, `gliner_config.json` and the ONNX graph.
+The CLI checks this directory for explicit GLiNER extraction and when it
+reaches GLiNER during automatic custom-label selection. The stock layered
+extractor uses its own compiled checkpoint IDs.
+
+```sh
+ANNO_NO_DOWNLOADS=1 GLINER_MODEL_DIR=./models/gliner-small \
+    anno extract --model gliner --extract-types person,location 'Marie Curie worked in Paris.'
+```
+
 `anno extract --model bert-onnx` accepts `BERT_ONNX_MODEL_PATH` as a local
 ONNX export directory or a Hub model ID. For fixed CoNLL labels, available
 exports include `protectai/bert-large-NER-onnx` and
