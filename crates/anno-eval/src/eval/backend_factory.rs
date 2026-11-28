@@ -146,6 +146,14 @@ fn model_load_error(cause: &anno::Error, message: String) -> anno::Error {
 }
 
 impl BackendFactory {
+    #[cfg(feature = "onnx-local")]
+    pub(crate) fn load_gliner_onnx() -> Result<anno::GLiNEROnnx> {
+        match std::env::var_os("GLINER_MODEL_DIR") {
+            Some(dir) => anno::GLiNEROnnx::from_local(Path::new(&dir)),
+            None => anno::GLiNEROnnx::new(anno::DEFAULT_GLINER_MODEL),
+        }
+    }
+
     /// The default Fastino constructor pins the same public revision for both
     /// entity extraction and sequence classification.
     #[cfg(feature = "gliner2-fastino")]
@@ -192,14 +200,15 @@ impl BackendFactory {
             }
             #[cfg(feature = "onnx-local")]
             name @ ("gliner" | "gliner_onnx" | "glineronnx" | "gliner_relex" | "relex") => {
-                use crate::DEFAULT_GLINER_MODEL;
-                use anno::backends::gliner_onnx::GLiNEROnnx;
-                let (kind, id) = if matches!(name, "gliner_relex" | "relex") {
-                    ("gliner_relex", anno::models::GLINER_RELEX)
+                let (kind, model) = if matches!(name, "gliner_relex" | "relex") {
+                    (
+                        "gliner_relex",
+                        anno::GLiNEROnnx::new(anno::models::GLINER_RELEX),
+                    )
                 } else {
-                    ("gliner_onnx", DEFAULT_GLINER_MODEL)
+                    ("gliner_onnx", Self::load_gliner_onnx())
                 };
-                let model = GLiNEROnnx::new(id).map_err(|e| {
+                let model = model.map_err(|e| {
                     model_load_error(&e, format!("Failed to create GLiNEROnnx: {e}"))
                 })?;
                 let paths = model.artifact_paths();
@@ -348,18 +357,10 @@ impl BackendFactory {
             )),
 
             #[cfg(feature = "onnx-local")]
-            "gliner" => {
-                // First-class alias: prefer ONNX when available.
-                use anno::backends::gliner_onnx::GLiNEROnnx;
-                use crate::DEFAULT_GLINER_MODEL;
-                GLiNEROnnx::new(DEFAULT_GLINER_MODEL)
+            "gliner" | "gliner_onnx" | "glineronnx" => {
+                Self::load_gliner_onnx()
                     .map(|m| Box::new(m) as Box<dyn Model>)
-                    .map_err(|e| {
-                        model_load_error(&e, format!(
-                            "Failed to create GLiNER (onnx): {}",
-                            e
-                        ))
-                    })
+                    .map_err(|e| model_load_error(&e, format!("Failed to create GLiNEROnnx: {e}")))
             }
             #[cfg(all(not(feature = "onnx-local"), feature = "candle"))]
             "gliner" => {
@@ -378,19 +379,6 @@ impl BackendFactory {
                 "GLiNER requires 'onnx' (preferred) or 'candle' feature".to_string(),
             )),
 
-            #[cfg(feature = "onnx-local")]
-            "gliner_onnx" | "glineronnx" => {
-                use crate::backends::gliner_onnx::GLiNEROnnx;
-                use crate::DEFAULT_GLINER_MODEL;
-                GLiNEROnnx::new(DEFAULT_GLINER_MODEL)
-                    .map(|m| Box::new(m) as Box<dyn Model>)
-                    .map_err(|e| {
-                        model_load_error(&e, format!(
-                            "Failed to create GLiNEROnnx: {}",
-                            e
-                        ))
-                    })
-            }
             #[cfg(not(feature = "onnx-local"))]
             "gliner_onnx" | "glineronnx" => Err(crate::Error::FeatureNotAvailable(
                 "GLiNEROnnx requires 'onnx' feature".to_string(),
@@ -828,9 +816,10 @@ impl BackendFactory {
                 )
             }
             #[cfg(feature = "onnx-local")]
-            "gliner" | "gliner_onnx" => {
-                anno::GLiNEROnnx::hub_assets_available(anno::DEFAULT_GLINER_MODEL)
-            }
+            "gliner" | "gliner_onnx" | "glineronnx" => match std::env::var_os("GLINER_MODEL_DIR") {
+                Some(dir) => anno::GLiNEROnnx::local_assets_available(Path::new(&dir)),
+                None => anno::GLiNEROnnx::hub_assets_available(anno::DEFAULT_GLINER_MODEL),
+            },
             #[cfg(feature = "onnx-local")]
             "gliner_pii" => anno::GLiNEROnnx::hub_assets_available(anno::models::GLINER_PII),
             #[cfg(feature = "onnx-local")]
