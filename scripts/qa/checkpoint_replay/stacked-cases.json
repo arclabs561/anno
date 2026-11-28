@@ -13,5 +13,11 @@
     "text": "john met ada in london.",
     "nuner_ran": true,
     "spans": [[0, 4, "PER"], [9, 12, "PER"], [16, 22, "LOC"]]
+  },
+  {
+    "text": "Grace Hopper joined Harvard in 1944.",
+    "nuner_ran": false,
+    "without_bert_stock_spans": [[0, 12, "PER"]],
+    "spans": [[0, 12, "PER"], [20, 27, "ORG"]]
   }
 ]
