@@ -66,7 +66,7 @@
   {
     "id": "gliner",
     "command": "anno extract --model gliner",
-    "source": "onnx-community/gliner_small-v2.1",
+    "source": "https://huggingface.co/onnx-community/gliner_small-v2.1/tree/8142fb00740ccea973e64b1272949ff48653df5e",
     "preparation": "",
     "guide": "docs/BACKENDS.md",
     "notes": "Set GLINER_MODEL_DIR to a prepared GLiNER v1 ONNX directory to run offline. Otherwise the CLI uses the shared-encoder Hub checkpoint. Supply entity labels with --extract-types."

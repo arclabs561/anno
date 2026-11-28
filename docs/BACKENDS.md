@@ -175,6 +175,9 @@ reaches GLiNER during automatic custom-label selection. The stock layered
 extractor uses its own compiled checkpoint IDs.
 
 ```sh
+hf download onnx-community/gliner_small-v2.1 \
+    --revision 8142fb00740ccea973e64b1272949ff48653df5e --local-dir ./models/gliner-small \
+    --include gliner_config.json tokenizer.json onnx/model.onnx
 ANNO_NO_DOWNLOADS=1 GLINER_MODEL_DIR=./models/gliner-small \
     anno extract --model gliner --extract-types person,location 'Marie Curie worked in Paris.'
 ```
