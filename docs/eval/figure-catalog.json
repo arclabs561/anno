@@ -11670,7 +11670,9 @@
       "domain": "narrative",
       "measurement": "Other corpus counts",
       "coverage_action": "Inspect measured scope",
-      "declared_tasks": [],
+      "declared_tasks": [
+        "coref"
+      ],
       "declared_splits": [],
       "records": []
     },

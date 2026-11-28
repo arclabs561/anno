@@ -132,6 +132,7 @@ pub use super::dataset_registry::DatasetId;
 
 mod morisco;
 mod norne;
+mod qxo;
 
 const NORNE_UD_URL: &str =
     "https://raw.githubusercontent.com/ltgoslo/norne/0c0d133a0f9590d76b81078712261badd4b605e9/ud/";
@@ -163,6 +164,7 @@ enum DatasetParsePlan {
     Bc5cdr,
     NcbiDisease,
     GapTsv,
+    QxoRef,
     PrecoJsonl,
     Litbank,
     AfriSenti,
@@ -328,7 +330,6 @@ impl LoadableDatasetId {
             | DatasetId::WineNER
             | DatasetId::WoodworkingNER
             // Added 2025-12: More CoNLL-format datasets with direct download URLs
-            | DatasetId::QxoRef
             | DatasetId::GICoref
             | DatasetId::WNUT16
             | DatasetId::NoiseBench
@@ -513,6 +514,9 @@ impl LoadableDatasetId {
     /// 3. **Multi-task datasets**: Add explicit match (auto-detection is conservative).
     #[must_use]
     fn registry_hint_plan(id: DatasetId) -> Option<DatasetParsePlan> {
+        if id == DatasetId::QxoRef {
+            return Some(DatasetParsePlan::QxoRef);
+        }
         // Hybrids / special cases first.
         if id == DatasetId::AgCNER {
             return Some(DatasetParsePlan::Agcner);
@@ -596,8 +600,7 @@ impl LoadableDatasetId {
         // These have NER annotations alongside coref, so the CoNLL parser works.
         if matches!(
             id,
-            DatasetId::QxoRef
-                | DatasetId::GICoref
+            DatasetId::GICoref
                 | DatasetId::WNUT16
                 | DatasetId::NoiseBench
                 | DatasetId::CrossWeigh
@@ -774,7 +777,7 @@ impl LoadableDatasetId {
                     // GAP-style TSV and similar "coref-only" exports.
                     Some(DatasetParsePlan::GapTsv)
                 }
-                // CoNLL format with CoNLLCoref annotation scheme (e.g., GICoref, qxoRef)
+                // CoNLL format with CoNLLCoref annotation scheme (e.g., GICoref)
                 "CoNLL"
                     if annotation_scheme == "CoNLLCoref"
                         && is_coref
@@ -3499,8 +3502,10 @@ impl DatasetLoader {
         // parser: treating the one-line JSON document as CoNLL creates one enormous
         // token and can make downstream model evaluation exhaust memory.
         if !matches!(id, DatasetId::PreCo | DatasetId::MoriscoNER)
-            && plan != DatasetParsePlan::Tacred
-            && plan != DatasetParsePlan::SciErcJson
+            && !matches!(
+                plan,
+                DatasetParsePlan::QxoRef | DatasetParsePlan::Tacred | DatasetParsePlan::SciErcJson
+            )
             && self.is_hf_api_response(content)
         {
             return match plan {
@@ -3555,6 +3560,7 @@ impl DatasetLoader {
             }
             DatasetParsePlan::Bc5cdr => self.parse_bc5cdr(content, id),
             DatasetParsePlan::NcbiDisease => self.parse_ncbi_disease(content, id),
+            DatasetParsePlan::QxoRef => self.parse_qxo(content),
             DatasetParsePlan::GapTsv => self.parse_gap(content, id),
             DatasetParsePlan::PrecoJsonl => self.parse_preco_jsonl(content, id),
             DatasetParsePlan::Litbank => self.parse_litbank(content, id),
@@ -5760,6 +5766,7 @@ impl DatasetLoader {
         id: DatasetId,
     ) -> Result<Vec<super::coref::CorefDocument>> {
         match id {
+            DatasetId::QxoRef => Ok(vec![qxo::parse(content)?]),
             DatasetId::CorefUD => super::coref_loader::parse_corefud_conllu(content),
             DatasetId::GAP => {
                 let examples = super::coref_loader::parse_gap_tsv(content)?;
@@ -10611,7 +10618,6 @@ CEO,O
     #[test]
     fn test_newly_added_conll_datasets_are_loadable() {
         let new_conll = [
-            DatasetId::QxoRef,
             DatasetId::GICoref,
             DatasetId::WNUT16,
             DatasetId::NoiseBench,

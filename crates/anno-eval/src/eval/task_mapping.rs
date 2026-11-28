@@ -353,6 +353,7 @@ pub fn task_datasets(task: Task) -> &'static [DatasetId] {
             DatasetId::PreCo,
             DatasetId::LitBank,
             DatasetId::HumanVoiceAgentInteraction,
+            DatasetId::QxoRef,
         ],
         Task::InterDocCoref => &[DatasetId::ECBPlus, DatasetId::WikiCoref],
         Task::AbstractAnaphora => &[
