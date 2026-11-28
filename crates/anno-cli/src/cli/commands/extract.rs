@@ -662,8 +662,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
                     "type": r.relation_type,
                     "confidence": r.confidence,
                 });
-                provenance["runtime_model_version"] = backend.version().into();
-            if let Some(producer) = &relation_provenance {
+                if let Some(producer) = &relation_provenance {
                     row["provenance"] = serde_json::json!(producer);
                 }
                 Some(row)
