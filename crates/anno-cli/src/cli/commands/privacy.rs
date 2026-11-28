@@ -282,6 +282,7 @@ fn default_contacts(text: &str, quiet: bool) -> Result<Vec<PIIEntity>, String> {
     let mut contacts = scan_structured_pii(text);
     contacts.extend(rule_entities.iter().filter_map(classify_pii));
     contacts.retain(|entity| entity.pii_type == "CONTACT");
+    add_script_adjacent_mailboxes(text, &mut contacts);
     #[cfg(feature = "gliner2-fastino")]
     {
         use anno::backends::gliner2_fastino::GLiNER2Fastino;
@@ -306,6 +307,45 @@ fn default_contacts(text: &str, quiet: bool) -> Result<Vec<PIIEntity>, String> {
         }
     }
     Ok(replacement_spans(text, &contacts))
+}
+
+/// An ASCII mailbox can touch CJK prose on either side. The standard Unicode
+/// word boundary is absent there, and may instead occur at an internal dot.
+fn add_script_adjacent_mailboxes(text: &str, contacts: &mut Vec<PIIEntity>) {
+    use regex::Regex;
+    use std::sync::LazyLock;
+    static CJK: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]").unwrap());
+    static MAILBOX: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@",
+            r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+",
+            r"[A-Za-z]{2,63}(?-u:\b)"
+        ))
+        .unwrap()
+    });
+
+    if !CJK.is_match(text) {
+        return;
+    }
+    let offsets = anno::offset::SpanConverter::new(text);
+    for address in MAILBOX.find_iter(text) {
+        let previous = text[..address.start()].chars().next_back();
+        let next = text[address.end()..].chars().next();
+        if [previous, next]
+            .into_iter()
+            .flatten()
+            .any(|c| CJK.is_match(c.encode_utf8(&mut [0; 4])))
+        {
+            contacts.push(PIIEntity {
+                text: address.as_str().to_owned(),
+                pii_type: "CONTACT".to_owned(),
+                start: offsets.byte_to_char(address.start()),
+                end: offsets.byte_to_char(address.end()),
+                risk_level: "HIGH".to_owned(),
+            });
+        }
+    }
 }
 
 /// Convert a character-offset span to byte offsets suitable for string slicing.
@@ -582,6 +622,36 @@ mod tests {
         let (pseudonymized, mapping) = pseudonymize_text(text, &merged);
         assert_eq!(pseudonymized, "📞 555-000-1001!");
         assert_eq!(mapping["+49 1234567"], "555-000-1001");
+    }
+
+    #[test]
+    fn script_adjacent_mailboxes_preserve_surrounding_prose() {
+        for text in [
+            "请联系first.last@example.org。",
+            "first.last@example.org宛",
+            "メールfirst.last@example.orgです",
+            "주소first.last@example.org입니다",
+        ] {
+            let mut contacts = Vec::new();
+            add_script_adjacent_mailboxes(text, &mut contacts);
+            assert_eq!(contacts.len(), 1, "{text}");
+            assert_eq!(contacts[0].text, "first.last@example.org");
+            assert_eq!(
+                redact_text(text, contacts),
+                text.replace("first.last@example.org", "[CONTACT_1]")
+            );
+        }
+        for text in [
+            "住所です。 Plain first.last@example.org.",
+            "漢ordinary.prose.without.a.mailbox",
+            "連絡invalid..local@example.org",
+            "連絡local@no-tld",
+            "Tel: (00) 0000-0000",
+        ] {
+            let mut contacts = Vec::new();
+            add_script_adjacent_mailboxes(text, &mut contacts);
+            assert!(contacts.is_empty(), "{text}");
+        }
     }
 
     #[test]
