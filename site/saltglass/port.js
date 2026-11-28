@@ -205,7 +205,15 @@ function draw(rerun=false) {
   $('#ship-reader').textContent=catalog[state.reader][0];
   $('#port-fix').textContent=state.away?'On approach':'West berth';
   $('#ship-rail').dataset.outbound=String(state.mission==='delivered');
-  $('#orbit-message').textContent=state.mission==='delivered'?'The Kestrel clears the flats with the corrected tide tables.':'A lamp burns above the mail shed. The port is accepting arrivals.';
+  if(state.away){
+    const vista=$('#approach-vista');
+    if(!vista.hasAttribute('src')) vista.src='assets/approach.webp';
+    $('#orbit-message').textContent={
+      open:'“Saltglass here. Follow the lamps along the west channel. The tide book says you can use the road. We advise the channel.”',
+      accepted:'“West berth to incoming traffic. Leave the inside mooring clear. Captain Vale is still waiting on that sounding.”',
+      delivered:'“Low Bell calling Saltglass. Kestrel alongside. Tell your clerk the west channel gave us a fathom to spare.”'
+    }[state.mission];
+  }
   $('#heading').textContent=({log:'Saltglass Reach',ledger:'Port ledger',lab:'Reader lab',board:'Mission BBS'})[screen];
   document.querySelectorAll('[data-screen]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.screen===screen)));
   $('#landing-tab').hidden=screen==='log';
@@ -215,7 +223,9 @@ function draw(rerun=false) {
   const formatLabel = {brat:'Download .ann',conll:'Download BIO'};
   $('#export').textContent=screen==='board'?(state.receipt?'Export receipt':'Export dispatch'):(screen==='lab' && formatLabel[experiment])||'Export log';
   if(screen==='log'){
-    content.append(...landing.map(line=>el('p',line)));
+    content.append(el('p',landing[0]),el('p',state.mission==='delivered'
+      ? 'There is a pale rectangle on the radio where the passenger dried his socks. Low Bell has wired to say the Kestrel made the crossing. Someone has pencilled a small tick beside the west channel in the tide book.'
+      : landing[1]));
   }
   if(screen==='ledger'){
     const sheet=el('section',undefined,'ledger-sheet');
