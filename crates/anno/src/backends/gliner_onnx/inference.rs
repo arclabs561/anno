@@ -1326,6 +1326,10 @@ impl GLiNEROnnx {
         // "The Department of Defense" and "Department of Defense"
         let entities = remove_overlapping_spans(entities);
 
+        let organization_requested = entity_types
+            .iter()
+            .any(|label| Self::map_entity_type(label) == EntityType::Organization);
+
         // Post-process: strip trailing/leading punctuation from entity spans
         let entities = entities
             .into_iter()
@@ -1346,7 +1350,8 @@ impl GLiNEROnnx {
                 //
                 // Keep this conservative: only remap when the mention itself looks like a company
                 // ("Inc", "Ltd", "LLC", "株式会社", etc.) to avoid collapsing real products.
-                if e.entity_type.as_label().eq_ignore_ascii_case("PRODUCT")
+                if organization_requested
+                    && e.entity_type.as_label().eq_ignore_ascii_case("PRODUCT")
                     && looks_like_company_name(&e.text)
                 {
                     e.entity_type = EntityType::Organization;

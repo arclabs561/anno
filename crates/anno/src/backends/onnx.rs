@@ -552,6 +552,21 @@ impl BertNEROnnx {
         map
     }
 
+    /// Resolve a checkpoint tag using the same type and spelling for inference and discovery.
+    fn decode_tag(&self, label: &str) -> (&'static str, EntityType) {
+        let (bio, name) = if let Some(name) = label.strip_prefix("I-") {
+            ("I", name)
+        } else {
+            ("B", label.strip_prefix("B-").unwrap_or(label))
+        };
+        let ty = self
+            .label_to_entity_type
+            .get(label)
+            .cloned()
+            .unwrap_or_else(|| EntityType::custom(name, EntityCategory::Misc));
+        (bio, ty)
+    }
+
     /// Extract entities from text using BERT NER.
     ///
     /// # Arguments
@@ -1157,21 +1172,7 @@ impl BertNEROnnx {
                 continue;
             }
 
-            // Parse BIO tag
-            let (bio, entity_label) = if label.starts_with("B-") {
-                ("B", label[2..].to_string())
-            } else if label.starts_with("I-") {
-                ("I", label[2..].to_string())
-            } else {
-                ("B", label.clone())
-            };
-
-            let entity_type = self
-                .label_to_entity_type
-                .get(&format!("B-{}", entity_label))
-                .or_else(|| self.label_to_entity_type.get(&entity_label))
-                .cloned()
-                .unwrap_or_else(|| EntityType::custom(entity_label.clone(), EntityCategory::Misc));
+            let (bio, entity_type) = self.decode_tag(&label);
 
             match bio {
                 "B" => {
@@ -1249,12 +1250,18 @@ impl crate::Model for BertNEROnnx {
     }
 
     fn supported_types(&self) -> Vec<EntityType> {
-        vec![
-            EntityType::Person,
-            EntityType::Organization,
-            EntityType::Location,
-            EntityType::custom("MISC", EntityCategory::Misc),
-        ]
+        let mut tags: Vec<_> = self.id_to_label.iter().collect();
+        tags.sort_unstable_by_key(|(id, _)| *id);
+        let mut types = Vec::new();
+        for (_, tag) in tags {
+            if tag != "O" {
+                let (_, ty) = self.decode_tag(tag);
+                if !types.contains(&ty) {
+                    types.push(ty);
+                }
+            }
+        }
+        types
     }
 
     fn is_available(&self) -> bool {
@@ -1266,7 +1273,7 @@ impl crate::Model for BertNEROnnx {
     }
 
     fn description(&self) -> &'static str {
-        "BERT-based NER using ONNX Runtime (PER/ORG/LOC/MISC)"
+        "BERT token classification using ONNX Runtime and the checkpoint’s labels"
     }
 
     fn version(&self) -> String {
