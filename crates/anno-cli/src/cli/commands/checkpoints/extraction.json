@@ -74,7 +74,7 @@
   {
     "id": "gliner-bi-edge",
     "command": "anno extract --model gliner-poly",
-    "source": "knowledgator/gliner-bi-edge-v2.0",
+    "source": "https://huggingface.co/knowledgator/gliner-bi-edge-v2.0/tree/3a401e4902d93df04971c795fb1f42f37801aced",
     "preparation": "scripts/export_gliner_poly_onnx.py",
     "guide": "docs/BACKENDS.md",
     "notes": "Use --strategy manual for the compact bi-encoder export, then set GLINER_POLY_MODEL_PATH to its directory."
@@ -82,7 +82,7 @@
   {
     "id": "gliner-bi-large-v2",
     "command": "anno extract --model gliner-poly",
-    "source": "knowledgator/gliner-bi-large-v2.0",
+    "source": "https://huggingface.co/knowledgator/gliner-bi-large-v2.0/tree/71eec1d5fe57684cd6669ad8a1e1e3e7401a9a55",
     "preparation": "scripts/export_gliner_poly_onnx.py",
     "guide": "docs/BACKENDS.md",
     "notes": "This is the exporter’s default checkpoint. Use --strategy manual --max-width 12 for the documented width-12 graph and select it with GLINER_POLY_MODEL_PATH."

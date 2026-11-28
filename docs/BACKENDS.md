@@ -236,11 +236,29 @@ anno dataset import --format jsonl --input mentions.jsonl --source-text letter.t
 For a compact two-encoder alternative, run the following with the `onnx` feature:
 
 ```sh
-uv run scripts/export_gliner_poly_onnx.py --model knowledgator/gliner-bi-edge-v2.0 \
+hf download knowledgator/gliner-bi-edge-v2.0 \
+    --revision 3a401e4902d93df04971c795fb1f42f37801aced --local-dir /tmp/gliner-bi-edge-source
+hf download sentence-transformers/all-MiniLM-L6-v2 \
+    --revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --local-dir /tmp/gliner-bi-edge-labels \
+    --include config.json tokenizer.json tokenizer_config.json special_tokens_map.json vocab.txt
+
+# Point the staged checkpoint at its independently published label tokenizer.
+python3 - <<'PYTHON'
+import json
+from pathlib import Path
+config = Path("/tmp/gliner-bi-edge-source/gliner_config.json")
+values = json.loads(config.read_text())
+values["labels_encoder"] = "/tmp/gliner-bi-edge-labels"
+config.write_text(json.dumps(values))
+PYTHON
+HF_HUB_OFFLINE=1 uv run scripts/export_gliner_poly_onnx.py --model /tmp/gliner-bi-edge-source \
     --strategy manual --output /tmp/gliner-bi-edge
 GLINER_POLY_MODEL_PATH=/tmp/gliner-bi-edge anno extract --model gliner-poly \
     --extract-types person,location 'Marie Curie worked in Paris.'
 ```
+
+The verified edge export returned `Marie Curie` (PER, 0–11) and `Paris`
+(LOC, 22–27). Both offsets are half-open character ranges.
 
 #### Span-width exports (`max_width`)
 
@@ -576,10 +594,15 @@ Cross-encoder GLiNER models (e.g. `gliner_small-v2.1`) encode entity type labels
 jointly with the input text. For large label sets, measure the chosen model and
 batch labels when that fits the workload.
 
-The `knowledgator/gliner-bi-*-v2.0` bi-encoder models pre-compute label
-embeddings independently from the input text. These models are available for the
-`gliner_candle` backend (safetensors). Pre-converted ONNX exports are not yet
-available for the `gliner`/`gliner_onnx` backends.
+Use `anno extract --model gliner-poly` for the GLiNER Bi v2 edge and large
+checkpoints. Both pair an Ettin text encoder with a separate label encoder.
+The edge checkpoint uses all-MiniLM-L6-v2 for labels, and the large checkpoint
+uses BGE-base-en-v1.5. The manual ONNX exporter writes the text and span scorer
+to `model.onnx` and the label encoder to `label_encoder.onnx`. Set
+`GLINER_POLY_MODEL_PATH` to the complete export directory. The
+`gliner_candle` loader implements a single text encoder and a prompt projection.
+[Edge configuration](https://huggingface.co/knowledgator/gliner-bi-edge-v2.0/blob/3a401e4902d93df04971c795fb1f42f37801aced/gliner_config.json) ·
+[Large configuration](https://huggingface.co/knowledgator/gliner-bi-large-v2.0/blob/71eec1d5fe57684cd6669ad8a1e1e3e7401a9a55/gliner_config.json)
 
 ## Backend setup (export scripts and weights)
 
