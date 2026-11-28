@@ -71,6 +71,8 @@ jobs:
           sed -E '/^(nvidia-|faiss-gpu-cu12==|triton==)/d' "$work/mhel/requirements_bela.txt" > "$work/requirements-cpu.txt"
           "$py" -m pip install --no-build-isolation -r "$work/requirements-cpu.txt" faiss-cpu==1.11.0.post1
           PYTHONPATH="$work/mhel" "$py" -c 'from src.retriever import load_disambiguator; from bela.task.joint_el_task import JointELTask'
+          "$py" -m unittest discover -s scripts/qa/wikibela -p test_smoke.py
+          "$py" scripts/qa/wikibela/test_flat_index.py
       - name: Check disk and memory before fetching weights
         run: |
           set -euo pipefail
@@ -132,6 +134,13 @@ jobs:
             | if $actual == [$expected, $expected] then true
               else error("expected Q90 at retrieval rank 1 and final selection; observed \($actual)")
               end' "$RUNNER_TEMP/wikibela/rerank.json"
+      - name: Compare all five candidates with the stock FAISS lookup
+        if: ${{ !cancelled() && steps.retrieve.outcome == 'success' }}
+        run: |
+          work="$RUNNER_TEMP/wikibela"
+          python scripts/qa/wikibela/check_parity.py docs/eval/wikibela-full-lookup.json \
+            "$work/receipt.json" | tee "$work/parity.json"
+        shell: bash
       - if: ${{ !cancelled() && steps.retrieve.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -139,4 +148,5 @@ jobs:
           path: |
             ${{ runner.temp }}/wikibela/receipt.json
             ${{ runner.temp }}/wikibela/rerank.json
+            ${{ runner.temp }}/wikibela/parity.json
           if-no-files-found: error

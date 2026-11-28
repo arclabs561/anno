@@ -50,6 +50,9 @@ enum Stage {
         top_k: usize,
         #[arg(long, default_value = "cpu")]
         device: String,
+        /// Search the full CPU IndexFlatIP using read-only file-backed vector storage.
+        #[arg(long)]
+        bounded_index: bool,
     },
     /// Run the authors' two-step historical entity reranker. Writes source-aligned JSONL.
     Rerank {
@@ -90,10 +93,14 @@ pub fn run(args: MhelArgs) -> Result<(), CliError> {
             input,
             top_k,
             device,
+            bounded_index,
         } => {
             cmd.arg("retrieve").arg(upstream).arg(model_dir);
             input.append(&mut cmd);
             cmd.arg(top_k.to_string()).arg(device);
+            if bounded_index {
+                cmd.arg("--bounded-index");
+            }
         }
         Stage::Rerank {
             upstream,

@@ -3,6 +3,7 @@ import contextlib
 import csv
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -168,7 +169,59 @@ def retrieval_context(transform, doc, start, end):
         left = left[(len(left) + 1) // 2:]
 
 
-def retrieve(upstream, model_dir, dataset, top_k, device, native=None):
+def mapped_flat_index(path):
+    """Open FAISS's on-disk float32 codes without allocating an index-sized heap."""
+    import faiss
+
+    path = Path(path)
+    with path.open("rb") as source:
+        if source.read(4) != b"IxFI":
+            raise ValueError("--bounded-index requires a serialized FAISS IndexFlatIP")
+    if not hasattr(faiss, "IO_FLAG_MMAP_IFC"):
+        raise RuntimeError("--bounded-index requires FAISS with IO_FLAG_MMAP_IFC (tested with 1.11.0.post1)")
+    index = faiss.read_index(str(path), faiss.IO_FLAG_MMAP_IFC | faiss.IO_FLAG_READ_ONLY)
+    if sys.platform.startswith("linux") and index.ntotal:
+        # Some FAISS flags silently load flat codes on the heap. Check the actual
+        # storage for the whole vector array, including the last vector.
+        address = int(index.get_xb())
+        end = address + index.ntotal * index.d * 4
+        backing = path.stat()
+        for line in Path("/proc/self/maps").read_text(errors="replace").splitlines():
+            region, permissions, _, device, inode, *_ = line.split(None, 5)
+            low, high = (int(n, 16) for n in region.split("-"))
+            if low <= address and end <= high and permissions.startswith("r-"):
+                dev = os.makedev(*(int(n, 16) for n in device.split(":")))
+                if dev == backing.st_dev and int(inode) == backing.st_ino:
+                    break
+        else:
+            raise RuntimeError("FAISS flat vector storage is not mapped read-only from the index file")
+    print(f"Mapped {index.ntotal:,} vectors of dimension {index.d} from {path}", file=sys.stderr, flush=True)
+    return index
+
+
+def load_retriever(model_dir, device, bounded_index):
+    if not bounded_index:
+        from src.retriever import load_disambiguator
+        return load_disambiguator(str(model_dir), device=device)
+    if device != "cpu":
+        raise ValueError("--bounded-index requires --device cpu")
+    from src.retriever import EntityDisambiguator
+
+    class MappedDisambiguator(EntityDisambiguator):
+        def _load_faiss_index(self):
+            self.faiss_index = mapped_flat_index(self.faiss_index_path)
+
+    print("Loading the WikiBELA encoder and entity catalog", file=sys.stderr, flush=True)
+    return MappedDisambiguator(
+        checkpoint_path=str(model_dir / "model_wiki.ckpt"),
+        faiss_index_path=str(model_dir / "faiss.index"),
+        wikidata_index_path=str(model_dir / "index.txt"),
+        db_path=str(model_dir / "knowledge_base.sqlite"),
+        device=device,
+    )
+
+
+def retrieve(upstream, model_dir, dataset, top_k, device, native=None, bounded_index=False):
     docs = native.docs if native is not None else documents(dataset)
     annotations = native.occurrences.values() if native is not None else rows(Path(dataset) / "annotations_test.csv")
     mentions = []
@@ -193,8 +246,7 @@ def retrieve(upstream, model_dir, dataset, top_k, device, native=None):
             raise FileNotFoundError(f"missing WikiBELA asset: {model_dir / asset}")
     sys.path.insert(0, str(upstream))
     with contextlib.redirect_stdout(sys.stderr):
-        from src.retriever import load_disambiguator
-        model = load_disambiguator(str(model_dir), device=device)
+        model = load_retriever(model_dir, device, bounded_index)
     result = []
     for row, doc, start, end in mentions:
         with contextlib.redirect_stdout(sys.stderr):
@@ -276,7 +328,7 @@ def main(args):
     if top_k < 1:
         raise ValueError("top-k must be positive")
     if stage == "retrieve":
-        retrieve(upstream, model_dir, dataset, top_k, values[4], native)
+        retrieve(upstream, model_dir, dataset, top_k, values[4], native, "--bounded-index" in values[5:])
     else:
         seed = int(values[6]) if len(values) > 6 else None
         rerank(upstream, model_dir, dataset, values[3], top_k, float(values[5]), native, seed)
