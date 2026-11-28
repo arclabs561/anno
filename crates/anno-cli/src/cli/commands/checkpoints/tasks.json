@@ -53,15 +53,15 @@
     "source": "https://github.com/sntcristian/MHEL-LLAMO/tree/b262dfb77285ea00993af8d453387fd7bf81228b",
     "preparation": "",
     "guide": "docs/models/mhel.md",
-    "notes": "The source pins the reranking code. Supply a local Transformers chat checkpoint and a candidate file."
+    "notes": "Supply a local Transformers chat checkpoint and mention-aligned candidates from WikiBELA or another retriever. This stage runs independently of FAISS."
   },
   {
     "id": "mhel-wikibela",
     "command": "anno mhel retrieve",
     "source": "https://huggingface.co/sntcristian/WikiBELA/tree/82b71b08c596b821e4a44c29a23d1c5fecd8165c",
-    "preparation": "",
+    "preparation": "scripts/qa/wikibela/smoke.py",
     "guide": "docs/models/mhel.md",
-    "notes": "Requires the upstream retrieval environment and 25.3 GB of WikiBELA artifacts. The hosted CPU replay searches the full FAISS index."
+    "notes": "Use the fetch command to prepare WikiBELA (25.3 GB) and XLM-R-large. CPU retrieval uses faiss-cpu==1.11.0.post1. The --bounded-index option memory-maps the full index for exact candidate search."
   },
   {
     "id": "relik",

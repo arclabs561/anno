@@ -95,7 +95,8 @@ class SeededPrompt(unittest.TestCase):
             script = root / "prompt.py"
             script.write_text("import json, random, sys\nprint(json.dumps([sys.argv, random.random()]))")
             def run(seed):
-                command = [sys.executable, "-c", mhel.SEED_AND_RUN, str(seed), str(script), "--model", "example"]
+                command = [sys.executable, "-c", mhel.RUN_PROMPT, str(seed), str(csv.field_size_limit()),
+                           str(script), "--model", "example"]
                 return json.loads(subprocess.check_output(command, env={**os.environ, "PYTHONPATH": tmp}))
             first = run(42)
             self.assertEqual(first[0], [str(script), "--model", "example"])
@@ -154,6 +155,42 @@ class NativeDocuments(unittest.TestCase):
         args, kwargs = model.get_candidates_batch.call_args
         self.assertEqual(kwargs, {"k": 4, "lang": "fr"})
         self.assertEqual(args[0][0][args[1][0][0]:][:args[2][0][0]], "Éva")
+
+    def test_long_document_survives_reranker_csv_process_boundary(self):
+        previous_limit = csv.field_size_limit()
+        prefix = "📰 " * 70_000
+        start, end = len(prefix), len(prefix) + 5
+        doc = {"id": "press", "language": "fr", "text": prefix + "Paris", "entities": [
+            {"id": "city", "type": "LOC", "mentions": [{"start": start, "end": end}]}]}
+        native = mhel.SourceDocuments([doc])
+        row, = native.occurrences.values()
+        candidates = native.candidate_output(row, [{"wb_id": "Q90", "label": "Paris"}])
+        # Use a real child process with the publisher's CSV reader/writer interface.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "candidates.json"
+            path.write_text(json.dumps([candidates]))
+            (root / "filter_and_prompt_chain.py").write_text("""
+import csv, json, sys
+from pathlib import Path
+def arg(name):
+    return Path(sys.argv[sys.argv.index(name) + 1])
+with (arg("--dataset_path") / "paragraphs_test.csv").open(encoding="utf-8") as stream:
+    doc, = csv.DictReader(stream)
+row, = json.loads(arg("--json_f").read_text())
+surface = doc["text"][row["start_pos"]:row["end_pos"]]
+with (arg("--output_dir") / "output.csv").open("w", encoding="utf-8", newline="") as stream:
+    fields = ("doc_id", "start_pos", "end_pos", "surface", "type", "identifier", "output")
+    writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerow({**row, "surface": surface, "identifier": "Q90", "output": doc["text"]})
+""")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                mhel.rerank(root, root, None, path, 5, 0., native)
+        self.assertEqual(json.loads(out.getvalue()), {
+            "doc_id": "press", "entity_id": "city", "start": start, "end": end,
+            "text": "Paris", "type": "LOC", "wikidata_id": "Q90"})
+        self.assertEqual(csv.field_size_limit(), previous_limit)
 
     def test_invalid_spans_candidates_and_language(self):
         for entries, error in ((self.entries[:1], "missing candidates"),
