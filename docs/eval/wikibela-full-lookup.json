@@ -1,0 +1,56 @@
+{
+  "wiki_revision": "82b71b08c596b821e4a44c29a23d1c5fecd8165c",
+  "xlm_revision": "c23d21b0620b635a76227c604d44e43a9f0ee389",
+  "index_vectors": 16470856,
+  "verified_asset_bytes": 25326078425,
+  "result": {
+    "doc_id": 14,
+    "entity_id": "city",
+    "start": 5,
+    "end": 10,
+    "text": "Paris",
+    "type": "LOC",
+    "candidates": [
+      {
+        "wb_id": "Q90",
+        "type": "LOC",
+        "min_date": "-300-01-01",
+        "label": "Paris",
+        "descr": "capital city of France",
+        "score": 22.269699096679688
+      },
+      {
+        "wb_id": "Q2240381",
+        "type": "",
+        "min_date": "",
+        "label": "fashion capital",
+        "descr": "city that influences fashion trends",
+        "score": 15.210956573486328
+      },
+      {
+        "wb_id": "Q167646",
+        "type": "",
+        "min_date": "",
+        "label": "Paris",
+        "descr": "mythological son of Priam, king of Troy",
+        "score": 14.257694244384766
+      },
+      {
+        "wb_id": "Q245546",
+        "type": "",
+        "min_date": "1860-01-17",
+        "label": "6th arrondissement of Paris",
+        "descr": "one of the 20 administrative districts of Paris, France",
+        "score": 13.964615821838379
+      },
+      {
+        "wb_id": "Q520621",
+        "type": "PER",
+        "min_date": "1967-10-29",
+        "label": "Paris",
+        "descr": "American rapper",
+        "score": 13.919844627380371
+      }
+    ]
+  }
+}
