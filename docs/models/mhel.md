@@ -25,6 +25,8 @@ anno mhel --python "$llm_python" rerank --upstream "$work/mhel" --model-dir "$lo
   --documents documents.json --candidates candidates.json --top-k 20 > links.jsonl
 ~~~
 
+For CPU retrieval on a machine with limited RAM, add `--bounded-index`. FAISS searches the complete 16,470,856-row inner-product index using read-only file-backed storage, so the OS can reclaim pages as needed. On Linux the CLI verifies the mapping covers every vector in the supplied file. This mode requires FAISS with `IO_FLAG_MMAP_IFC` (tested with `faiss-cpu==1.11.0.post1`). The default uses the upstream loader and supports its CPU and GPU configurations.
+
 The candidate file contains one entry per supplied occurrence. You can also provide candidates from another retriever in this format. `wb_id` and `label` are required. Candidate `descr`, `type` and `min_date` provide context for disambiguation. A positive threshold requires a finite numeric `score` on each candidate, with the best candidate first.
 
 ~~~json
