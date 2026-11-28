@@ -1,0 +1,71 @@
+{
+  "method": {
+    "bin_digest": "SHA-256 of canonical JSON [phase_codes, ordered_bins], where bin = floor((score - phase * 2^-20) / 2^-16)",
+    "bin_width": "2^-16",
+    "block_scores": 8,
+    "phase_encoding": "one lowercase hexadecimal digit per block in publisher row and entity order",
+    "phase_selection": "maximize the minimum whole 2^-24 units to a bin edge on reference scores, then choose the lowest phase",
+    "phase_spacing": "2^-20",
+    "phases": 16,
+    "score": "native IEEE 754 binary32 in [0,1], negative zero normalized"
+  },
+  "schema": "anno.norwegian-confidence-reference/v1",
+  "splits": {
+    "clinical-external": {
+      "budget_except_confidence_sha256": "b1a7e8b6202ec887a6caac66955cec8b4f6898a5d4960349e984d32ac02acafd",
+      "canonical_budget_sha256": "3209bd54a0a2550b8e3d986f7355c505129b3c6750277139721b04dbc1d7c0fe",
+      "minimum_margin_units_2^-24": 20,
+      "ordered_bins_sha256": "ecf33c6eebddf5a2199fef30f6925b490f45a5411757f5927dfb359f75afdbce",
+      "ordered_confidence_sha256": "15672541e4cfe031766827c08c59574b3574598ad00138a2cf7e669229fa7a8d",
+      "ordered_gold_sha256": "60ff4107156c348b4469de2ff8f21bc7deb596ad7553f22b7f3adc49a6f5e8fd",
+      "ordered_nonconfidence_payload_sha256": "c5fc37ae33fbd852c87cacdcf3fbe09118d0da8c128af2d4d627281321751582",
+      "ordered_output_sha256": "3d4bae76a0c86b345535289e53c66eb956588ff490ba7c089b6f9654eae3a4ef",
+      "ordered_source_sha256": "81b85dda5babeae10588bac535ee9b44a685b6b58cabf454f9b63dd0539f8196",
+      "phase_codes": "a4cba6bb58d9760cf7d0806eb7afd7deeebe10b3cd273c979fd48ec6bfe3e9125d137d0498130228a52f7734b3ea965cb34995f9b471b57f7e5e4a580493f0ec94b3ba8a8df80",
+      "rows": 486,
+      "scores": 1121
+    },
+    "massive-test": {
+      "budget_except_confidence_sha256": "cd3909d66be35ba88d5d479f81695f0e66ff41e65927ab5e1a81167b433e9bf9",
+      "canonical_budget_sha256": "1b390083ca68cc6d9fc69d8785a1c83d1925f328f72a20d7d0d05c36d448b9c2",
+      "minimum_margin_units_2^-24": 20,
+      "ordered_bins_sha256": "23a534c0fca3184e4443527cd71d8e8312b111186a662974db6dc55019e7ce8b",
+      "ordered_confidence_sha256": "6491bf561036a0044da29579645fed3e8e217898e7412f22fe1fe9783d145115",
+      "ordered_gold_sha256": "95bb8824248e99344da0254026959a2780317598bf50deec4b51b63aef890969",
+      "ordered_nonconfidence_payload_sha256": "693a58ad3fb8ecc919170998784f521cdf6940126532e288ad8e953bf557b8c5",
+      "ordered_output_sha256": "19640085123dc3bee8a6d18b17221343e8b497ed303b9191bf5305e92f747542",
+      "ordered_source_sha256": "2dbf0e47b7a41c0738c7249c3f13c89a9fd4a9a3d44e0669d838025f4f7675c3",
+      "phase_codes": "a6a8af50afe6ac691d0f506d00b16156a5837f9b316471ec7025ac02421926c5655c102cafb40e2c670ca3588f796cea5c60b1995750deab4c96d744475f533d4b358b754acb2aa5c984b2cfb33f58e2586146f2e54ab2b95ddca52967eede381cddede2715dfce806ce2a217355e2f7b596cac2391108ea65f015c69c72c81edaeb45dfba0c1465b3c3f7b1895f11fad40ea0",
+      "rows": 2974,
+      "scores": 2345
+    },
+    "massive-train": {
+      "budget_except_confidence_sha256": "0597ea8772ae13da50a8e90b07a7ad08ceaef8e69e0d545e97e0aebe3a3e7ce7",
+      "canonical_budget_sha256": "4022900422a24f3b238485dc86eda6b9fa63c48469289bd18eeb5a2b983e6d1b",
+      "minimum_margin_units_2^-24": 18,
+      "ordered_bins_sha256": "918603ef496b651bd615ff5abd1c7debe8c40c03a2566609c2f9324818a4765e",
+      "ordered_confidence_sha256": "182067d0c1cd71c840bf1e438dfd5f073ebd628aaa923f9dec5b63b5564cd480",
+      "ordered_gold_sha256": "333396617686bc9f027e3c2314eb483733115b7483d309035254ffe97b0fe455",
+      "ordered_nonconfidence_payload_sha256": "087339337a5eaf6f91d1a7f19d3da7e2db15d37a045739de17f433bcdc3792c8",
+      "ordered_output_sha256": "971d89cddb34ba721452242dc5c42d486fbb2f6d59744878963dd5f1aa365bcb",
+      "ordered_source_sha256": "554502b128107969b618ca082b560e4142a87e4f700e1fb86e0195596a73fc99",
+      "phase_codes": "618c60b83e1a3b6d38d09d7fd20c3dac42ba2182a669c1b6a920b77c3641a631fc98714a0919b7813c99877000bf9ba396c4ba6176017d646a5b52aaebc45fff21107cb8893315b425fa1a1e04dc8b80557ae14033fd179ed89267b77cdea5b06e5467303ddf934303461bc5c3023eee487cad539e679f9ff8ea91183fa368dd4b81086f433788e6cfd3867f09c6ec82e1414ded7a2ab5ffb18ecec441a68a7ab4f31d8737c359a5caf040aedb304fcdf340f4907cbfcc32262d7bad9a651690bce53ee9afdcb38aa070986163d836805ae9614a64a90fa244ac3a35cb0ed4d6f0ceb3ebd78fabcc85addeb75d1588024553a5c31f1198ffe0e353f5573080d8d8b9b65f9e9423037c2847af5e0eff0de46f11fadb560087ebebd0d6738382624a9230fe1c6b36465b67e9cd288317921a2861837ab6942dc4e3459f9ae679b0147d2db8c3bd00cf6a1b9e8d3a5481536da80deeeb643561353ae83fe85d6e36b76cfaa50eab59a4bbdbee165c3c454794bbb2203aa0166309f9d8773ce5737eaf24ad0f53763933f9e129054c8b75568a4b4c2eee428eda6747c1e91cf2ba02ec606646b279e2f86b9325444ab6a0c9cd3456ec02162e231fb2fcb3f3afad47858c3789c7167b27529b7c659169f1fb24ebf02a0370b88e87aa748ac249d20714473e6336fedeb31d9846cefc847e8b331de7883ade96067629442210a430f5fc6e96335d2327ff198f41629aec87bc3dd28249d699eec5877eb2e9048f30967ed1e8075e2c7c04d032e97612bd91136cb92637e22aea739d1bbcacf59494dca1d81",
+      "rows": 11514,
+      "scores": 9256
+    },
+    "massive-validation": {
+      "budget_except_confidence_sha256": "43edc8b37cded10a278ce5358a47269d8d97ed1f3d5d5d7ee39c2968602eb105",
+      "canonical_budget_sha256": "f779f155ddf7a0e546a111b62f90386bf88134288a59e37a1443b063b160b756",
+      "minimum_margin_units_2^-24": 20,
+      "ordered_bins_sha256": "52fec4d4d7c0557d05b5d767c3c96a65fa1544cdfcc778550ac10c63a9b6175c",
+      "ordered_confidence_sha256": "90febd8be4db159adfac01e4f7f46ae1513814796abc39cdd9fa2231c4ece801",
+      "ordered_gold_sha256": "b31080cf6b923b154540684af8fa28ffc7eeead6d8af7e67a863b9bb12e10527",
+      "ordered_nonconfidence_payload_sha256": "e3643453ee65ab749b2cd912214bcfbb0de3fd3ff837c07871f50597854b1359",
+      "ordered_output_sha256": "045576e9d764350e780453e4f3be0897e62b4fb7262cafc2bf3a54bf29257edd",
+      "ordered_source_sha256": "5779ae7aca870ca222803d9d502f818626d6d001a3d829ff38e32cc675252fe9",
+      "phase_codes": "68bab181d57be3737e8a6051aacf61ce0338a4e06ad8a5de073428358f56701a3443ac356ef1fe90307428801891e2d7570c53056bc7a5eb5a76827391d40164e94bc8c4331ca804a7cf4c803d0bf9877a9247b23f96e845928772d25a0a8620df68360b7",
+      "rows": 2033,
+      "scores": 1603
+    }
+  }
+}
