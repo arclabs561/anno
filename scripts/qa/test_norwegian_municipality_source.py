@@ -46,10 +46,14 @@ class MunicipalitySourceTests(unittest.TestCase):
             b'<section>Unrelated content</section><section class="xp-part article">'
             b'<h1>Licence</h1><p>Give credit<span class="info-text">Statistics Norway</span>'
             b'<span class="glossary-closing">Close</span>, link to the licence.</p></section>'
-            b'<footer>Footer</footer>'
+            b"<footer>Footer</footer>"
         )
         notice = b"Licence\nGive credit (Statistics Norway), link to the licence.\n"
-        files = {ssb.CATALOG: raw, ssb.PUBLISHER_NOTICE: notice, "CC-BY-4.0.txt": b"Terms\n"}
+        files = {
+            ssb.CATALOG: raw,
+            ssb.PUBLISHER_NOTICE: notice,
+            "CC-BY-4.0.txt": b"Terms\n",
+        }
         specs = [
             {
                 "path": name,
@@ -62,25 +66,33 @@ class MunicipalitySourceTests(unittest.TestCase):
         names = "návvu - havøy - suensaari\nsør-fjord\nøy (nord)\nøy (sør)\n".encode()
         with (
             TemporaryDirectory() as temp,
-            patch.dict(ssb.source_info, files=specs, terms_sha256=sha256(names).hexdigest()),
+            patch.dict(
+                ssb.source_info, files=specs, terms_sha256=sha256(names).hexdigest()
+            ),
             patch.object(ssb, "MUNICIPALITIES", 4),
         ):
             root = Path(temp)
             cached = root / ssb.CACHE_SUBDIR
             with (
                 patch.object(
-                    ssb, "urlopen", side_effect=[BytesIO(raw), BytesIO(page), BytesIO(b"changed")]
+                    ssb,
+                    "urlopen",
+                    side_effect=[BytesIO(raw), BytesIO(page), BytesIO(b"changed")],
                 ),
                 self.assertRaisesRegex(ValueError, "differs from its pin"),
             ):
                 ssb.fetch(root)
             self.assertEqual(list(cached.iterdir()), [])
             with patch.object(
-                ssb, "urlopen", side_effect=[BytesIO(raw), BytesIO(page), BytesIO(b"Terms\n")]
+                ssb,
+                "urlopen",
+                side_effect=[BytesIO(raw), BytesIO(page), BytesIO(b"Terms\n")],
             ):
                 ssb.fetch(root)
             self.assertEqual((cached / ssb.PUBLISHER_NOTICE).read_bytes(), notice)
-            with patch.object(ssb, "urlopen", side_effect=AssertionError("unexpected download")):
+            with patch.object(
+                ssb, "urlopen", side_effect=AssertionError("unexpected download")
+            ):
                 ssb.fetch(root)
                 self.assertEqual(ssb.load(root), set(names.decode().splitlines()))
                 (cached / ssb.PUBLISHER_NOTICE).write_bytes(b"changed")

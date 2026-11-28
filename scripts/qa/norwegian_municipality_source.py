@@ -80,12 +80,17 @@ class LicenceArticle(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "section" and self.section_depth:
             self.section_depth -= 1
-        if tag == "span" and self.span_classes:
-            if "info-text" in self.span_classes.pop():
-                self.parts.append(")")
+        if (
+            tag == "span"
+            and self.span_classes
+            and "info-text" in self.span_classes.pop()
+        ):
+            self.parts.append(")")
 
     def handle_data(self, data):
-        if self.section_depth and not any("glossary-closing" in c for c in self.span_classes):
+        if self.section_depth and not any(
+            "glossary-closing" in c for c in self.span_classes
+        ):
             self.parts.append(data)
 
 
@@ -99,7 +104,9 @@ def notice_text(html):
 
 def verified(data, spec):
     if len(data) != spec["size"] or sha256(data).hexdigest() != spec["sha256"]:
-        raise ValueError(f"Statistics Norway reference differs from its pin: {spec['path']}")
+        raise ValueError(
+            f"Statistics Norway reference differs from its pin: {spec['path']}"
+        )
     return data
 
 
@@ -142,7 +149,9 @@ def parse_names(raw):
             or not name
             or name != name.strip()
         ):
-            raise ValueError("Invalid or repeated Statistics Norway municipality code or name")
+            raise ValueError(
+                "Invalid or repeated Statistics Norway municipality code or name"
+            )
         names[code] = name.lower()
     if names.pop("9999", None) != "uoppgitt":
         raise ValueError("Missing Statistics Norway unknown municipality code 9999")
@@ -162,5 +171,7 @@ def load(cache_dir: Path) -> set[str]:
     terms = parse_names(payloads[CATALOG])
     fingerprint = sha256(("\n".join(sorted(terms)) + "\n").encode()).hexdigest()
     if fingerprint != source_info["terms_sha256"]:
-        raise ValueError("Lowercase municipality names differ from the dictionary fingerprint")
+        raise ValueError(
+            "Lowercase municipality names differ from the dictionary fingerprint"
+        )
     return terms
