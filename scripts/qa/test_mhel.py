@@ -3,6 +3,8 @@ import contextlib
 import csv
 import io
 import json
+import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -83,6 +85,22 @@ class Retrieve(unittest.TestCase):
         with self.assertRaisesRegex(FileNotFoundError, "knowledge_base.sqlite"):
             self.run_retrieval()
         self.assertFalse((self.dataset / "knowledge_base.sqlite").exists())
+
+
+class SeededPrompt(unittest.TestCase):
+    def test_seed_and_argv_reach_prompt_process(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "transformers.py").write_text("from random import seed as set_seed")
+            script = root / "prompt.py"
+            script.write_text("import json, random, sys\nprint(json.dumps([sys.argv, random.random()]))")
+            def run(seed):
+                command = [sys.executable, "-c", mhel.SEED_AND_RUN, str(seed), str(script), "--model", "example"]
+                return json.loads(subprocess.check_output(command, env={**os.environ, "PYTHONPATH": tmp}))
+            first = run(42)
+            self.assertEqual(first[0], [str(script), "--model", "example"])
+            self.assertEqual(first, run(42))
+            self.assertNotEqual(first[1], run(43)[1])
 
 
 class NativeDocuments(unittest.TestCase):

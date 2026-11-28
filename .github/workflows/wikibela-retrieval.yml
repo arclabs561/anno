@@ -83,6 +83,7 @@ jobs:
           free -h
           df -h "$work"
       - name: Retrieve five candidates using the complete released index
+        id: retrieve
         env:
           HF_HUB_OFFLINE: '1'
           TOKENIZERS_PARALLELISM: 'false'
@@ -91,8 +92,30 @@ jobs:
           work="$RUNNER_TEMP/wikibela"
           "$work/venv/bin/python" scripts/qa/wikibela/smoke.py lookup "$work" --anno "$work/anno"
           cat "$work/receipt.json"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Cache the pinned SmolLM2 chat checkpoint
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/wikibela/smollm2-135m
+          key: mhel-smollm2-135m-12fd25f77366fa6b3b4b768ec3050bf629380bac
+      - name: Rerank the retrieved candidates with the pinned MHEL prompt chain
+        env:
+          HF_HUB_OFFLINE: '1'
+          TOKENIZERS_PARALLELISM: 'false'
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/wikibela"
+          python -m venv "$work/chat-venv"
+          py="$work/chat-venv/bin/python"
+          "$py" -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          "$py" -m pip install transformers==4.55.4 accelerate==1.10.1
+          "$py" scripts/qa/wikibela/rerank.py --lookup-receipt "$work/receipt.json" \
+            --upstream "$work/mhel" --model-dir "$work/smollm2-135m" --anno "$work/anno" > "$work/rerank.json"
+          cat "$work/rerank.json"
+      - if: ${{ !cancelled() && steps.retrieve.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wikibela-full-lookup
-          path: ${{ runner.temp }}/wikibela/receipt.json
+          path: |
+            ${{ runner.temp }}/wikibela/receipt.json
+            ${{ runner.temp }}/wikibela/rerank.json
           if-no-files-found: error

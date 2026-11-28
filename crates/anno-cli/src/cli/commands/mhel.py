@@ -211,7 +211,17 @@ def retrieve(upstream, model_dir, dataset, top_k, device, native=None):
     print()
 
 
-def rerank(upstream, model_dir, dataset, candidate_path, top_k, threshold, native=None):
+SEED_AND_RUN = """
+import os, runpy, sys
+from transformers import set_seed
+set_seed(int(sys.argv[1]))
+sys.argv = sys.argv[2:]
+sys.path[0] = os.path.dirname(sys.argv[0])
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+def rerank(upstream, model_dir, dataset, candidate_path, top_k, threshold, native=None, seed=None):
     if not math.isfinite(threshold) or threshold < 0:
         raise ValueError("threshold must be nonnegative and finite")
     docs = native.docs if native is not None else documents(dataset)
@@ -237,7 +247,10 @@ def rerank(upstream, model_dir, dataset, candidate_path, top_k, threshold, nativ
                     writer.writerow({**doc, "text": doc["text"].replace("\r\n", " \n").replace("\r", "\n")})
         path = Path(tmp) / "candidates.json"
         path.write_text(json.dumps(candidates), encoding="utf-8")
-        subprocess.run([sys.executable, str(upstream/"filter_and_prompt_chain.py"),
+        launcher = [sys.executable]
+        if seed is not None:
+            launcher.extend(["-c", SEED_AND_RUN, str(seed)])
+        subprocess.run([*launcher, str(upstream/"filter_and_prompt_chain.py"),
                         "--json_f", str(path), "--dataset_path", str(dataset),
                         "--output_dir", tmp, "--model_id", str(model_dir),
                         "--threshold", str(threshold), "--n_candidates", str(top_k)],
@@ -265,7 +278,8 @@ def main(args):
     if stage == "retrieve":
         retrieve(upstream, model_dir, dataset, top_k, values[4], native)
     else:
-        rerank(upstream, model_dir, dataset, values[3], top_k, float(values[5]), native)
+        seed = int(values[6]) if len(values) > 6 else None
+        rerank(upstream, model_dir, dataset, values[3], top_k, float(values[5]), native, seed)
 
 
 if __name__ == "__main__":
