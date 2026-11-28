@@ -239,24 +239,18 @@ For a compact two-encoder alternative, run the following with the `onnx` feature
 hf download knowledgator/gliner-bi-edge-v2.0 \
     --revision 3a401e4902d93df04971c795fb1f42f37801aced --local-dir /tmp/gliner-bi-edge-source
 hf download sentence-transformers/all-MiniLM-L6-v2 \
-    --revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --local-dir /tmp/gliner-bi-edge-labels \
+    --revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 \
+    --local-dir /tmp/gliner-bi-edge-source/labels_tokenizer \
     --include config.json tokenizer.json tokenizer_config.json special_tokens_map.json vocab.txt
-
-# Point the staged checkpoint at its independently published label tokenizer.
-python3 - <<'PYTHON'
-import json
-from pathlib import Path
-config = Path("/tmp/gliner-bi-edge-source/gliner_config.json")
-values = json.loads(config.read_text())
-values["labels_encoder"] = "/tmp/gliner-bi-edge-labels"
-config.write_text(json.dumps(values))
-PYTHON
-HF_HUB_OFFLINE=1 uv run scripts/export_gliner_poly_onnx.py --model /tmp/gliner-bi-edge-source \
+HF_HUB_OFFLINE=1 uv run --with 'gliner==0.2.30' scripts/export_gliner_poly_onnx.py \
+    --model /tmp/gliner-bi-edge-source \
     --strategy manual --output /tmp/gliner-bi-edge
 GLINER_POLY_MODEL_PATH=/tmp/gliner-bi-edge anno extract --model gliner-poly \
     --extract-types person,location 'Marie Curie worked in Paris.'
 ```
 
+GLiNER 0.2.30 loads the nested `labels_tokenizer/` directory from the local
+checkpoint. The source directory can be moved intact before conversion.
 The verified edge export returned `Marie Curie` (PER, 0–11) and `Paris`
 (LOC, 22–27). Both offsets are half-open character ranges.
 
@@ -286,10 +280,15 @@ PY
 To regenerate a local poly/bi-encoder export at the required width:
 
 ```sh
-uv run scripts/export_gliner_poly_onnx.py \
-  --model knowledgator/gliner-bi-large-v2.0 \
-  --output ~/.cache/anno/models/gliner-poly \
-  --strategy manual --max-width 12 --quantize
+hf download knowledgator/gliner-bi-large-v2.0 \
+    --revision 71eec1d5fe57684cd6669ad8a1e1e3e7401a9a55 --local-dir /tmp/gliner-bi-large-source
+hf download BAAI/bge-base-en-v1.5 \
+    --revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a \
+    --local-dir /tmp/gliner-bi-large-source/labels_tokenizer \
+    --include config.json tokenizer.json tokenizer_config.json special_tokens_map.json vocab.txt
+HF_HUB_OFFLINE=1 uv run --with 'gliner==0.2.30' scripts/export_gliner_poly_onnx.py \
+    --model /tmp/gliner-bi-large-source --output ~/.cache/anno/models/gliner-poly \
+    --strategy manual --max-width 12 --quantize
 ```
 
 `--strategy manual` is required for a specific width: the GLiNER library's
