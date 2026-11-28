@@ -30,8 +30,8 @@
 #![allow(clippy::items_after_test_module)] // Large file; keep local tests near helpers
 #![allow(unused_imports)] // EntityType used conditionally
 
+use crate::EntityType;
 use crate::{Entity, Error, Language, Result};
-use crate::{EntityCategory, EntityType};
 #[cfg(feature = "onnx-local")]
 use std::collections::HashMap;
 #[cfg(feature = "onnx-local")]
@@ -169,10 +169,7 @@ impl crate::Model for GLiNEROnnx {
         // GLiNER supports any type via zero-shot - return the defaults
         DEFAULT_GLINER_LABELS
             .iter()
-            .map(|label| crate::EntityType::Custom {
-                name: (*label).to_string(),
-                category: EntityCategory::Misc,
-            })
+            .map(|label| Self::map_entity_type(label))
             .collect()
     }
 
