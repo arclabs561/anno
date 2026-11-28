@@ -9,6 +9,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 
 RELEASE = "sntcristian/WikiBELA"
 REV = "82b71b08c596b821e4a44c29a23d1c5fecd8165c"
@@ -30,8 +31,9 @@ GIB = 1024 ** 3
 
 
 def budget(work):
-    # The pinned retriever calls faiss.read_index. The complete index remains
-    # allocated alongside the query encoder and Python objects during lookup.
+    # --bounded-index maps the verified vector file read-only, so its pages
+    # can be reclaimed while the encoder and the Python title catalogue remain
+    # resident. 12 GiB is a provisioning allowance, not a measured peak.
     info = {line.split(":")[0]: int(line.split()[1]) * 1024
             for line in Path("/proc/meminfo").read_text().splitlines() if line.endswith("kB")}
     ram, swap = info["MemAvailable"], info["SwapFree"]
@@ -47,7 +49,7 @@ def budget(work):
                 ram = min(ram, max(0, cap + cached))
             else:
                 swap = min(swap, max(0, cap))
-    missing_swap = math.ceil(max(0, 28 * GIB - ram - swap) / GIB)
+    missing_swap = math.ceil(max(0, 12 * GIB - ram - swap) / GIB)
     disk = shutil.disk_usage(work).free
     required = sum(size for size, _ in [*FILES.values(), *XLM_FILES.values()]) + 2 * GIB
     print(f"Available RAM {ram:,} bytes, swap {swap:,} bytes, disk {disk:,} bytes. "
@@ -58,18 +60,65 @@ def budget(work):
     return missing_swap
 
 
+def progress(message):
+    print(message, file=sys.stderr, flush=True)
+
+
+def transfer(url, partial, size):
+    # Allow a slow runner about 8 MiB/s for the whole asset, plus startup time.
+    # Each fresh curl resumes the current local length after a transient failure.
+    deadline = time.monotonic() + 180 + size / (8 * 1024**2)
+    for attempt in range(1, 5):
+        received = partial.stat().st_size if partial.exists() else 0
+        if received == size:
+            return
+        if received > size:
+            raise ValueError(f"oversized partial transfer for {partial.name}")
+        remaining = math.ceil(deadline - time.monotonic())
+        if remaining <= 0:
+            break
+        progress(f"Fetching {partial.stem}: attempt {attempt}/4, {received:,}/{size:,} bytes")
+        command = ["curl", "-fLsS", "--connect-timeout", "30", "--speed-limit", "65536",
+                   "--speed-time", "90", "--max-time", str(remaining), "-C", "-",
+                   "-o", str(partial), url]
+        with subprocess.Popen(command) as process:
+            while True:
+                try:
+                    status = process.wait(timeout=60)
+                    break
+                except subprocess.TimeoutExpired:
+                    received = partial.stat().st_size if partial.exists() else 0
+                    progress(f"Fetching {partial.stem}: {received:,}/{size:,} bytes")
+        received = partial.stat().st_size if partial.exists() else 0
+        if status == 0 and received == size:
+            return
+        progress(f"Transfer stopped for {partial.stem}: curl exit {status}, {received:,}/{size:,} bytes")
+        if status == 33 and received:
+            # The server rejected the requested range. Make the next request from byte zero.
+            partial.unlink()
+        if attempt < 4:
+            time.sleep(min(2 ** (attempt - 1), max(0, deadline - time.monotonic())))
+    raise RuntimeError(f"Transfer did not finish within the attempt/time limits: {partial.stem}")
+
+
 def download(root, repo, revision, files):
     root.mkdir(exist_ok=True)
     for name, (size, expected) in files.items():
+        started = time.monotonic()
         path = root / name
-        if not path.exists():
-            partial = root / (name + ".partial")
-            subprocess.run(["curl", "-fLsS", "--retry", "4", "-C", "-", "-o", str(partial),
-                            f"https://huggingface.co/{repo}/resolve/{revision}/{name}"], check=True)
-            check_file(partial, size, expected)
-            partial.rename(path)
-        else:
-            check_file(path, size, expected)
+        payload = path if path.exists() else root / (name + ".partial")
+        if payload != path:
+            transfer(f"https://huggingface.co/{repo}/resolve/{revision}/{name}", payload, size)
+        progress(f"Verifying {repo}/{name}: {size:,} bytes")
+        try:
+            check_file(payload, size, expected)
+        except ValueError:
+            if payload != path:
+                payload.unlink(missing_ok=True)
+            raise
+        if payload != path:
+            payload.rename(path)
+        progress(f"Verified {repo}/{name} in {time.monotonic() - started:.1f}s")
 
 
 def check_file(path, size, expected):
@@ -93,9 +142,13 @@ def run_lookup(work, anno):
         raise ValueError("unexpected released FAISS index header")
     sourcefile = Path(__file__).resolve().with_name("source.json")
     command = [anno, "mhel", "retrieve", "--python", sys.executable, "--upstream", work / "mhel",
-               "--model-dir", model, "--documents", sourcefile, "--device", "cpu", "--top-k", "5"]
+               "--model-dir", model, "--documents", sourcefile, "--device", "cpu", "--top-k", "5",
+               "--bounded-index"]
     # The pinned upstream encoder asks for xlm-roberta-large by relative name.
+    started = time.monotonic()
+    progress("All pinned files verified. Starting the offline WikiBELA model load and full-index search.")
     output = subprocess.check_output(command, cwd=work, text=True)
+    progress(f"Offline WikiBELA CLI returned in {time.monotonic() - started:.1f}s")
     row, = json.loads(output)
     if (row["doc_id"], row["entity_id"], row["text"], row["start"], row["end"]) != (14, "city", "Paris", 5, 10):
         raise ValueError("retriever lost source identity or character coordinates")
