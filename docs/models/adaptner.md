@@ -11,7 +11,7 @@ From the repository root, export the weights once into a new directory. The scri
 ```sh
 uv run scripts/export_adaptner.py --output /tmp/adaptner-fp32
 export ADAPTNER_MODEL_DIR=/tmp/adaptner-fp32
-cargo run --locked -p anno-cli --no-default-features --features onnx,extractor-readability --bin anno -- \
+cargo run --locked -p anno-cli --no-default-features --features onnx-local,extractor-readability --bin anno -- \
   extract --model adaptner --format json \
   --text 'خارطة فلسطين تبين طرق التهجير التي سلكها الفلسطينيون أثناء حرب 1948 ( النكبة ) .'
 ```
@@ -27,9 +27,11 @@ Each type has two independent outputs. A logit above zero activates its tag, equ
 Run the native checkpoint regression after exporting:
 
 ```sh
-ADAPTNER_MODEL_DIR=/tmp/adaptner-fp32 cargo test --locked -p anno --features onnx \
+ADAPTNER_MODEL_DIR=/tmp/adaptner-fp32 cargo test --locked -p anno --no-default-features --features onnx-local \
   --lib adaptner::tests -- --include-ignored
 ```
+
+The Linux checkpoint workflow caches the verified graph, tokenizer and label manifest. It runs the local-only CLI on an Arabic sentence and checks all five typed character spans, including “حرب 1948” and the nested “1948”. The replay also checks their UTF-8 byte ranges and runtime provenance. [Checkpoint replay workflow](../../.github/workflows/adaptner-replay.yml)
 
 ## Public Wojood sample
 

@@ -1,6 +1,12 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = ["torch==2.8.0", "transformers==4.55.4", "onnx==1.19.0", "onnxruntime==1.32.0"]
+# [tool.uv.sources]
+# torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" }]
+# [[tool.uv.index]]
+# name = "pytorch-cpu"
+# url = "https://download.pytorch.org/whl/cpu"
+# explicit = true
 # ///
 """Export the published Arabic AdaptNER development checkpoint as local FP32 ONNX."""
 

@@ -1,0 +1,101 @@
+name: Arabic AdaptNER checkpoint replay
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/adaptner-replay.yml'
+      - 'scripts/export_adaptner.py'
+      - 'scripts/_prepare_snapshot.py'
+      - 'scripts/qa/adaptner_replay.py'
+      - 'scripts/qa/checkpoint_replay/run.py'
+      - 'crates/anno/src/backends/adaptner.rs'
+      - 'crates/anno/src/backends/mod.rs'
+      - 'crates/anno/src/backends/hf_loader.rs'
+      - 'crates/anno-cli/src/cli/commands/extract.rs'
+      - 'crates/anno-cli/src/cli/parser.rs'
+      - 'crates/anno/Cargo.toml'
+      - 'crates/anno-cli/Cargo.toml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/adaptner-replay.yml'
+      - 'scripts/export_adaptner.py'
+      - 'scripts/_prepare_snapshot.py'
+      - 'scripts/qa/adaptner_replay.py'
+      - 'scripts/qa/checkpoint_replay/run.py'
+      - 'crates/anno/src/backends/adaptner.rs'
+      - 'crates/anno/src/backends/mod.rs'
+      - 'crates/anno/src/backends/hf_loader.rs'
+      - 'crates/anno-cli/src/cli/commands/extract.rs'
+      - 'crates/anno-cli/src/cli/parser.rs'
+      - 'crates/anno/Cargo.toml'
+      - 'crates/anno-cli/Cargo.toml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adaptner-replay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_INCREMENTAL: 0
+      CARGO_BUILD_JOBS: 2
+      OMP_NUM_THREADS: 2
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Restore the verified graph, tokenizer and label manifest
+        id: weights
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ${{ runner.temp }}/adaptner-fp32/model.onnx
+            ${{ runner.temp }}/adaptner-fp32/tokenizer.json
+            ${{ runner.temp }}/adaptner-fp32/adaptner.json
+          key: adaptner-fp32-linux-x64-v1-${{ hashFiles('scripts/export_adaptner.py', 'scripts/_prepare_snapshot.py', 'scripts/qa/adaptner_replay.py') }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        if: steps.weights.outputs.cache-hit != 'true'
+        with:
+          enable-cache: false
+      - name: Convert the SHA-256-verified AraBERTv02 release and check logit parity
+        if: steps.weights.outputs.cache-hit != 'true'
+        env:
+          HF_HOME: ${{ runner.temp }}/adaptner-source
+        run: uv run --no-cache --python 3.12 --script scripts/export_adaptner.py --output "$RUNNER_TEMP/adaptner-fp32"
+      - name: Link the local-only CLI to the reviewed ONNX Runtime
+        run: |
+          mkdir "$RUNNER_TEMP/ort"
+          cd "$RUNNER_TEMP/ort"
+          python -m pip download --no-deps --only-binary=:all: onnxruntime==1.24.2
+          wheel=onnxruntime-1.24.2-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+          echo "09aa6f8d766b4afc3cfba68dd10be39586b49f9462fbd1386c5d5644239461ca  $wheel" | sha256sum -c -
+          unzip -j "$wheel" 'onnxruntime/capi/libonnxruntime*.so*'
+          ln -s libonnxruntime.so.1.24.2 libonnxruntime.so
+          ln -s libonnxruntime.so.1.24.2 libonnxruntime.so.1
+          export LD_LIBRARY_PATH="$PWD"
+          echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+          cd "$GITHUB_WORKSPACE"
+          ORT_LIB_LOCATION="$RUNNER_TEMP/ort" ORT_PREFER_DYNAMIC_LINK=1 \
+            cargo build --locked -p anno-cli --no-default-features --features onnx-local,extractor-html2text --bin anno
+      - name: Verify exact nested Arabic spans with an empty Hub cache
+        env:
+          HF_HOME: ${{ runner.temp }}/adaptner-empty-hub
+          HF_HUB_OFFLINE: '1'
+          ANNO_NO_DOWNLOADS: '1'
+        run: python scripts/qa/adaptner_replay.py --models "$RUNNER_TEMP/adaptner-fp32" --binary target/debug/anno
