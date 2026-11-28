@@ -8,12 +8,16 @@ from pathlib import Path
 from _prepare_snapshot import prepare
 
 
-def main():
+def load_models():
     pins = (
         Path(__file__).resolve().parents[1]
         / "crates/anno/src/backends/otter/models.json"
     )
-    models = json.loads(pins.read_text())
+    return json.loads(pins.read_text())
+
+
+def main():
+    models = load_models()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("variant", choices=sorted(models))
     parser.add_argument("model_dir", type=Path)

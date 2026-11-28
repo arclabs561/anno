@@ -15,16 +15,7 @@ REPO = "dragonscale-ai/kniv-v7-large-en"
 REVISION = "44e6d50774a22ada4fd825e1c48663afb5fd7dc0"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path, help="destination for KNIV_MODEL_DIR")
-    parser.add_argument(
-        "--ner-only",
-        action="store_true",
-        help="Prepare the runtime and graphs used for fixed-label NER",
-    )
-    args = parser.parse_args()
-    directory = args.directory
+def pinned_files(*, ner_only=False):
     worker = runpy.run_path(
         str(
             Path(__file__).resolve().parents[1]
@@ -35,7 +26,7 @@ def main():
         **worker["FILES"],
         **{f"kniv_v7/{name}": digest for name, digest in worker["SOURCES"].items()},
     }
-    if args.ner_only:
+    if ner_only:
         # The upstream window method also decodes coreference, dependency and
         # semantic-role heads while returning the fixed BIO predictions.
         ner_graphs = {
@@ -47,12 +38,21 @@ def main():
             for name, digest in files.items()
             if not name.endswith(".onnx") or name in ner_graphs
         }
-    prepare(
-        directory,
-        REPO,
-        REVISION,
-        {name: {"sha256": digest} for name, digest in files.items()},
+    return {name: {"sha256": digest} for name, digest in files.items()}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path, help="destination for KNIV_MODEL_DIR")
+    parser.add_argument(
+        "--ner-only",
+        action="store_true",
+        help="Prepare the runtime and graphs used for fixed-label NER",
     )
+    args = parser.parse_args()
+    directory = args.directory
+    files = pinned_files(ner_only=args.ner_only)
+    prepare(directory, REPO, REVISION, files)
     print(f"Verified {len(files)} files in {directory.resolve()}")
 
 

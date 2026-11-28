@@ -72,12 +72,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de
         with:
           toolchain: stable
-      - name: Cache pinned worker checkpoints
+      - name: Compute the key from the four pinned snapshots
+        id: pins
+        run: echo "key=$(python scripts/qa/prepare_worker_checkpoints.py --key)" >> "$GITHUB_OUTPUT"
+      - name: Restore pinned worker checkpoints
         id: weights
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/worker-checkpoints
-          key: worker-checkpoints-v1-${{ hashFiles('crates/anno/src/backends/otter/models.json', 'crates/anno/src/backends/kniv_worker.py', 'scripts/qa/ner_language_length.py', 'scripts/qa/prepare_worker_checkpoints.py') }}
+          key: ${{ steps.pins.outputs.key }}
       - name: Install CPU worker runtimes
         run: |
           python -m pip install 'maturin==1.16.0' 'huggingface-hub==0.36.2'
@@ -86,11 +89,20 @@ jobs:
           "$RUNNER_TEMP/torch-worker/bin/pip" install 'numpy==1.26.4' 'transformers==4.48.3' 'tokenizers==0.21.4' 'glinerel-fast==0.1.1'
           python -m venv "$RUNNER_TEMP/kniv-worker"
           "$RUNNER_TEMP/kniv-worker/bin/pip" install 'numpy==2.3.5' 'onnxruntime==1.32.0' 'tokenizers==0.23.3'
-      - name: Verify cached content and prepare missing release files
+      - name: Download and verify the public checkpoint files
+        if: steps.weights.outputs.cache-hit != 'true'
         env:
           HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
-          HF_HUB_OFFLINE: ${{ steps.weights.outputs.cache-hit == 'true' && '1' || '0' }}
         run: python scripts/qa/prepare_worker_checkpoints.py "$RUNNER_TEMP/worker-checkpoints"
+      - name: Save the verified worker checkpoints
+        if: steps.weights.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/worker-checkpoints
+          key: ${{ steps.pins.outputs.key }}
+      - name: Verify restored checkpoint files without contacting the Hub
+        if: steps.weights.outputs.cache-hit == 'true'
+        run: python scripts/qa/prepare_worker_checkpoints.py --verify-only "$RUNNER_TEMP/worker-checkpoints"
       - name: Build the CLI and install the distribution in a fresh environment
         run: |
           cargo build --locked -p anno-cli --no-default-features --features extractor-html2text --bin anno
@@ -112,5 +124,13 @@ jobs:
           ANNO_GLINEREL_MODEL_DIR: ${{ runner.temp }}/worker-checkpoints/glinerel-72m
           KNIV_MODEL_DIR: ${{ runner.temp }}/worker-checkpoints/kniv
         run: |
-          "$RUNNER_TEMP/installed/bin/python" -I -m pytest -q -rs \
-            crates/anno-py/tests/test_local_checkpoints.py -k 'otter or glinerel or kniv'
+          suite=crates/anno-py/tests/test_local_checkpoints.py::test_local_checkpoint
+          "$RUNNER_TEMP/installed/bin/python" -I -m pytest -q --junitxml="$RUNNER_TEMP/worker-tests.xml" \
+            "${suite}[otter-cross]" "${suite}[otter-bi]" "${suite}[glinerel-72m]" "${suite}[kniv]"
+          python - "$RUNNER_TEMP/worker-tests.xml" <<'PYTEST'
+          import sys
+          from xml.etree import ElementTree
+          cases = ElementTree.parse(sys.argv[1]).findall(".//testcase")
+          if len(cases) != 4 or any(case.find("skipped") is not None for case in cases):
+              raise SystemExit("All four real checkpoint tests must execute")
+          PYTEST
