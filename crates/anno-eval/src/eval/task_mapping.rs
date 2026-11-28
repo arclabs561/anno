@@ -306,6 +306,7 @@ pub fn task_datasets(task: Task) -> &'static [DatasetId] {
             DatasetId::UniversalNERBench,
             DatasetId::WikiANN,
             DatasetId::MoriscoNER,
+            DatasetId::WojoodPublicSample,
             DatasetId::MultiCoNER,
             DatasetId::MultiCoNERv2,
             DatasetId::WikiNeural,
