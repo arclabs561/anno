@@ -157,3 +157,10 @@ panels to check what the extractor missed.
   approximate CEAF assignment does not produce official leaderboard scores.
 
 After scoring, link the shareable aggregate to its study in the [experiment records](../../../../docs/eval/README.md). Preserve the private run directory according to the source terms if reviewers need per-document evidence.
+
+## Multilingual NER comparison
+
+- For token-row corpora, group rows by their original document and sentence IDs before splitting. Audit existing splits by counting how many distinct test sentences share an original ID or normalized full text with training. Record the normalization and both overlap counts separately. Keep repeated sentences together when making a new split.
+- Name the language variety, source community or publication, and who supplied or validated the annotations when documented. For parallel scripts, record who wrote each edition or how it was transliterated. Verify whole-sentence correspondence and reopen the annotated mention in each source string before claiming a script effect.
+- When labeled training text is available, fit an Anno CRF and a typed name dictionary on the training partition. Compare them with a pinned multilingual ONNX tagger on the same raw test strings and shared entity types. Record the actual checkpoint, tokenizer and decoding policy. Select thresholds on development data.
+- Report exact typed hits, false positives and misses separately for each source. For gold names, separate spellings and types seen together in training from unseen ones. For each missed mention, check whether any prediction has the right interval with another type, overlaps with different boundaries, or misses it entirely. When a system proposes candidates before choosing among them, measure how many gold mentions reached that stage.
