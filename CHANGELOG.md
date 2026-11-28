@@ -4,7 +4,7 @@
 
 ### Fixes
 
-- `LexiconNER` now returns the longest dictionary entry starting at a given position. Multiword names previously stopped at a shorter registered prefix.
+- `LexiconNER` now returns the longest dictionary entry starting at a given position. Crossing names are resolved by original character length, with earlier starts breaking ties. A rejected phrase can no longer hide a disjoint shorter name.
 
 ### Export format migration
 

@@ -56,29 +56,16 @@ if ! cmp -s "$repo/$harness" "$work/$harness"; then
     echo "The panel source changed during the build. Rebuild the pair." >&2
     exit 1
 fi
-# Check the feature distinguishing these binaries on fresh, synthetic text. The
-# second occurrence also checks that the longer entry leaves a lone prefix valid.
+checker="$repo/scripts/verification/check_lexicon_panel.py"
+python3 "$checker" "$stage/prior" --historical >&2
+python3 "$checker" "$stage/fixed" >&2
 python3 - "$stage" <<'PY'
 import fcntl
-import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 
 stage = Path(sys.argv[1])
-names = stage / "probe.json"
-names.write_text(json.dumps(["fjordby", "fjordby øst"]), encoding="utf-8")
-text = "Øy i Fjordby Øst og Fjordby."
-request = json.dumps({"id": "probe", "text": text}) + "\n"
-for arm, first in (("prior", "Fjordby"), ("fixed", "Fjordby Øst")):
-    run = subprocess.run([stage / arm, names], input=request, text=True, stdout=subprocess.PIPE, check=True)
-    row = json.loads(run.stdout)
-    wanted = [(text.index(first), first), (text.rindex("Fjordby"), "Fjordby")]
-    expected = [(a, a + len(s), s, "LOC") for a, s in wanted]
-    actual = [(e["start"], e["end"], e["text"], e["type"]) for e in row["lexicon"]]
-    if row["lexicon_model"] != "lexicon" or actual != expected:
-        sys.exit(f"The {arm} executable failed the shared-prefix location check")
 # Serialize publication by concurrent builds writing to the same directory.
 directory = os.open(stage.parent, os.O_RDONLY)
 try:
