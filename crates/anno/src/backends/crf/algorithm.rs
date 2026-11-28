@@ -9,6 +9,16 @@ impl CrfNER {
     /// Create a new CRF NER model with default features.
     #[must_use]
     pub fn new() -> Self {
+        Self::from_weights(Self::shipped_weights().unwrap_or_else(Self::default_weights))
+    }
+
+    /// Create a CRF using only hand-tuned weights, without accessing the Hub.
+    #[must_use]
+    pub fn new_heuristic() -> Self {
+        Self::from_weights(Self::default_weights())
+    }
+
+    fn from_weights(weights: HashMap<String, f64>) -> Self {
         // Default gazetteers (common names, locations, organizations)
         let mut gazetteers = HashMap::new();
 
@@ -168,9 +178,6 @@ impl CrfNER {
             FeatureTemplate::PrevLabel,
         ];
 
-        // Initialize with shipped trained weights when available; fall back to heuristics.
-        let weights = Self::shipped_weights().unwrap_or_else(Self::default_weights);
-
         Self {
             weights,
             gazetteers,
@@ -179,30 +186,17 @@ impl CrfNER {
         }
     }
 
-    /// Create a CRF NER model using only the built-in heuristic weight table.
-    ///
-    /// This is useful for E2E evaluation comparisons (heuristic vs bundled-trained) and for
-    /// builds that want deterministic behavior without any bundled assets.
-    #[must_use]
-    pub fn new_heuristic() -> Self {
-        let mut m = Self::new();
-        m.weights = Self::default_weights();
-        m
-    }
-
     pub(super) fn shipped_weights() -> Option<HashMap<String, f64>> {
-        #[cfg(feature = "bundled-crf-weights")]
+        #[cfg(all(feature = "bundled-crf-weights", not(target_arch = "wasm32")))]
         {
-            static ONCE: OnceLock<Option<HashMap<String, f64>>> = OnceLock::new();
-            ONCE.get_or_init(|| {
-                // Keep this lightweight and robust:
-                // - parsing failure should not break the backend (fall back to heuristics)
-                let s = include_str!("../crf_weights.json");
-                serde_json::from_str::<HashMap<String, f64>>(s).ok()
-            })
-            .clone()
+            static ONCE: OnceLock<HashMap<String, f64>> = OnceLock::new();
+            crate::backends::classical_assets::load(
+                &ONCE,
+                "crf_weights.json",
+                "77f25b81e528750835349a766a8056435b8d65110de1362d2733cff7f0b985a0",
+            )
         }
-        #[cfg(not(feature = "bundled-crf-weights"))]
+        #[cfg(not(all(feature = "bundled-crf-weights", not(target_arch = "wasm32"))))]
         {
             None
         }
@@ -231,9 +225,7 @@ impl CrfNER {
     /// Create CRF model with weights from a file.
     pub fn with_weights(path: &str) -> Result<Self> {
         let weights = Self::load_weights(path)?;
-        let mut model = Self::new();
-        model.weights = weights;
-        Ok(model)
+        Ok(Self::from_weights(weights))
     }
 
     /// Create default heuristic weights for common features.

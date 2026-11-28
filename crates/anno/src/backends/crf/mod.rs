@@ -73,7 +73,7 @@
 //!
 //! # Trained Parameters
 //!
-//! Bundled weights in `crf_weights.json` (28k features) are trained via `python-crfsuite`
+//! Hub weights in `crf_weights.json` (28k features) are trained via `python-crfsuite`
 //! on WikiANN EN (15k sentences, L1=0.1, L2=0.1, 100 iterations). Includes shape, affix,
 //! casing, context features, and transition weights. Word identity features are limited
 //! to a top-2000 vocab to keep the file shippable. Labels: PER, ORG, LOC.
@@ -137,7 +137,7 @@
 
 use crate::{Entity, EntityCategory, EntityType, Language, Model, Result};
 use std::collections::HashMap;
-#[cfg(feature = "bundled-crf-weights")]
+#[cfg(all(feature = "bundled-crf-weights", not(target_arch = "wasm32")))]
 use std::sync::OnceLock;
 
 /// CRF-based NER model.

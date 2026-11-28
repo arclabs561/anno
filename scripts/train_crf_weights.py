@@ -27,7 +27,7 @@ Usage:
     uv run scripts/train_crf_weights.py
 
 Output (by default):
-    - crates/anno/src/backends/crf_weights.json: Feature weights for Rust CRF backend (shipped)
+    - .generated/classical/crf_weights.json: Feature weights for Rust CRF backend (shipped)
     - .generated/crf_model.crfsuite: Native CRFsuite model file (local artifact)
 """
 
@@ -280,7 +280,7 @@ if __name__ == '__main__':
     ap.add_argument("--max-test-sents", type=int, default=3000, help="0 means no limit")
     ap.add_argument(
         "--out-weights",
-        default="crates/anno/src/backends/crf_weights.json",
+        default=".generated/classical/crf_weights.json",
     )
     ap.add_argument(
         "--out-model",

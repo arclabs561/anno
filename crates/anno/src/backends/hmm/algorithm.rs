@@ -120,46 +120,16 @@ impl HmmNER {
     }
 
     fn bundled_params() -> Option<HmmParams> {
-        #[cfg(feature = "bundled-hmm-params")]
+        #[cfg(all(feature = "bundled-hmm-params", not(target_arch = "wasm32")))]
         {
-            static ONCE: OnceLock<Option<HmmParams>> = OnceLock::new();
-            ONCE.get_or_init(|| {
-                let s = include_str!("../hmm_params.json");
-                let v: serde_json::Value = serde_json::from_str(s).ok()?;
-                let states = v
-                    .get("states")?
-                    .as_array()?
-                    .iter()
-                    .map(|x| x.as_str().map(|s| s.to_string()))
-                    .collect::<Option<Vec<_>>>()?;
-                let initial = v
-                    .get("initial")?
-                    .as_array()?
-                    .iter()
-                    .map(|x| x.as_f64())
-                    .collect::<Option<Vec<_>>>()?;
-                let transitions = v
-                    .get("transitions")?
-                    .as_array()?
-                    .iter()
-                    .map(|row| {
-                        row.as_array()?
-                            .iter()
-                            .map(|x| x.as_f64())
-                            .collect::<Option<Vec<_>>>()
-                    })
-                    .collect::<Option<Vec<_>>>()?;
-                let backoff = v.get("backoff")?.clone();
-                Some(HmmParams {
-                    states,
-                    initial,
-                    transitions,
-                    backoff,
-                })
-            })
-            .clone()
+            static ONCE: OnceLock<HmmParams> = OnceLock::new();
+            crate::backends::classical_assets::load(
+                &ONCE,
+                "hmm_params.json",
+                "9a8a690b078926474907af1703b44b6de0d75ddf4ffa27a1115e926f79218c37",
+            )
         }
-        #[cfg(not(feature = "bundled-hmm-params"))]
+        #[cfg(not(all(feature = "bundled-hmm-params", not(target_arch = "wasm32"))))]
         {
             None
         }

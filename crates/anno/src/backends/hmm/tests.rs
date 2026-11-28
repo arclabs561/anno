@@ -1,5 +1,12 @@
 use super::*;
 
+#[cfg(all(feature = "bundled-hmm-params", not(target_arch = "wasm32")))]
+#[test]
+fn trained_table_loads_emission_backoff() {
+    assert!(HmmNER::new().backoff.is_some());
+    assert!(HmmNER::new_heuristic().backoff.is_none());
+}
+
 #[test]
 fn test_basic_extraction() {
     let ner = HmmNER::new();

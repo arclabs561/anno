@@ -2,7 +2,7 @@ use super::*;
 
 #[cfg(feature = "bundled-crf-weights")]
 #[test]
-fn bundled_weights_are_finite_coefficients() {
+fn trained_table_loads_with_finite_coefficients() {
     let weights = CrfNER::shipped_weights().expect("bundled CRF weights must parse");
     assert!(!weights.is_empty());
     assert!(weights.values().all(|weight| weight.is_finite()));
@@ -86,16 +86,7 @@ fn test_common_verbs_not_in_entities() {
 
 #[test]
 fn test_weights_for_common_words() {
-    // This test asserts properties of the heuristic weight table, which includes
-    // many `word.lower=...` entries. The bundled trained weights are intentionally
-    // compact and omit token-identity features to keep the shipped file size small.
-    #[cfg(feature = "bundled-crf-weights")]
-    {
-        return;
-    }
-
-    #[allow(unreachable_code)]
-    let ner = CrfNER::new();
+    let ner = CrfNER::new_heuristic();
 
     // Check that weights exist for common stop words
     assert!(

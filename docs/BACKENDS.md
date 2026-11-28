@@ -478,9 +478,12 @@ The deterministic path was exercised with Codex CLI 0.172.0-alpha.2.
 
 **Status**:
 
-- HMM ships with hand-tuned heuristic parameters (baseline/education).
-- HMM can optionally use **bundled trained params** (priors + transitions, compact) when the `bundled-hmm-params` feature is enabled.
-- CRF can optionally use **bundled trained weights** (compact) when the `bundled-crf-weights` feature is enabled, and can also load custom weights.
+Native default builds fetch each trained table on first use from
+[Anno classical NER](https://huggingface.co/arclabs561/anno-classical-ner/tree/d0432ebd218a5e1434f40a2d8903ae207729122a).
+The reader pins the revision and checks SHA-256 before parsing. Subsequent runs reuse the Hugging Face cache.
+Set `ANNO_NO_DOWNLOADS=1` for cache-only operation. If verified parameters are unavailable,
+the constructor logs a warning and uses hand-tuned parameters. Use `new_heuristic()` for an explicitly offline baseline.
+Minimal native builds can read cached tables with `bundled-hmm-params` or `bundled-crf-weights`. Add `hub-downloads` to enable first-use downloads.
 
 - CRF can load trained weights: `CrfNER::with_weights("crf_weights.json")`
 - Training script: `uv run scripts/train_crf_weights.py`
@@ -489,8 +492,8 @@ The deterministic path was exercised with Codex CLI 0.172.0-alpha.2.
   - CoNLL-2003 note: CoNLL-2003’s English text is derived from Reuters/RCV1 and is commonly treated as redistribution-restricted; the CoNLL site notes it “only make[s] available the annotations” and requires separate Reuters corpus access: `http://www.clips.uantwerpen.be/conll2003/ner/`
 
 - Training script (HMM params): `uv run scripts/train_hmm_params.py`
-  - Output: `crates/anno/src/backends/hmm_params.json` (priors + transitions + compact emission backoff; no word-identity emissions)
-  - Default behavior (when `bundled-hmm-params` is enabled): `HmmNER::new()` uses the bundled params for a real end-to-end baseline.
+  - Output: `.generated/classical/hmm_params.json` (priors + transitions + compact emission backoff; no word-identity emissions)
+  - Default behavior (when `bundled-hmm-params` is enabled): `HmmNER::new()` uses the verified Hub parameters for a real end-to-end baseline.
     - You can disable bundled dynamics via `HmmConfig { use_bundled_dynamics: false, ..Default::default() }` (or `ANNO_HMM_NO_BUNDLED_DYNAMICS=1`).
 
 Pointers (for “what good looks like” in classical NER):

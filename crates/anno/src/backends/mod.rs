@@ -132,10 +132,21 @@ pub(crate) mod macros;
 
 /// Shared HuggingFace model loading and ONNX session construction utilities.
 #[cfg(all(
-    any(feature = "onnx-local", feature = "candle"),
+    any(
+        feature = "onnx-local",
+        feature = "hub-downloads",
+        feature = "bundled-crf-weights",
+        feature = "bundled-hmm-params"
+    ),
     not(target_arch = "wasm32")
 ))]
 pub(crate) mod hf_loader;
+
+#[cfg(all(
+    any(feature = "bundled-crf-weights", feature = "bundled-hmm-params"),
+    not(target_arch = "wasm32")
+))]
+mod classical_assets;
 
 /// Coreference resolution backends (trait, neural, heuristic).
 pub mod coref;

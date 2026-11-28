@@ -290,6 +290,11 @@ jobs:
         with:
           name: language-spans
           path: language-spans.json
+      - &warm-classical-cache
+        name: Load the pinned classical tables before cache-only tests
+        env:
+          HF_HOME: ${{ runner.temp }}/anno-unit-hf
+        run: cargo test --locked -p anno --lib trained_table_loads
       - run: cargo test --package anno --lib
         # Unit tests exercise the public default stack with a cold local model cache.
         # Checkpoint verification has separate jobs with explicit, pinned assets.
@@ -340,6 +345,7 @@ jobs:
       - name: Verify aggregate benchmark publication on synthetic data
         run: cargo test --locked -p anno-eval --features eval --example public_benchmark_report
       # Skip long-running matrix harness test (runs in matrix-test job with onnx).
+      - *warm-classical-cache
       - name: Run library tests
         env: *unit-model-cache
         run: cargo test --workspace --lib --features "eval discourse" -- --skip test_randomized_matrix_sample
@@ -1189,12 +1195,11 @@ jobs:
       - name: Run OpenGrep (registry rules, advisory)
         # `--config auto` fetches the semgrep registry rule set at run time: the
         # effective rules are unpinned and need network access. Kept advisory so
-        # a registry outage or rule churn cannot fail the build. The Rust bundled-weight
-        # test parses the generated CRF coefficient table, which exceeds the scanner token limit.
+        # a registry outage or rule churn cannot fail the build.
         continue-on-error: true
         run: |
           opengrep scan \
-            --config auto --exclude crates/anno/src/backends/crf_weights.json \
+            --config auto \
             --json --output opengrep-results.json \
             --sarif-output opengrep-results.sarif \
             crates/anno/
