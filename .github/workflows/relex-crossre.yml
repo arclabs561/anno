@@ -33,6 +33,8 @@ permissions:
 concurrency:
   group: relex-crossre-${{ github.ref }}-${{ inputs.endpoint_budget || false }}
   cancel-in-progress: true
+env:
+  TORCH_CPU_WHEEL: 'https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl#sha256=0955c7e3446326293f48af18fad67872fa31dee5a36a87690eb9e5be8b465be3'
 jobs:
   native:
     if: ${{ !inputs.endpoint_budget }}
@@ -55,7 +57,7 @@ jobs:
         run: python -m unittest discover -s scripts/qa -p test_check_gliner_relex_cli.py
       - name: Install the measured CPU inference packages
         run: |
-          python -m pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch==2.15.0+cpu
+          python -m pip install --no-cache-dir "$TORCH_CPU_WHEEL"
           python -m pip install --no-cache-dir gliner==0.2.30 transformers==5.22.2 onnx==1.23.2 onnxruntime==1.32.0 sentencepiece==0.2.3
       - name: Verify offline cache restore controls
         run: python -m unittest discover -s scripts/qa/checkpoint_replay -p test_hub_restore.py
@@ -165,7 +167,7 @@ jobs:
           python-version: '3.12'
       - name: Install the pinned public CPU model stack
         run: |
-          python -m pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch==2.15.0+cpu
+          python -m pip install --no-cache-dir "$TORCH_CPU_WHEEL"
           python -m pip install --no-cache-dir gliner==0.2.30 transformers==5.22.2 tokenizers==0.23.3 onnxruntime==1.32.0 sentencepiece==0.2.3
       - name: Restore reviewed public RelEx model files
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
