@@ -2,6 +2,7 @@ use super::*;
 
 #[cfg(all(feature = "bundled-hmm-params", not(target_arch = "wasm32")))]
 #[test]
+#[ignore = "requires the pinned classical Hub release; exercised in CI"]
 fn trained_table_loads_emission_backoff() {
     assert!(HmmNER::new().backoff.is_some());
     assert!(HmmNER::new_heuristic().backoff.is_none());

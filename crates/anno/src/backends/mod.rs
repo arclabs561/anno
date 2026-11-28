@@ -134,7 +134,7 @@ pub(crate) mod macros;
 #[cfg(all(
     any(
         feature = "onnx-local",
-        feature = "hub-downloads",
+        feature = "candle",
         feature = "bundled-crf-weights",
         feature = "bundled-hmm-params"
     ),

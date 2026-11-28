@@ -290,11 +290,6 @@ jobs:
         with:
           name: language-spans
           path: language-spans.json
-      - &warm-classical-cache
-        name: Load the pinned classical tables before cache-only tests
-        env:
-          HF_HOME: ${{ runner.temp }}/anno-unit-hf
-        run: cargo test --locked -p anno --lib trained_table_loads
       - run: cargo test --package anno --lib
         # Unit tests exercise the public default stack with a cold local model cache.
         # Checkpoint verification has separate jobs with explicit, pinned assets.
@@ -345,7 +340,12 @@ jobs:
       - name: Verify aggregate benchmark publication on synthetic data
         run: cargo test --locked -p anno-eval --features eval --example public_benchmark_report
       # Skip long-running matrix harness test (runs in matrix-test job with onnx).
-      - *warm-classical-cache
+      - name: Verify first-use downloads and offline reuse of both classical tables
+        env:
+          HF_HOME: ${{ runner.temp }}/anno-unit-hf
+        run: |
+          cargo test --locked -p anno --lib trained_table_loads -- --ignored
+          ANNO_NO_DOWNLOADS=1 cargo test --locked -p anno --lib trained_table_loads -- --ignored
       - name: Run library tests
         env: *unit-model-cache
         run: cargo test --workspace --lib --features "eval discourse" -- --skip test_randomized_matrix_sample

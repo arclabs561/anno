@@ -1,7 +1,8 @@
 use super::*;
 
-#[cfg(feature = "bundled-crf-weights")]
+#[cfg(all(feature = "bundled-crf-weights", not(target_arch = "wasm32")))]
 #[test]
+#[ignore = "requires the pinned classical Hub release; exercised in CI"]
 fn trained_table_loads_with_finite_coefficients() {
     let weights = CrfNER::shipped_weights().expect("bundled CRF weights must parse");
     assert!(!weights.is_empty());
