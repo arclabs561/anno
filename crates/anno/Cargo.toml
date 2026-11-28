@@ -24,6 +24,7 @@ include = [
   "/tests/fixtures/tplinker_plus_tags.json",
   "/examples/fcoref_word_spans.rs",
   "/examples/coref_gap_panel.rs",
+  "/examples/ner_defaults_panel.rs",
   "/examples/maverick_export.rs",
   "/examples/import_dwie_relations.rs",
   # bundled-hmm-params / bundled-crf-weights include_str! these; an .rs-only
@@ -235,4 +236,8 @@ required-features = ["onnx"]
 
 [[example]]
 name = "stacked_nuner_routing"
+required-features = ["onnx"]
+
+[[example]]
+name = "ner_defaults_panel"
 required-features = ["onnx"]
