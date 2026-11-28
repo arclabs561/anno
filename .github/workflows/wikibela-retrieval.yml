@@ -92,11 +92,20 @@ jobs:
           work="$RUNNER_TEMP/wikibela"
           "$work/venv/bin/python" scripts/qa/wikibela/smoke.py lookup "$work" --anno "$work/anno"
           cat "$work/receipt.json"
+      - name: Read the chat checkpoint pin
+        id: chat_pin
+        working-directory: scripts/qa/wikibela
+        run: |
+          python - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          from rerank import MODEL, MODEL_REV
+          model_name = MODEL.replace("/", "-")
+          print(f"key=mhel-{model_name}-{MODEL_REV}")
+          PYTHON
       - name: Cache the pinned SmolLM2 chat checkpoint
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/wikibela/smollm2-135m
-          key: mhel-smollm2-135m-12fd25f77366fa6b3b4b768ec3050bf629380bac
+          key: ${{ steps.chat_pin.outputs.key }}
       - name: Rerank the retrieved candidates with the pinned MHEL prompt chain
         env:
           HF_HUB_OFFLINE: '1'
@@ -111,6 +120,13 @@ jobs:
           "$py" scripts/qa/wikibela/rerank.py --lookup-receipt "$work/receipt.json" \
             --upstream "$work/mhel" --model-dir "$work/smollm2-135m" --anno "$work/anno" > "$work/rerank.json"
           cat "$work/rerank.json"
+      - name: Verify Paris remains first in retrieval and is selected by the reranker
+        run: |
+          jq --exit-status --arg expected Q90 '
+            [.candidate_qids_in_order[0], .result.wikidata_id] as $actual
+            | if $actual == [$expected, $expected] then true
+              else error("expected Q90 at retrieval rank 1 and final selection; observed \($actual)")
+              end' "$RUNNER_TEMP/wikibela/rerank.json"
       - if: ${{ !cancelled() && steps.retrieve.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
