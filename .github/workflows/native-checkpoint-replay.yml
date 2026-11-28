@@ -156,19 +156,29 @@ jobs:
             --features extension-module,onnx,fastino --out "$RUNNER_TEMP/native-wheels"
           python -m venv "$RUNNER_TEMP/native-wheel-env"
           "$RUNNER_TEMP/native-wheel-env/bin/pip" install 'pytest==9.2.0' "$RUNNER_TEMP"/native-wheels/*.whl
-      - name: Test Python checkpoint overrides against the verified BERT and Fastino exports
+      - name: Test Python checkpoint overrides against the verified BERT, GLiNER v1 and Fastino exports
         env:
           ANNO_PY_TEST_MODELS: '1'
           ANNO_NO_DOWNLOADS: '1'
           HF_HUB_OFFLINE: '1'
+          ANNO_PY_TEST_GLINER_V1_DIR: ${{ runner.temp }}/anno-stacked-weights/NuNerZero_onnx
+          ANNO_PY_TEST_CLI: ${{ runner.temp }}/anno-local-cli
           ANNO_PY_TEST_BERT_DIR: ${{ runner.temp }}/anno-stacked-weights/bert-base-NER-onnx
           GLINER2_PII_MODEL_DIR: ${{ runner.temp }}/anno-native-weights/gliner2-pii
           OMP_NUM_THREADS: '1'
         run: |
-          suite=crates/anno-py/tests/test_local_checkpoints.py::test_local_checkpoint
+          # The CLI links to the unpacked ORT. The installed wheel supplies its own.
+          cat > "$ANNO_PY_TEST_CLI" <<'SH'
+          #!/bin/sh
+          LD_LIBRARY_PATH="$ORT_LIB_LOCATION" exec "$GITHUB_WORKSPACE/target/debug/anno" "$@"
+          SH
+          chmod +x "$ANNO_PY_TEST_CLI"
+          tests=crates/anno-py/tests/test_local_checkpoints.py
+          suite=${tests}::test_local_checkpoint
           env -u LD_LIBRARY_PATH "$RUNNER_TEMP/native-wheel-env/bin/python" -I -m pytest \
-            -q --junitxml=native-wheel-tests.xml "${suite}[bert]" "${suite}[gliner2-pii]"
-          python scripts/qa/checkpoint_replay/require_pytest_cases.py native-wheel-tests.xml 2
+            -q --junitxml=native-wheel-tests.xml "${suite}[bert]" "${suite}[gliner2-pii]" \
+            "${tests}::test_local_gliner_v1_directory"
+          python scripts/qa/checkpoint_replay/require_pytest_cases.py native-wheel-tests.xml 3
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

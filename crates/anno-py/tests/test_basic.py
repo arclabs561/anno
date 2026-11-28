@@ -134,13 +134,17 @@ def test_local_fastino_path_preserves_filesystem_intent(monkeypatch, tmp_path):
         assert "cache lookup" not in str(error.value)
 
 
-def test_gliner_requires_hub_id_for_cached_model(monkeypatch, tmp_path):
+def test_gliner_local_paths_do_not_fall_back_to_hub(monkeypatch, tmp_path):
     if not anno_py.__onnx_enabled__:
         pytest.skip("requires an ONNX-enabled wheel")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("ANNO_NO_DOWNLOADS", "1")
-    with pytest.raises(ValueError, match="Hugging Face model ID"):
-        anno_py.Extractor(backend="gliner", model=Path("owner/model"))
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "hub"))
+    monkeypatch.setenv("GLINER_MODEL_DIR", "owner/configured")
+    for kwargs, missing in [({}, "configured"), ({"model": Path("owner/explicit")}, "explicit")]:
+        with pytest.raises(RuntimeError, match=missing) as error:
+            anno_py.Extractor(backend="gliner", **kwargs)
+        assert "cache lookup" not in str(error.value)
 
 
 @pytest.mark.parametrize(

@@ -57,7 +57,7 @@ python3 -m venv "$work/venv"
 "$work/venv/bin/python" -I -m pytest -q crates/anno-py/tests
 ```
 
-To exercise ONNX and Fastino together, configure ONNX Runtime for the build and add `--features extension-module,onnx,fastino` to the Maturin command. With local checkpoints and worker interpreters configured as described below, the following test opens each supplied model, extracts twice, and checks the resulting Unicode source spans. Set `ANNO_PY_TEST_BERT_DIR` to include a local BERT NER ONNX checkpoint. Set `ANNO_PY_TEST_GLINER_EDGE=knowledgator/gliner-pii-edge-v1.0` to include a cached GLiNER PII Edge checkpoint. Set `ANNO_PY_TEST_CLI` to an Anno executable to compare its worker spans with the installed wheel and verify which CLI backend produced them. The worker-checkpoint CI job verifies the two Otter snapshots, GLiNEREL and Kniv’s fixed-label NER assets before running that comparison offline. [CI workflow](../../.github/workflows/worker-checkpoint-replay.yml)
+To exercise ONNX and Fastino together, configure ONNX Runtime for the build and add `--features extension-module,onnx,fastino` to the Maturin command. With local checkpoints and worker interpreters configured as described below, the following test opens each supplied model, extracts twice, and checks the resulting Unicode source spans. Set `ANNO_PY_TEST_BERT_DIR` to include a local BERT NER ONNX checkpoint. Set `ANNO_PY_TEST_GLINER_EDGE=knowledgator/gliner-pii-edge-v1.0` to include a cached GLiNER PII Edge checkpoint. Set `ANNO_PY_TEST_GLINER_V1_DIR` to the prepared `deepanwa/NuNerZero_onnx` export to exercise local GLiNER v1 loading with an empty Hub cache. Set `ANNO_PY_TEST_CLI` to an Anno executable with the matching backends to compare GLiNER v1 and worker spans against the installed wheel. The worker-checkpoint CI job verifies the two Otter snapshots, GLiNEREL and Kniv’s fixed-label NER assets before running that comparison offline. [CI workflow](../../.github/workflows/worker-checkpoint-replay.yml)
 
 ```sh
 ANNO_PY_TEST_MODELS=1 "$work/venv/bin/python" -I -m pytest -q \
@@ -97,18 +97,22 @@ All selectors return entities with end-exclusive Python string offsets.
 | Backend | Extraction schema | Setup |
 |---|---|---|
 | `bert` | Fixed checkpoint labels | Build with `onnx`. Pass a Hub ID or local ONNX checkpoint directory in `model`, or set `BERT_ONNX_MODEL_PATH` as for CLI `--model bert-onnx`. |
-| `gliner` | Prompted, defaults to person, organization and location | Build with `onnx`. Supply the ONNX checkpoint’s Hub ID as a string, including for a locally cached snapshot, or use the default. |
+| `gliner` | Prompted, defaults to person, organization and location | Build with `onnx`. Pass a Hub ID or a prepared GLiNER v1 ONNX directory, or set `GLINER_MODEL_DIR` to the directory. |
 | `otter-cross`, `otter-bi` | Prompted multilingual NER | [Prepare the matching snapshot and worker](../../docs/models/otter.md). Set `OTTER_CROSS_MODEL_DIR` or `OTTER_BI_MODEL_DIR`. |
 | `glinerel-72m` | Prompted English NER | [Install the worker](../../docs/models/glinerel-72m.md). Uses the pinned Hub snapshot or `ANNO_GLINEREL_MODEL_DIR`. |
 | `kniv` | Fixed English BIO labels | [Prepare the checkpoint and worker](../../docs/models/kniv.md). Set `KNIV_MODEL_DIR`. |
 | `adaptner` | Fixed Arabic Wojood labels, including nested spans | Build with `onnx` and [prepare the local export](../../docs/models/adaptner.md). Set `ADAPTNER_MODEL_DIR`. |
 | `gliner2-pii` | Prompted PII extraction, defaults to email and phone | Build with `fastino`. Uses the [pinned Hub export or a local snapshot](../../docs/models/gliner2-pii.md) at `GLINER2_PII_MODEL_DIR`. |
 
-For BERT and the six named specialists, an explicit `model` overrides the
+For BERT, GLiNER and the six named specialists, an explicit `model` overrides the
 environment setting. Local directories can be strings or `pathlib.Path`
 objects. A path object always refers to the filesystem, including when the
 directory is missing. BERT uses its default Hub checkpoint when both
-`model` and `BERT_ONNX_MODEL_PATH` are unset.
+`model` and `BERT_ONNX_MODEL_PATH` are unset. GLiNER uses its default
+Hub ID when both `model` and `GLINER_MODEL_DIR` are unset. For local v1
+uni-encoder exports, place `tokenizer.json` and `gliner_config.json` in
+the root directory alongside `model.onnx` or `model_quantized.onnx`.
+The graph can also reside in an `onnx/` subdirectory.
 
 Worker-backed selectors start the current Python interpreter. Set `ANNO_OTTER_PYTHON`, `ANNO_GLINEREL_PYTHON`, or `KNIV_PYTHON`
 to use a separate environment with the backend's dependencies. The native
