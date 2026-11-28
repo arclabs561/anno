@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- `LexiconNER` now returns the longest dictionary entry starting at a given position. Crossing names are resolved by original character length, with earlier starts breaking ties. A rejected phrase can no longer hide a disjoint shorter name.
+- Chunked extraction now returns the same sorted, deduplicated typed spans when a document fits one chunk or spans multiple chunks. The longest-match merger preserves compatible names on both ends of a chain of overlapping candidates.
+
 ### Export format migration
 
 - Graph CSV edges now have a fifth column, `source`. Importers with a fixed schema should add this column. When combining documents, join each edge endpoint to a node by `(source, id)`. For multi-record input, graph CSV and entity JSONL source labels include the one-based record number, such as `reviews.jsonl#record=2`.

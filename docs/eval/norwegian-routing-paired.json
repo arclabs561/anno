@@ -1,0 +1,77 @@
+{
+  "schema": "anno.paired/v1",
+  "title": "Which names change when the dictionary skips NuNER?",
+  "unit": "texts",
+  "baseline": "Always run NuNER",
+  "candidate": "Skip on dictionary match",
+  "rows": [
+    {
+      "label": "MASSIVE test · place slots",
+      "role": "280 annotated place slots",
+      "observations": 2974,
+      "gained": 20,
+      "lost": 11,
+      "baseline": {
+        "calls": 2974,
+        "correct": 229,
+        "unmatched": 405
+      },
+      "candidate": {
+        "calls": 2786,
+        "correct": 238,
+        "unmatched": 400
+      }
+    },
+    {
+      "label": "MASSIVE test · person slots",
+      "role": "219 annotated person slots",
+      "observations": 2974,
+      "gained": 0,
+      "lost": 2,
+      "baseline": {
+        "calls": 2974,
+        "correct": 143,
+        "unmatched": 767
+      },
+      "candidate": {
+        "calls": 2786,
+        "correct": 141,
+        "unmatched": 751
+      }
+    },
+    {
+      "label": "Clinical · locations",
+      "role": "9 annotated locations",
+      "observations": 486,
+      "gained": 0,
+      "lost": 0,
+      "baseline": {
+        "calls": 486,
+        "correct": 9,
+        "unmatched": 91
+      },
+      "candidate": {
+        "calls": 473,
+        "correct": 9,
+        "unmatched": 100
+      }
+    },
+    {
+      "label": "Clinical · name components",
+      "role": "119 annotated name components",
+      "observations": 486,
+      "gained": 0,
+      "lost": 0,
+      "baseline": {
+        "calls": 486,
+        "correct": 20,
+        "unmatched": 838
+      },
+      "candidate": {
+        "calls": 473,
+        "correct": 20,
+        "unmatched": 812
+      }
+    }
+  ]
+}

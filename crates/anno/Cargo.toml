@@ -21,6 +21,7 @@ include = [
   "/examples/ner_defaults_panel.rs",
   "/examples/maverick_export.rs",
   "/examples/import_dwie_relations.rs",
+  "/examples/lexicon_panel.rs",
   "/Cargo.toml",
   "/Cargo.lock",
   "/LICENSE",

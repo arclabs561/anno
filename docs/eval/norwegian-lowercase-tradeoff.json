@@ -1,0 +1,45 @@
+{
+  "schema": "anno.tradeoff/v1",
+  "title": "How many places does each review budget recover?",
+  "unit": "requests",
+  "x_axis": "suggestions",
+  "series": [
+    {
+      "label": "MASSIVE nb-NO test · Exact place slots. Other places may be unmarked.",
+      "observations": 2974,
+      "gold": 280,
+      "points": [
+        {
+          "label": "Raw dictionary",
+          "correct": 211,
+          "unmatched": 157
+        },
+        {
+          "label": "Majority dictionary · 0 unseen",
+          "correct": 170,
+          "unmatched": 32
+        },
+        {
+          "label": "SSB municipalities",
+          "correct": 79,
+          "unmatched": 39
+        },
+        {
+          "label": "Stock NuNER",
+          "correct": 229,
+          "unmatched": 405
+        },
+        {
+          "label": "NuNER score ≥ 0.90",
+          "correct": 203,
+          "unmatched": 95
+        },
+        {
+          "label": "NuNER top 200 · 25 unseen",
+          "correct": 162,
+          "unmatched": 38
+        }
+      ]
+    }
+  ]
+}
