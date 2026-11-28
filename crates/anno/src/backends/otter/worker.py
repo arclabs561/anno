@@ -21,14 +21,8 @@ def verified_snapshot(root, target, files):
         if size != expected["size"]:
             raise ValueError(f"unexpected file size for {name}")
         with source.open("rb") as stream:
-            if "sha256" in expected:
-                digest = hashlib.file_digest(stream, "sha256").hexdigest()
-                wanted = expected["sha256"]
-            else:
-                blob = hashlib.sha1(f"blob {size}\0".encode())
-                blob.update(stream.read())
-                digest, wanted = blob.hexdigest(), expected["git_blob"]
-        if digest != wanted:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if digest != expected["sha256"]:
             raise ValueError(f"checkpoint fingerprint differs for {name}")
         path = target / name
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -5,23 +5,23 @@
     "files": {
       "config.json": {
         "size": 3365,
-        "git_blob": "afd97b28b55e2fe863d045751bf934c648ab4a63"
+        "sha256": "01b919ae8b94450f077779f1523d5cdd7df63740aee745c80fbad602c5084ab9"
       },
       "configuration_otter.py": {
         "size": 4431,
-        "git_blob": "d7c64384078bc85f16bb1fecfa74149ab123d520"
+        "sha256": "74390931c1ca49b2b1e367d4a1f361fd847f61dc9885d19041ce9cd8905ee3bf"
       },
       "loss.py": {
         "size": 4933,
-        "git_blob": "13ca8320d0ecaf181ddc577a71e488303ae9e507"
+        "sha256": "659b6b7c652d13b841e7100221a60316a00cecd67c9fc332e49167c51d0b9864"
       },
       "masks.py": {
         "size": 10423,
-        "git_blob": "d69c9b39097bf13cc7c2a548470b28fd00413d2e"
+        "sha256": "25bb783bff875d8c714721a774e424e5c0ee6487c6e29b38bd483d4ebbf8f45f"
       },
       "metrics.py": {
         "size": 4390,
-        "git_blob": "51aa2d61d62cc305123494b8ee26abffd5a668ee"
+        "sha256": "effb726caa594cc6588baa80b33b30dc8599a2483e50f76c931c356897c38a05"
       },
       "model.safetensors": {
         "size": 1235084300,
@@ -29,11 +29,11 @@
       },
       "modeling_otter.py": {
         "size": 24361,
-        "git_blob": "d3bb872662abdaa5b255f9f9c44030028caa6e92"
+        "sha256": "b80a5fed71a78c986fe42a4b1e9d7b2533b73ca2c133113c851ab05951e2b93d"
       },
       "special_tokens_map.json": {
         "size": 1051,
-        "git_blob": "be4ad795f49075ac5e56d8108ef63be314a1e967"
+        "sha256": "6e3204c5a4004719c185007a745d1940471a6fb02521cfa0a00306dbb6bc5903"
       },
       "tokenizer.json": {
         "size": 34363565,
@@ -41,7 +41,7 @@
       },
       "tokenizer_config.json": {
         "size": 46822,
-        "git_blob": "27f8dc925c1589273b671cfa291849fbc3a6d0d4"
+        "sha256": "280d577acd2e0eaa4445304ddaba1fb4f87c348e4a15aae5fa74fb3f7a67c9f2"
       }
     }
   },
@@ -51,23 +51,23 @@
     "files": {
       "config.json": {
         "size": 4608,
-        "git_blob": "de394ddb5b3e1ec06e745971542d798fecec7d25"
+        "sha256": "b1d90c73cd224e0b37577dc623eb74581b067ee59b486b8bb0fdb90b85bf44d0"
       },
       "configuration_otter.py": {
         "size": 4431,
-        "git_blob": "d7c64384078bc85f16bb1fecfa74149ab123d520"
+        "sha256": "74390931c1ca49b2b1e367d4a1f361fd847f61dc9885d19041ce9cd8905ee3bf"
       },
       "loss.py": {
         "size": 4933,
-        "git_blob": "13ca8320d0ecaf181ddc577a71e488303ae9e507"
+        "sha256": "659b6b7c652d13b841e7100221a60316a00cecd67c9fc332e49167c51d0b9864"
       },
       "masks.py": {
         "size": 10423,
-        "git_blob": "d69c9b39097bf13cc7c2a548470b28fd00413d2e"
+        "sha256": "25bb783bff875d8c714721a774e424e5c0ee6487c6e29b38bd483d4ebbf8f45f"
       },
       "metrics.py": {
         "size": 4390,
-        "git_blob": "51aa2d61d62cc305123494b8ee26abffd5a668ee"
+        "sha256": "effb726caa594cc6588baa80b33b30dc8599a2483e50f76c931c356897c38a05"
       },
       "model.safetensors": {
         "size": 1906302124,
@@ -75,7 +75,7 @@
       },
       "modeling_otter.py": {
         "size": 24361,
-        "git_blob": "d3bb872662abdaa5b255f9f9c44030028caa6e92"
+        "sha256": "b80a5fed71a78c986fe42a4b1e9d7b2533b73ca2c133113c851ab05951e2b93d"
       },
       "token_tokenizer/tokenizer.json": {
         "size": 34363188,
@@ -83,15 +83,15 @@
       },
       "token_tokenizer/tokenizer_config.json": {
         "size": 574,
-        "git_blob": "4a835ec4c4feccf7462f2f8c590b5f3ce08e1eb3"
+        "sha256": "14b147f2a4f939d9b12ab36e9633917040dd948fa78ce283b03402e4cf2c9cba"
       },
       "type_tokenizer/tokenizer.json": {
         "size": 2563370,
-        "git_blob": "24ce57bee78a391706c443e2417f3339a842438f"
+        "sha256": "11aaf894a4ccf3d95e8830e27c0f8152791fbbff2b988e29a265580b86edd216"
       },
       "type_tokenizer/tokenizer_config.json": {
         "size": 351,
-        "git_blob": "fb1d5b6a92c4b6a1cc83ebf75d012bfa57d7e994"
+        "sha256": "e1c2a61a99bda00f6c55303a210b30e2f92dcf8b555e215812e2eb583e177ffd"
       }
     }
   }
