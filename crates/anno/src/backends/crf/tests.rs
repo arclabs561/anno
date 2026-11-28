@@ -949,6 +949,27 @@ fn sentence_boundary_detection() {
     );
 }
 
+proptest::proptest! {
+    #[test]
+    fn clipped_span_reopens_with_original_unicode_spacing(
+        prefix in "[🌎Á中 ]{0,8}",
+        separator in "[ \t\n\u{00a0}\u{2003}]{0,6}",
+        punctuation in proptest::sample::select(vec!['.', '?', '!']),
+    ) {
+        let name = "Sámi";
+        let text = format!("{prefix}{name}{separator}{punctuation} A");
+        let start = prefix.chars().count();
+        let mut spans = vec![Entity::new(&text[prefix.len()..], EntityType::Person,
+                                        start, text.chars().count(), 0.7)];
+        super::clip_entities_at_sentence_boundaries(&text, &mut spans);
+        proptest::prop_assert_eq!(spans.len(), 1);
+        let e = &spans[0];
+        proptest::prop_assert_eq!((e.start(), e.end()), (start, start + name.chars().count()));
+        let reopened: String = text.chars().skip(e.start()).take(e.end() - e.start()).collect();
+        proptest::prop_assert_eq!(reopened, e.text.as_str());
+    }
+}
+
 #[test]
 fn crf_no_cross_sentence_span() {
     // If CRF produces an entity spanning "respectively. Doudna", the post-processor
