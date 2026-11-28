@@ -87,7 +87,7 @@ jobs:
         run: |
           python -m pip install 'maturin==1.16.0' 'huggingface-hub==0.36.2'
           python -m venv "$RUNNER_TEMP/torch-worker"
-          "$RUNNER_TEMP/torch-worker/bin/pip" install --index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0'
+          "$RUNNER_TEMP/torch-worker/bin/pip" install --extra-index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0+cpu'
           "$RUNNER_TEMP/torch-worker/bin/pip" install 'numpy==1.26.4' 'transformers==4.48.3' 'tokenizers==0.21.4' 'glinerel-fast==0.1.1'
           python -m venv "$RUNNER_TEMP/kniv-worker"
           "$RUNNER_TEMP/kniv-worker/bin/pip" install 'numpy==2.3.5' 'onnxruntime==1.32.0' 'tokenizers==0.23.3'
