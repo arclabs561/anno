@@ -476,7 +476,9 @@ jobs:
             exit 1
           fi
           cargo test --locked -p anno --no-default-features --features onnx-local --test bughunt7 -- --test-threads=1
+          cp target/debug/anno "$RUNNER_TEMP/anno-online"
           cargo build --locked -p anno-cli --no-default-features --features onnx-local,extractor-readability
+          python3 scripts/qa/cli_hub_contract.py "$RUNNER_TEMP/anno-online" target/debug/anno
           export BERT_ONNX_MODEL_PATH="$PWD/crates/anno/tests/bughunt7_data/bert_cjk"
           target/debug/anno extract --model bert-onnx --text '我在北京工作。' --format json | jq -e '[.entities[].text] == ["北京"]'
           export HF_HUB_CACHE="$RUNNER_TEMP/empty-model-cache" BERT_ONNX_MODEL_PATH=anno-tests/missing
@@ -484,6 +486,15 @@ jobs:
             exit 1
           fi
           grep -F 'hf download' "$RUNNER_TEMP/missing-model.log"
+      - name: Smoke test first use against the public Hub
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          BERT_ONNX_MODEL_PATH: onnx-internal-testing/tiny-random-BertForTokenClassification-ONNX
+        run: |
+          export HF_HOME="$(mktemp -d)"
+          "$RUNNER_TEMP/anno-online" extract --model bert-onnx --text 'Berlin is in Germany.' --format json > "$RUNNER_TEMP/first.json"
+          HF_HUB_OFFLINE=1 "$RUNNER_TEMP/anno-online" extract --model bert-onnx --text 'Berlin is in Germany.' --format json > "$RUNNER_TEMP/replay.json"
+          jq -se '.[0].entities == .[1].entities and (.[0].entities | type == "array")' "$RUNNER_TEMP/first.json" "$RUNNER_TEMP/replay.json"
       # gliner2-fastino is not in any other job's feature set; its processor
       # tests read testdata/gliner2_fastino/ fixtures and silently rot without
       # a CI run that enables the feature.
