@@ -132,7 +132,8 @@ impl Model for LexiconNER {
             if self.word_boundary && start > 0 && !offsets[start - 1].1 {
                 continue;
             }
-            for end in (start + 1)..=text_len.min(start.saturating_add(max_width)) {
+            let furthest_end = text_len.min(start.saturating_add(max_width));
+            for end in ((start + 1)..=furthest_end).rev() {
                 if self.word_boundary && !offsets[end].1 {
                     continue;
                 }
@@ -199,7 +200,7 @@ impl Model for LexiconNER {
                         provenance,
                     ));
 
-                    // Skip ahead to avoid overlapping matches (greedy matching)
+                    // Shorter entries at this start cannot win the longest-span comparison.
                     break;
                 }
             }
@@ -380,25 +381,68 @@ mod tests {
     }
 
     #[test]
-    fn test_lexicon_ner_overlapping_entries() {
+    fn longest_entry_at_each_start_preserves_source_spelling_and_offsets() {
         let mut lexicon = HashMapLexicon::new("test");
-        lexicon.insert("New York", EntityType::Location, 0.9);
-        lexicon.insert("New York City", EntityType::Location, 0.95);
+        lexicon.insert("skar", EntityType::Person, 0.9);
+        lexicon.insert("skar øy", EntityType::Location, 0.9);
 
-        let ner = LexiconNER::new(lexicon);
-        let entities = ner
-            .extract_entities("Visit New York City today.", None)
+        let entities = LexiconNER::new(lexicon)
+            .extract_entities("🙂 Skar øy, SKAR ØY! Skar.", None)
             .unwrap();
-
-        // Dedup keeps higher-confidence match when spans overlap
-        assert!(!entities.is_empty(), "should find at least one entity");
-        assert!(
-            entities
-                .iter()
-                .any(|e| e.text == "New York" || e.text == "New York City"),
-            "should find New York or New York City, got: {:?}",
-            entities.iter().map(|e| &e.text).collect::<Vec<_>>()
+        let spans: Vec<_> = entities
+            .iter()
+            .map(|e| (e.text.as_str(), e.start(), e.end(), &e.entity_type))
+            .collect();
+        assert_eq!(
+            spans,
+            [
+                ("Skar øy", 2, 9, &EntityType::Location),
+                ("SKAR ØY", 11, 18, &EntityType::Location),
+                ("Skar", 20, 24, &EntityType::Person),
+            ]
         );
+    }
+
+    #[test]
+    fn different_starts_favor_longer_overlaps_then_earlier_ties() {
+        for (first, expected) in [("abc", "cdef"), ("abcd", "abcd")] {
+            let mut lexicon = HashMapLexicon::new("test");
+            for phrase in [first, "cdef", "gh"] {
+                lexicon.insert(phrase, EntityType::Location, 0.9);
+            }
+            let entities = LexiconNER::new(lexicon)
+                .with_word_boundary(false)
+                .extract_entities("abcdefgh", None)
+                .unwrap();
+            assert_eq!(
+                entities.iter().map(|e| e.text.as_str()).collect::<Vec<_>>(),
+                [expected, "gh"]
+            );
+        }
+    }
+
+    #[test]
+    fn longest_entry_also_works_without_a_known_length_limit() {
+        struct Catalog;
+
+        impl Lexicon for Catalog {
+            fn lookup(&self, text: &str) -> Option<(EntityType, crate::Confidence)> {
+                matches!(text, "øy" | "øy vest")
+                    .then_some((EntityType::Location, crate::Confidence::ONE))
+            }
+            fn source(&self) -> &str {
+                "test"
+            }
+            fn len(&self) -> usize {
+                2
+            }
+        }
+
+        let entities = LexiconNER::new(Catalog)
+            .extract_entities("øy vest", None)
+            .unwrap();
+        assert_eq!(entities.len(), 1);
+        assert_eq!(entities[0].text, "øy vest");
     }
 
     #[test]
