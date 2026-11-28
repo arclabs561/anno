@@ -12,8 +12,10 @@ readme = "../../README.md"
 keywords = ["ner", "nlp", "extraction", "coreference", "pii"]
 categories = ["text-processing", "artificial-intelligence"]
 include = [
-  # Ship the source tree with its compile-time assets, including feature-gated models.
+  # Keep local copies of external classical tables out of the published crate.
   "/src/",
+  "!/src/backends/crf_weights.json",
+  "!/src/backends/hmm_params.json",
   "/tests/fixtures/maverick-worker.sh",
   "/tests/fixtures/tplinker_plus_tags.json",
   "/examples/fcoref_word_spans.rs",

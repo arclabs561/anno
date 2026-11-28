@@ -28,7 +28,11 @@ pub(super) fn load<T: DeserializeOwned + Clone>(
             .join(REVISION)
             .join(file);
         let bytes = std::fs::read(path)?;
-        if format!("{:x}", Sha256::digest(&bytes)) != digest {
+        let actual: String = Sha256::digest(&bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        if actual != digest {
             return Err(crate::Error::Retrieval(format!(
                 "SHA-256 mismatch for {file}"
             )));

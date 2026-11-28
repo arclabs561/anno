@@ -2,7 +2,9 @@
 //!
 //! Resolves model artifacts from disk or the optional Hub client and builds ONNX sessions.
 
-use crate::{Error, Result};
+#[cfg(feature = "onnx-local")]
+use crate::Error;
+use crate::Result;
 
 /// Returns `true` in a local-only build or when `ANNO_NO_DOWNLOADS` or `HF_HUB_OFFLINE` is truthy.
 ///
