@@ -19,7 +19,7 @@ for (const [workflow, job, reports] of [
     const paths = jobs[job].steps
       .filter(step => /^actions\/(?:cache(?:\/(?:save|restore))?|upload-artifact)@/.test(step.uses ?? ''))
       .flatMap(step => step.with.path.trim().split(/\s*\n\s*/));
-    assert.deepEqual(paths.sort(), reports);
+    assert.deepEqual([...new Set(paths)].sort(), reports);
   });
 }
 

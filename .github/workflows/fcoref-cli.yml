@@ -66,7 +66,7 @@ jobs:
           python crates/anno/examples/caption_links/test_playback.py "$(command -v google-chrome)"
       - name: Restore the pinned FCoref export
         id: fcoref
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
             ${{ env.FCOREF_MODEL_PATH }}/config.json
@@ -93,6 +93,16 @@ jobs:
           5ec67f22fb423648c32c22819353703e5d3dddd3a553b11989f37702fb910aa1  tokenizer.json
           12361347b196a78de4fad99045cd127c19baa55590fc7885f84a89a7a785bfbf  config.json
           SUMS
+      - name: Save the verified FCoref export
+        if: steps.fcoref.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ${{ env.FCOREF_MODEL_PATH }}/config.json
+            ${{ env.FCOREF_MODEL_PATH }}/encoder.onnx
+            ${{ env.FCOREF_MODEL_PATH }}/scorer_weights.safetensors
+            ${{ env.FCOREF_MODEL_PATH }}/tokenizer.json
+          key: ${{ steps.fcoref.outputs.cache-primary-key }}
       - name: Replay exact reflexive links and source phrases
         env:
           ANNO_NO_DOWNLOADS: '1'
