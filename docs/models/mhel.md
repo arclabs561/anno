@@ -1,14 +1,31 @@
 # Historical Wikidata entity linking
 
-MHEL-LLaMo takes identified mention occurrences and ranks Wikidata candidates. The release pairs WikiBELA retrieval with an instruction-tuned chat model. Use the retriever and reranker Python environments separately, following the [pinned authors’ installation](https://github.com/sntcristian/MHEL-LLAMO/tree/b262dfb77285ea00993af8d453387fd7bf81228b). The upstream retrieval environment uses xlm-roberta-large and a FAISS index. Its four published WikiBELA files total 25.3 GB decimal before runtime caches. The reranker can use a saved candidate file without loading WikiBELA.
+MHEL-LLaMo links identified mentions to Wikidata. Its retrieval stage encodes each mention with WikiBELA and uses FAISS to find the Wikidata entity vectors with the highest inner-product scores. Its reranking stage uses a chat model to select a candidate or return NIL. If you already have candidate lists, you can go directly to `anno mhel rerank` with the upstream source and your chat environment. Only WikiBELA retrieval needs FAISS and the index.
 
-Prepare the upstream source and retriever data outside the checkout:
+Both stages use the authors’ pinned source. From the Anno source checkout, prepare a working directory outside the repository.
 
 ~~~sh
+work="$HOME/.local/share/anno-mhel"
+mkdir -p "$work"
 git clone https://github.com/sntcristian/MHEL-LLAMO "$work/mhel"
 git -C "$work/mhel" checkout b262dfb77285ea00993af8d453387fd7bf81228b
-hf download sntcristian/WikiBELA --revision 82b71b08c596b821e4a44c29a23d1c5fecd8165c --local-dir "$work/wikibela"
 ~~~
+
+## Prepare WikiBELA retrieval on CPU
+
+These commands use Python 3.10 on x86-64 Linux. The upstream requirements include a CUDA FAISS package. The hosted CPU replay uses the following CPU wheel and `faiss-cpu` installation in a dedicated environment. [Hosted workflow](../../.github/workflows/wikibela-retrieval.yml)
+
+~~~sh
+python3.10 -m venv "$work/bela-env"
+bela_python="$work/bela-env/bin/python"
+"$bela_python" -m pip install --upgrade 'pip<26' 'setuptools<81' wheel
+"$bela_python" -m pip install 'https://download-r2.pytorch.org/whl/cpu/torch-2.8.0%2Bcpu-cp310-cp310-manylinux_2_28_x86_64.whl#sha256=16d75fa4e96ea28a785dfd66083ca55eb1058b6d6c5413f01656ca965ee2077e'
+sed -E '/^(nvidia-|faiss-gpu-cu12==|triton==)/d' "$work/mhel/requirements_bela.txt" > "$work/requirements-cpu.txt"
+"$bela_python" -m pip install --no-build-isolation -r "$work/requirements-cpu.txt" 'faiss-cpu==1.11.0.post1'
+"$bela_python" scripts/qa/wikibela/smoke.py fetch "$work"
+~~~
+
+The fetch command verifies the four WikiBELA files (25.3 GB) and the XLM-RoBERTa-large checkpoint (about 2.26 GB). It places them in `$work/wikibela` and `$work/xlm-roberta-large`. The pinned upstream encoder and tokenizer look for the latter by relative name, so run retrieval from `$work` as shown below.
 
 ## Link mentions in your own documents
 
@@ -18,14 +35,23 @@ Pass a JSON array with `--documents`. Each document has a unique string or integ
 [{"id":7,"language":"en","text":"📰 Ada Lovelace wrote notes.","entities":[{"id":"ada","type":"PER","mentions":[{"start":2,"end":14}]}]}]
 ~~~
 
+Save the source JSON as `documents.json`. From its directory, run the CPU retriever with the prepared files.
+
 ~~~sh
-anno mhel --python "$bela_python" retrieve --upstream "$work/mhel" --model-dir "$work/wikibela" \
-  --documents documents.json --device cpu --top-k 50 > candidates.json
+docs="$PWD/documents.json"
+(cd "$work" && HF_HUB_OFFLINE=1 anno mhel --python "$bela_python" retrieve \
+  --upstream "$work/mhel" --model-dir "$work/wikibela" \
+  --documents "$docs" --device cpu --bounded-index --top-k 50) > candidates.json
+~~~
+
+With `--bounded-index`, FAISS searches the complete index of 16,470,856 vectors (300 float32 values each) using read-only file-backed storage, so the OS can reclaim pages as needed. On Linux the CLI verifies the mapping covers every vector in the supplied file. This mode requires FAISS with `IO_FLAG_MMAP_IFC` (tested with `faiss-cpu==1.11.0.post1`). The default uses the upstream loader and supports its CPU and GPU configurations.
+
+To rerank, set `llm_python` to the Python executable in your chat environment and `local_chat_model` to the path of its Transformers checkpoint. Supply the candidate file from the retrieval step or from your own system. [Authors’ environment instructions](https://github.com/sntcristian/MHEL-LLAMO/tree/b262dfb77285ea00993af8d453387fd7bf81228b)
+
+~~~sh
 anno mhel --python "$llm_python" rerank --upstream "$work/mhel" --model-dir "$local_chat_model" \
   --documents documents.json --candidates candidates.json --top-k 20 > links.jsonl
 ~~~
-
-For CPU retrieval on a machine with limited RAM, add `--bounded-index`. FAISS searches the complete 16,470,856-row inner-product index using read-only file-backed storage, so the OS can reclaim pages as needed. On Linux the CLI verifies the mapping covers every vector in the supplied file. This mode requires FAISS with `IO_FLAG_MMAP_IFC` (tested with `faiss-cpu==1.11.0.post1`). The default uses the upstream loader and supports its CPU and GPU configurations.
 
 The candidate file contains one entry per supplied occurrence. You can also provide candidates from another retriever in this format. `wb_id` and `label` are required. Candidate `descr`, `type` and `min_date` provide context for disambiguation. A positive threshold requires a finite numeric `score` on each candidate, with the best candidate first.
 
