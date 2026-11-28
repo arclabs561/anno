@@ -78,3 +78,15 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
   #equipment{flex:1;margin:0;padding:0;border:0}
   #outfitter .actions{position:sticky;bottom:0;background:#383637}
 }
+
+/* A ruled arrival slip sits inside the ledger's dark service window. */
+.ledger-sheet{margin:10px 0;padding:9px 12px 6px;border:1px solid #928e74;border-left:4px double #617066;box-shadow:1px 2px 0 #050605;background:repeating-linear-gradient(0deg,transparent 0 21px,#51635a1a 21px 22px),#c4c6ac;color:#212b25;font:15px/1.47 Georgia,serif}
+.ledger-sheet .bench-label{border-bottom:1px solid #68756a;padding-bottom:5px;color:#36483c;font:bold 11px/1.4 monospace;text-transform:uppercase;letter-spacing:.08em}
+.ledger-sheet .person{--ink:#21512e}.ledger-sheet .place{--ink:#573960}.ledger-sheet .organization{--ink:#14514f}.ledger-sheet .vessel{--ink:#704019}
+.ledger-sheet mark[aria-pressed=true]{background:#e7e3c5}
+.ledger-sheet .span-detail{color:#303b32}
+.ledger-sheet .key{font:11px/1.5 monospace}
+.ledger-sheet mark:focus-visible{outline-color:#303b32}
+#ship-rail dl>div{display:flex;flex-direction:column}
+@media(min-width:761px){#ship-rail dl{grid-template-rows:repeat(3,1fr)}#ship-rail dd{flex:1}}
+@media(max-width:760px){#ship-rail dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}#ship-rail dl>div+div{border-left:1px solid #514e48}}
