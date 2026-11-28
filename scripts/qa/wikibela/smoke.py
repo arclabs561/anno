@@ -132,10 +132,13 @@ def check_file(path, size, expected):
         raise ValueError(f"checksum mismatch for {path}")
 
 
+def prepare_lookup(work):
+    download(work / "wikibela", RELEASE, REV, FILES)
+    download(work / "xlm-roberta-large", "FacebookAI/xlm-roberta-large", XLM_REV, XLM_FILES)
+
+
 def run_lookup(work, anno):
     model = work / "wikibela"
-    download(model, RELEASE, REV, FILES)
-    download(work / "xlm-roberta-large", "FacebookAI/xlm-roberta-large", XLM_REV, XLM_FILES)
     with (model / "faiss.index").open("rb") as file:
         header = file.read(45)
     if struct.unpack_from("<4sIQ", header) != (b"IxFI", 300, 16470856):
@@ -163,11 +166,15 @@ def run_lookup(work, anno):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("operation", choices=["budget", "lookup"])
+    p.add_argument("operation", choices=["budget", "fetch", "query", "lookup"])
     p.add_argument("work", type=Path)
     p.add_argument("--anno", default="anno")
     args = p.parse_args()
     if args.operation == "budget":
         print(budget(args.work))
     else:
-        run_lookup(args.work.resolve(), args.anno)
+        work = args.work.resolve()
+        if args.operation in ("fetch", "lookup"):
+            prepare_lookup(work)
+        if args.operation in ("query", "lookup"):
+            run_lookup(work, args.anno)

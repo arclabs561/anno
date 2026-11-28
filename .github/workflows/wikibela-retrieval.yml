@@ -85,7 +85,9 @@ jobs:
           test "$(python scripts/qa/wikibela/smoke.py budget "$work")" -eq 0
           free -h
           df -h "$work"
-      - name: Retrieve five candidates using the complete released index
+      - name: Download and verify the released index, knowledge base and encoders
+        run: python scripts/qa/wikibela/smoke.py fetch "$RUNNER_TEMP/wikibela"
+      - name: Retrieve five candidates offline using the complete released index
         id: retrieve
         env:
           HF_HUB_OFFLINE: '1'
@@ -93,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/wikibela"
-          "$work/venv/bin/python" scripts/qa/wikibela/smoke.py lookup "$work" --anno "$work/anno"
+          "$work/venv/bin/python" scripts/qa/wikibela/smoke.py query "$work" --anno "$work/anno"
           cat "$work/receipt.json"
       - name: Read the chat checkpoint pin
         id: chat_pin
