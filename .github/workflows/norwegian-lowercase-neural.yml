@@ -1,0 +1,198 @@
+name: Norwegian lowercase neural replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      measure_only:
+        description: Measure the four complete splits before a reference receipt exists
+        type: boolean
+        default: false
+  # Add a marker to the PR body to opt in, including before this workflow first lands.
+  # Later pushes and unrelated body edits leave an ongoing measurement alone.
+  pull_request:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       (github.event.action != 'edited' || github.event.changes.body) &&
+       ((contains(github.event.pull_request.body, '<!-- run-norwegian-lowercase-neural -->') &&
+         !contains(github.event.changes.body.from, '<!-- run-norwegian-lowercase-neural -->')) ||
+        (contains(github.event.pull_request.body, '<!-- measure-norwegian-lowercase-neural -->') &&
+         !contains(github.event.changes.body.from, '<!-- measure-norwegian-lowercase-neural -->'))))
+    name: ${{ matrix.source }} ${{ matrix.split }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {source: massive, split: train, minutes: 360}
+          - {source: massive, split: validation, minutes: 120}
+          - {source: massive, split: test, minutes: 180}
+          - {source: clinical, split: external, minutes: 90}
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_INCREMENTAL: 0
+      ANNO_NO_DOWNLOADS: '1'
+      ANNO_S3_CACHE: '0'
+      SOURCE: ${{ matrix.source }}
+      SPLIT: ${{ matrix.split }}
+      VERIFY: ${{ github.event_name == 'workflow_dispatch' && !inputs.measure_only || contains(github.event.pull_request.body, '<!-- run-norwegian-lowercase-neural -->') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Prepare the local replay
+        shell: bash
+        run: |
+          umask 077
+          work="$RUNNER_TEMP/norwegian-neural"
+          mkdir -p "$work/private/tmp" "$work/aggregate" "$work/ort"
+          echo "WORK=$work" >> "$GITHUB_ENV"
+          echo "TMPDIR=$work/private/tmp" >> "$GITHUB_ENV"
+          echo "ANNO_CACHE_DIR=$work/private/anno-cache" >> "$GITHUB_ENV"
+      - name: Verify the ONNX Runtime CPU wheel
+        shell: bash
+        run: |
+          cd "$WORK/ort"
+          python -m pip download --no-deps --only-binary=:all: --retries 3 onnxruntime==1.24.2
+          wheel=onnxruntime-1.24.2-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+          echo "09aa6f8d766b4afc3cfba68dd10be39586b49f9462fbd1386c5d5644239461ca  $wheel" | sha256sum -c -
+          unzip -j "$wheel" 'onnxruntime/capi/libonnxruntime*.so*'
+          ln -s libonnxruntime.so.1.24.2 libonnxruntime.so
+          ln -s libonnxruntime.so.1.24.2 libonnxruntime.so.1
+          echo "ORT_LIB_LOCATION=$PWD" >> "$GITHUB_ENV"
+          echo "ORT_PREFER_DYNAMIC_LINK=1" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$PWD" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16
+        with:
+          shared-key: norwegian-lowercase-neural
+          save-if: ${{ matrix.split == 'external' }}
+      - name: Build the native CLI and dictionary panel
+        run: |
+          cargo build --locked -p anno-cli --no-default-features --features onnx,extractor-html2text
+          cargo build --locked -p anno --no-default-features --example lexicon_panel
+      - name: Fetch and verify the publisher files and checkpoint
+        shell: bash
+        run: |
+          umask 077
+          for attempt in 1 2 3; do
+            if PYTHONPATH=scripts/qa python - "$WORK/private" "$SOURCE" > "$WORK/private/fetch.log" 2>&1 <<'PY'
+          import sys
+          from pathlib import Path
+          import norwegian_massive_source as massive
+          from norwegian_nuner_places import SOURCES, checkpoint
+
+          work, source = Path(sys.argv[1]), sys.argv[2]
+          checkpoint(work / "checkpoint", fetch=True)
+          # Routing always fits its catalog on MASSIVE train, including the external shard.
+          massive.fetch(work / "sources")
+          if source != "massive":
+              SOURCES[source].fetch(work / "sources")
+          PY
+            then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then sleep "$((attempt * 5))"; fi
+          done
+          echo "::error::Publisher files or the pinned checkpoint could not be verified after three attempts."
+          exit 1
+      - name: Measure stock NuNER on the complete split
+        shell: bash
+        run: |
+          umask 077
+          python scripts/qa/norwegian_nuner_places.py \
+            --anno target/debug/anno --source "$SOURCE" --split "$SPLIT" \
+            --cache "$WORK/private/sources" --checkpoint "$WORK/private/checkpoint" \
+            --fetch-checkpoint --fetch-source \
+            --private-predictions "$WORK/private/predictions.jsonl" \
+            --output "$WORK/aggregate/stock.json" > "$WORK/private/stock.log" 2>&1 || {
+              echo "::error::Stock NuNER failed its complete-split replay."
+              exit 1
+            }
+      - name: Measure dictionary-first routing on the same predictions
+        shell: bash
+        run: |
+          umask 077
+          python scripts/qa/lowercase_place_routing.py \
+            --cache "$WORK/private/sources" --source "$SOURCE" --split "$SPLIT" \
+            --panel target/debug/examples/lexicon_panel --nuner-predictions "$WORK/private/predictions.jsonl" \
+            --output "$WORK/aggregate/routing.json" > "$WORK/private/routing.log" 2>&1 || {
+              echo "::error::The dictionary-first replay failed to align the source and model predictions."
+              exit 1
+            }
+      - name: Measure confidence-ranked review budgets on the same predictions
+        shell: bash
+        run: |
+          umask 077
+          python scripts/qa/norwegian_place_review_budget.py \
+            --cache "$WORK/private/sources" --source "$SOURCE" --split "$SPLIT" \
+            --nuner-predictions "$WORK/private/predictions.jsonl" \
+            --output "$WORK/aggregate/budget.json" > "$WORK/private/budget.log" 2>&1 || {
+              echo "::error::The confidence-budget replay failed to align the source and model predictions."
+              exit 1
+            }
+      - name: Check the measured split, costs and ordered fingerprints
+        id: alignment
+        shell: bash
+        run: |
+          PYTHONPATH=scripts/qa python - "$WORK/aggregate" "$SOURCE" "$SPLIT" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          from assemble_norwegian_place_receipts import check_budget, check_pair
+
+          directory, source, split = sys.argv[1:]
+          stock, routing, budget = (
+              json.loads((Path(directory) / f"{name}.json").read_bytes()) for name in ("stock", "routing", "budget")
+          )
+          check_pair(source, split, stock, routing)
+          check_budget(source, split, stock, routing, budget)
+          print(f"Verified {budget['rows']:,} source rows and matching prediction fingerprints.")
+          PY
+      - name: Compare the measured receipts with the checked-in reference
+        if: env.VERIFY == 'true'
+        shell: bash
+        run: |
+          PYTHONPATH=scripts/qa python - "$WORK/aggregate" "$SOURCE-$SPLIT" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          from assemble_norwegian_place_receipts import SCHEMA
+          from norwegian_nuner_places import verify_receipt
+
+          directory, shard = sys.argv[1:]
+          study = json.loads(Path("docs/eval/norwegian-lowercase-neural.json").read_bytes())
+          if study["schema"] != SCHEMA:
+              raise SystemExit("Unexpected reference receipt schema")
+          expected = study["splits"][shard]
+          stock = json.loads((Path(directory) / "stock.json").read_bytes())
+          verify_receipt(stock, expected["stock"])
+          for name in ("routing", "budget"):
+              measured = json.loads((Path(directory) / f"{name}.json").read_bytes())
+              if name == "budget" and measured["ordered_confidence_sha256"] != expected[name]["ordered_confidence_sha256"]:
+                  print("::warning::Ordered native confidence bits differ from the checked-in receipt.")
+              if measured != expected[name]:
+                  raise SystemExit(f"The {name} aggregate differs from the checked-in receipt")
+          PY
+      - name: Save the three aggregate receipts
+        if: ${{ !cancelled() && steps.alignment.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: norwegian-neural-${{ matrix.source }}-${{ matrix.split }}
+          path: |
+            ${{ runner.temp }}/norwegian-neural/aggregate/stock.json
+            ${{ runner.temp }}/norwegian-neural/aggregate/routing.json
+            ${{ runner.temp }}/norwegian-neural/aggregate/budget.json
+          if-no-files-found: error
+          retention-days: 30

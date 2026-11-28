@@ -270,6 +270,10 @@ jobs:
         with:
           cache-all-crates: true
       - run: cargo test --package anno --no-default-features --lib
+      - name: Check native lexicon predictions through the JSONL interface
+        run: |
+          cargo build --locked -p anno --no-default-features --example lexicon_panel
+          python3 scripts/verification/check_lexicon_panel.py "${CARGO_TARGET_DIR:-target}/debug/examples/lexicon_panel"
       - name: Install Z3 for reviewed catalog assignments
         run: |
           if ! command -v z3 >/dev/null; then

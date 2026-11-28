@@ -45,14 +45,17 @@
 //!     .build();
 //! ```
 
-use crate::Lexicon;
-use crate::{Entity, EntityType, Language, Model, Result};
+use crate::core::types::{ByteOffset, ByteSpan, CharOffset, CharSpan};
+use crate::{Entity, EntityType, Language, Lexicon, Model, Result};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// NER backend that uses exact-match lexicon lookup.
 ///
 /// Scans text for known entities from a lexicon/gazetteer.
 /// Best for closed-domain entities where the full list is known.
+/// Overlaps favor the longest source span in Unicode scalar values, then the earliest
+/// start. Each match disjoint from all higher-priority selections is emitted in source order.
 ///
 /// This is a **library-only** backend with no CLI entry point (`--model lexicon`
 /// is not available). Use it programmatically through the [`Model`] trait.
@@ -96,8 +99,6 @@ impl LexiconNER {
 
 impl Model for LexiconNER {
     fn extract_entities(&self, text: &str, language: Option<Language>) -> Result<Vec<Entity>> {
-        let mut entities = Vec::new();
-
         // Detect if this is a CJK language (no word boundaries)
         let is_cjk = language.is_some_and(|l| l.is_cjk());
 
@@ -121,22 +122,45 @@ impl Model for LexiconNER {
 
         let mut offsets: Vec<_> = text
             .char_indices()
-            .map(|(byte, c)| (byte, is_word_boundary_char(c)))
+            .map(|(byte, c)| (ByteOffset::new(byte), is_word_boundary_char(c)))
             .collect();
         let text_len = offsets.len();
-        offsets.push((text.len(), true));
-        let max_width = self.lexicon.max_entry_chars().unwrap_or(text_len);
+        offsets.push((ByteOffset::new(text.len()), true));
+        let starts: Vec<_> = (0..text_len)
+            .filter(|&start| !self.word_boundary || start == 0 || offsets[start - 1].1)
+            .map(CharOffset::new)
+            .collect();
+        let max_width = self
+            .lexicon
+            .max_entry_chars()
+            .unwrap_or(text_len)
+            .min(text_len);
+        let mut accepted: BTreeMap<CharOffset, Entity> = BTreeMap::new();
 
-        // Try all possible spans (word boundaries if word_boundary=true, or all substrings)
-        for start in 0..text_len {
-            if self.word_boundary && start > 0 && !offsets[start - 1].1 {
-                continue;
-            }
-            for end in (start + 1)..=text_len.min(start.saturating_add(max_width)) {
+        // Visit every candidate in priority order. Accepted spans never need replacement.
+        for width in (1..=max_width).rev() {
+            for &start in starts
+                .iter()
+                .take_while(|start| start.get() <= text_len - width)
+            {
+                let end = start.get() + width;
                 if self.word_boundary && !offsets[end].1 {
                     continue;
                 }
-                let span_text = &text[offsets[start].0..offsets[end].0];
+                let span = CharSpan::from_offsets(start, CharOffset::new(end));
+                // Accepted spans are disjoint. Only the last start before our end can overlap.
+                if accepted
+                    .range(..span.end)
+                    .next_back()
+                    .is_some_and(|(_, previous)| previous.end() > span.start.get())
+                {
+                    continue;
+                }
+                let bytes = ByteSpan {
+                    start: offsets[start.get()].0,
+                    end: offsets[end].0,
+                };
+                let span_text = &text[bytes.to_range()];
 
                 // Try exact match
                 // For case-insensitive: we need to check if lexicon has the entry in any case
@@ -190,37 +214,20 @@ impl Model for LexiconNER {
                         timestamp: None,
                     };
 
-                    entities.push(Entity::with_provenance(
+                    let entity = Entity::with_provenance(
                         span_text,
                         entity_type,
-                        start,
-                        end,
+                        span.start.get(),
+                        span.end.get(),
                         confidence,
                         provenance,
-                    ));
-
-                    // Skip ahead to avoid overlapping matches (greedy matching)
-                    break;
+                    );
+                    accepted.insert(span.start, entity);
                 }
             }
         }
 
-        // Sort by position and remove overlaps (keep longest)
-        entities.sort_by_key(|e| (e.start(), e.end()));
-        let mut deduped: Vec<Entity> = Vec::new();
-        for entity in entities {
-            if deduped.is_empty() || !deduped.last().unwrap().overlaps(&entity) {
-                deduped.push(entity);
-            } else {
-                // Keep the longer span
-                let last = deduped.last_mut().unwrap();
-                if entity.end() - entity.start() > last.end() - last.start() {
-                    *last = entity;
-                }
-            }
-        }
-
-        Ok(deduped)
+        Ok(accepted.into_values().collect())
     }
 
     fn supported_types(&self) -> Vec<EntityType> {
@@ -242,6 +249,9 @@ impl Model for LexiconNER {
         "Exact-match lexicon/gazetteer lookup"
     }
 }
+
+#[cfg(test)]
+mod proptests;
 
 #[cfg(test)]
 mod tests {
@@ -380,25 +390,76 @@ mod tests {
     }
 
     #[test]
-    fn test_lexicon_ner_overlapping_entries() {
+    fn longest_entry_at_each_start_preserves_source_spelling_and_offsets() {
         let mut lexicon = HashMapLexicon::new("test");
-        lexicon.insert("New York", EntityType::Location, 0.9);
-        lexicon.insert("New York City", EntityType::Location, 0.95);
+        lexicon.insert("skar", EntityType::Person, 0.9);
+        lexicon.insert("skar øy", EntityType::Location, 0.9);
 
-        let ner = LexiconNER::new(lexicon);
-        let entities = ner
-            .extract_entities("Visit New York City today.", None)
+        let entities = LexiconNER::new(lexicon)
+            .extract_entities("🙂 Skar øy, SKAR ØY! Skar.", None)
             .unwrap();
-
-        // Dedup keeps higher-confidence match when spans overlap
-        assert!(!entities.is_empty(), "should find at least one entity");
-        assert!(
-            entities
-                .iter()
-                .any(|e| e.text == "New York" || e.text == "New York City"),
-            "should find New York or New York City, got: {:?}",
-            entities.iter().map(|e| &e.text).collect::<Vec<_>>()
+        let spans: Vec<_> = entities
+            .iter()
+            .map(|e| (e.text.as_str(), e.start(), e.end(), &e.entity_type))
+            .collect();
+        assert_eq!(
+            spans,
+            [
+                ("Skar øy", 2, 9, &EntityType::Location),
+                ("SKAR ØY", 11, 18, &EntityType::Location),
+                ("Skar", 20, 24, &EntityType::Person),
+            ]
         );
+    }
+
+    #[test]
+    fn different_starts_favor_longer_overlaps_then_earlier_ties() {
+        for (first, expected) in [("abc", "cdef"), ("abcd", "abcd")] {
+            let mut lexicon = HashMapLexicon::new("test");
+            for phrase in [first, "cdef", "gh"] {
+                lexicon.insert(phrase, EntityType::Location, 0.9);
+            }
+            let entities = LexiconNER::new(lexicon)
+                .with_word_boundary(false)
+                .extract_entities("abcdefgh", None)
+                .unwrap();
+            assert_eq!(
+                entities.iter().map(|e| e.text.as_str()).collect::<Vec<_>>(),
+                [expected, "gh"]
+            );
+        }
+    }
+
+    #[test]
+    fn longest_entry_also_works_without_a_known_length_limit() {
+        struct Catalog;
+
+        impl Lexicon for Catalog {
+            fn lookup(&self, text: &str) -> Option<(EntityType, crate::Confidence)> {
+                matches!(text, "øy" | "øy vest")
+                    .then_some((EntityType::Location, crate::Confidence::ONE))
+            }
+            fn source(&self) -> &str {
+                "test"
+            }
+            fn len(&self) -> usize {
+                2
+            }
+        }
+
+        let entities = LexiconNER::new(Catalog)
+            .extract_entities("øy vest", None)
+            .unwrap();
+        assert_eq!(entities.len(), 1);
+        assert_eq!(entities[0].text, "øy vest");
+
+        // This token has just one eligible start and end despite the unbounded catalog.
+        let one_word = "ø".repeat(65_536);
+        assert!(LexiconNER::new(Catalog)
+            .with_case_sensitive(true)
+            .extract_entities(&one_word, None)
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
