@@ -160,6 +160,7 @@ def run_lookup(work, anno):
                                    or not math.isfinite(c["score"]) for c in candidates):
         raise ValueError("unexpected candidate count, identifier or score")
     report = {"wiki_revision": REV, "xlm_revision": XLM_REV, "index_vectors": 16470856,
+              "index_storage": "faiss-read-only-file-mapping",
               "verified_asset_bytes": sum(n for n, _ in FILES.values()), "result": row}
     (work / "receipt.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
 
