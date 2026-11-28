@@ -93,6 +93,22 @@ On the training requests, stock NuNER found 909 of 1,079 marked places in 2,585 
 
 The native replay reconciles all 16 complete input partitions with the earlier ordered source, annotation and stock-prediction fingerprints. The neural study measures all lowercase assistant commands and the small clinical transfer control. The 99,620 NorNE and WikiANN rows have native dictionary results only. Other MASSIVE locales, unannotated Norwegian text, and general production traffic are outside this comparison. The official municipality list supplies 356 search terms and contributes no evaluation rows. Pretraining exposure to these sources is unknown. [Publisher revisions, checksums and source rights](norwegian-review-transfer.json) · [Clinical label definitions](https://aclanthology.org/2021.nodalida-main.22/)
 
+## How closely do independent neural runs agree?
+
+A local replay reproduced every binary32 confidence in the original CI measurement. A second hosted replay reproduced every typed span, every selected suggestion and every count across all 17,007 texts. Its training-split confidence fingerprint differed. Validation, test and clinical scores matched bit for bit. The training job retained only an aggregate hash of its scores, so the size and cause of that historical difference are unknown. [Original measurement](https://github.com/arclabs561/anno/actions/runs/46190983342) · [Independent replay and archived receipts](https://github.com/arclabs561/anno/actions/runs/46192662923)
+
+Fresh runs verify all 14,325 scores. We chose the numerical bound after seeing the training mismatch. The closest reference training location score to the cutoff was 0.00002187 away. The reference divides the ordered scores into blocks of eight and fixes where bins of width 1/65,536 start for each block. A matching digest of bin assignments proves that **each corresponding score differs by less than 0.00001526**. Crossing a bin edge triggers investigation even for a small change.
+
+CI also requires the exact source rows, typed spans, review selections and counts. A score change that moves even one suggestion across the 0.90 cutoff or into the top 200 fails this check. The optional `require_bitwise_confidence` workflow input requires every raw score bit to match. Each shard’s `confidence-check.json` records whether its scores matched exactly or within the bound. [Aggregate numeric reference](norwegian-confidence-reference.json) · [Verifier](../../scripts/qa/confidence_replay.py)
+
+To reproduce the reference from the four original private prediction files, set `PREDICTIONS` to their directory and run
+
+```sh
+python scripts/qa/confidence_replay.py generate --directory "$PREDICTIONS" \
+  --receipt docs/eval/norwegian-lowercase-neural.json --output /tmp/norwegian-confidence-reference.json
+cmp /tmp/norwegian-confidence-reference.json docs/eval/norwegian-confidence-reference.json
+```
+
 ## Reproduce and inspect
 
 The generators and native example live in Git. The report JSON, PNG, SVG and offline HTML are ordinary Git files. The figure workflow refreshes and checks their bytes, then packages them for download. The individual source rows, fitted dictionaries and prediction streams can be recreated in the researcher's private cache. The figure catalog carries the compact charts.

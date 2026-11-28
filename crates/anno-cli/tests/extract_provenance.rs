@@ -11,6 +11,58 @@ fn email_entity(entities: &[serde_json::Value]) -> &serde_json::Value {
         .expect("pattern extraction should emit the email")
 }
 
+// The existing fixed-logit graph tags the third and fourth CJK characters as
+// B-LOC and I-LOC. Use a space to make the third character a source-word start.
+#[cfg(feature = "onnx-local")]
+#[test]
+fn bert_source_word_policy_changes_emitted_span_and_runtime_version() {
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../anno/tests/bughunt7_data/bert_cjk");
+    for (policy, surface, end) in [
+        (None, "北京", 5),
+        (Some("first-whitespace"), "北京工作。", 8),
+    ] {
+        let mut command = anno();
+        command.env_remove("ANNO_BERT_AGGREGATION");
+        if let Some(policy) = policy {
+            command.env("ANNO_BERT_AGGREGATION", policy);
+        }
+        let result = command
+            .args([
+                "extract",
+                "--model",
+                "bert-onnx",
+                "--format",
+                "json",
+                "--text",
+                "我在 北京工作。",
+            ])
+            .env("BERT_ONNX_MODEL_PATH", &fixture)
+            .env("ANNO_NO_DOWNLOADS", "1")
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let json: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+        let entities = json["entities"].as_array().unwrap();
+        assert_eq!(entities.len(), 1);
+        assert_eq!(entities[0]["text"], surface);
+        assert_eq!(entities[0]["start"], 3);
+        assert_eq!(entities[0]["end"], end);
+        assert_eq!(entities[0]["type"], "LOC");
+        let version = json["provenance"]["runtime_model_version"]
+            .as_str()
+            .unwrap();
+        assert_eq!(
+            version.ends_with(";aggregation=first-whitespace"),
+            policy.is_some()
+        );
+    }
+}
+
 #[cfg(all(feature = "instrument", feature = "onnx-local"))]
 #[test]
 fn opted_in_model_logs_keep_json_stdout_parseable() {
@@ -65,6 +117,10 @@ fn json_and_jsonl_preserve_emitted_entity_provenance_with_unicode_offsets() {
     assert_eq!(json["provenance"]["model"], "pattern");
     assert_eq!(json["provenance"]["runtime_model"], "regex");
     assert_eq!(
+        json["provenance"]["runtime_model_version"],
+        anno::Model::version(&anno::RegexNER::new())
+    );
+    assert_eq!(
         json["provenance"]["entity_sources"],
         serde_json::json!(["pattern"])
     );
@@ -115,6 +171,10 @@ fn json_and_jsonl_preserve_emitted_entity_provenance_with_unicode_offsets() {
     assert_eq!(lines[0]["source_map"], json["source_map"]);
     assert!(lines[1..].iter().all(|row| row.get("source_map").is_none()));
     assert_eq!(lines[0]["provenance"]["runtime_model"], "regex");
+    assert_eq!(
+        lines[0]["provenance"]["runtime_model_version"],
+        json["provenance"]["runtime_model_version"]
+    );
     let text_hash = format!("xxh3:{:016x}", xxhash_rust::xxh3::xxh3_64(text.as_bytes()));
     assert_eq!(json["provenance"]["text_hash"], text_hash);
     assert_eq!(lines[0]["provenance"]["text_hash"], text_hash);

@@ -149,14 +149,14 @@ mod tests {
         assert_eq!(gold[0].original_label, "PERS");
         let (other, audit) = NerScoring::Dataset.reference(Some(DatasetId::WikiGold), &gold);
         assert_eq!(audit.scored_gold, 3);
-        assert_eq!(other[0].label(), "PERS");
+        assert_eq!(other[0].label(), "PER");
         assert_eq!(other[0].location, Location::text(0, 7));
     }
 
     #[test]
     fn source_mode_compares_literal_spellings_for_other_datasets() {
-        let reference = [GoldEntity::full("Zoë", EntityType::Person, "PERSON", 0, 3)];
-        let count = |mode: NerScoring| {
+        let count = |mode: NerScoring, spelling: &str| {
+            let reference = [GoldEntity::full("Zoë", EntityType::Person, spelling, 0, 3)];
             let (gold, _) = mode.reference(None, &reference);
             let mut predicted = vec![Signal::new(
                 SignalId::new(0),
@@ -168,7 +168,9 @@ mod tests {
             mode.predictions(&mut predicted);
             EvalComparison::compare("Zoë", gold, predicted).correct_count()
         };
-        assert_eq!(count(NerScoring::Source), 0);
-        assert_eq!(count(NerScoring::Dataset), 1);
+        for spelling in ["PERSON", "PERS"] {
+            assert_eq!(count(NerScoring::Source, spelling), 0, "{spelling}");
+            assert_eq!(count(NerScoring::Dataset, spelling), 1, "{spelling}");
+        }
     }
 }

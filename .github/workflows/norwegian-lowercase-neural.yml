@@ -7,6 +7,10 @@ on:
         description: Measure the four complete splits before a reference receipt exists
         type: boolean
         default: false
+      require_bitwise_confidence:
+        description: Require every binary32 score to match the reference bit for bit
+        type: boolean
+        default: false
   # Add a marker to the PR body to opt in, including before this workflow first lands.
   # Later pushes and unrelated body edits leave an ongoing measurement alone.
   pull_request:
@@ -44,6 +48,7 @@ jobs:
       SOURCE: ${{ matrix.source }}
       SPLIT: ${{ matrix.split }}
       VERIFY: ${{ github.event_name == 'workflow_dispatch' && !inputs.measure_only || contains(github.event.pull_request.body, '<!-- run-norwegian-lowercase-neural -->') }}
+      REQUIRE_BITWISE: ${{ github.event_name == 'workflow_dispatch' && inputs.require_bitwise_confidence }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -164,28 +169,39 @@ jobs:
         if: env.VERIFY == 'true'
         shell: bash
         run: |
+          python scripts/qa/confidence_replay.py verify \
+            --reference docs/eval/norwegian-confidence-reference.json \
+            --source "$SOURCE" --split "$SPLIT" \
+            --predictions "$WORK/private/predictions.jsonl" --budget "$WORK/aggregate/budget.json" \
+            > "$WORK/verified-confidence.json"
+          mv "$WORK/verified-confidence.json" "$WORK/aggregate/confidence-check.json"
           PYTHONPATH=scripts/qa python - "$WORK/aggregate" "$SOURCE-$SPLIT" <<'PY'
           import json
+          import os
           import sys
           from pathlib import Path
-          from assemble_norwegian_place_receipts import SCHEMA
-          from norwegian_nuner_places import verify_receipt
+          from assemble_norwegian_place_receipts import SCHEMA, verify_split_receipts
 
           directory, shard = sys.argv[1:]
+          directory = Path(directory)
           study = json.loads(Path("docs/eval/norwegian-lowercase-neural.json").read_bytes())
           if study["schema"] != SCHEMA:
               raise SystemExit("Unexpected reference receipt schema")
-          expected = study["splits"][shard]
-          stock = json.loads((Path(directory) / "stock.json").read_bytes())
-          verify_receipt(stock, expected["stock"])
-          for name in ("routing", "budget"):
-              measured = json.loads((Path(directory) / f"{name}.json").read_bytes())
-              if name == "budget" and measured["ordered_confidence_sha256"] != expected[name]["ordered_confidence_sha256"]:
-                  print("::warning::Ordered native confidence bits differ from the checked-in receipt.")
-              if measured != expected[name]:
-                  raise SystemExit(f"The {name} aggregate differs from the checked-in receipt")
+          measured = {
+              name: json.loads((directory / f"{name}.json").read_bytes())
+              for name in ("stock", "routing", "budget")
+          }
+          proof = json.loads((directory / "confidence-check.json").read_bytes())
+          hashes = (proof["measured_confidence_sha256"], proof["reference_confidence_sha256"])
+          if proof["status"] == "bounded":
+              print("::warning::The reference and replay have different raw score bits. Each corresponding score differs by less than 2^-16.")
+          verify_split_receipts(
+              measured, study["splits"][shard],
+              verified_confidence_hashes=None if os.environ["REQUIRE_BITWISE"] == "true" else hashes,
+          )
+          print(f"{shard}: all spans, review selections and counts match; confidence verification {proof['status']} on {proof['scores']} scores.")
           PY
-      - name: Save the three aggregate receipts
+      - name: Save the aggregate receipts and confidence verification
         if: ${{ !cancelled() && steps.alignment.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -194,5 +210,6 @@ jobs:
             ${{ runner.temp }}/norwegian-neural/aggregate/stock.json
             ${{ runner.temp }}/norwegian-neural/aggregate/routing.json
             ${{ runner.temp }}/norwegian-neural/aggregate/budget.json
+            ${{ runner.temp }}/norwegian-neural/aggregate/confidence-check.json
           if-no-files-found: error
           retention-days: 30

@@ -9944,6 +9944,20 @@
       "records": []
     },
     {
+      "id": "MoriscoNER",
+      "name": "MoriscoNER",
+      "domain": "Moroccan Darija in Latin script",
+      "measurement": "Tagged-token counts",
+      "coverage_action": "Inspect measured scope",
+      "declared_tasks": [
+        "ner"
+      ],
+      "declared_splits": [
+        "test"
+      ],
+      "records": []
+    },
+    {
       "id": "MovieCoref",
       "name": "MovieCoref",
       "domain": "literature",
@@ -11656,7 +11670,9 @@
       "domain": "narrative",
       "measurement": "Other corpus counts",
       "coverage_action": "Inspect measured scope",
-      "declared_tasks": [],
+      "declared_tasks": [
+        "coref"
+      ],
       "declared_splits": [],
       "records": []
     },

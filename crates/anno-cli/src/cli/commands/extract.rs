@@ -421,7 +421,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
     .map_err(CliError::from)?;
     let mut ran_joint = false;
     let mut relation_provenance = None;
-    let (mut entities, mut relation_triples, runtime_model) = if args.extract_relations {
+    let (mut entities, mut relation_triples) = if args.extract_relations {
         let entity_schema: Vec<&str> = match (&extract_types, args.model, model) {
             (None, None, ModelBackend::Glinerel72m) => backend
                 .as_zero_shot()
@@ -442,7 +442,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
                 .map_err(|e| CliError::from(format!("Relation extraction failed: {e}")))?;
             ran_joint = true;
             relation_provenance = producer;
-            (out.entities, out.relations, backend.runtime_name())
+            (out.entities, out.relations)
         } else {
             #[cfg(feature = "onnx-local")]
             if matches!(model, ModelBackend::GlinerRelex) {
@@ -455,7 +455,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
                 args.threshold,
                 args.quiet,
             )?;
-            (entities, Vec::new(), backend.runtime_name())
+            (entities, Vec::new())
         }
     } else {
         let entities = extract_mentions(
@@ -465,7 +465,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
             args.threshold,
             args.quiet,
         )?;
-        (entities, Vec::new(), backend.runtime_name())
+        (entities, Vec::new())
     };
 
     let elapsed = start.elapsed();
@@ -662,7 +662,8 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
                     "type": r.relation_type,
                     "confidence": r.confidence,
                 });
-                if let Some(producer) = &relation_provenance {
+                provenance["runtime_model_version"] = backend.version().into();
+            if let Some(producer) = &relation_provenance {
                     row["provenance"] = serde_json::json!(producer);
                 }
                 Some(row)
@@ -696,12 +697,13 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
             let mut provenance = build_provenance(
                 &text,
                 model,
-                runtime_model,
+                backend.runtime_name(),
                 &entities_out,
                 elapsed,
                 language,
                 source_url.as_deref(),
             );
+            provenance["runtime_model_version"] = backend.version().into();
             if let Some(producer) = &relation_provenance {
                 provenance["relation_producer"] = serde_json::json!(producer);
             }

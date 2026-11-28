@@ -191,6 +191,19 @@ records the explicit path or Hub ID in `checkpoint`; file contents can
 change independently of that selector. The loader reads `tokenizer.json`
 and the BIO label mapping in `config.json`.
 
+For checkpoints trained on the first subpiece of each whitespace-delimited
+word, set `ANNO_BERT_AGGREGATION=first-whitespace`. Anno passes the source
+words to the tokenizer and applies the first piece's BIO tag to its whole
+word, including punctuation. Offsets count Unicode characters in the original
+text. Long inputs use complete-word windows, and a BIO span can cross a window
+boundary. A single word that exceeds the model window produces an error.
+The policy appears in the model version in extraction JSON provenance.
+The default is `native`.
+
+Rust callers can select the policy per instance using
+`BertNEROnnx::with_config(path, config)?.with_aggregation(BertAggregation::FirstWhitespace)`.
+Both types are in `anno::backends::onnx`.
+
 `anno extract --model nuner` accepts `NUNER_MODEL_PATH` with either input
 form, including when `--extract-types` supplies the labels. NuNER Zero
 merges adjacent width-one predictions of the same type. The export
