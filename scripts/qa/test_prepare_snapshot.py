@@ -19,10 +19,6 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def blob(data):
-    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
-
-
 class PrepareSnapshotTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -30,7 +26,7 @@ class PrepareSnapshotTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.dest = self.root / "model"
         self.files = {
-            "config.json": {"git_blob": blob(b"config"), "size": 6},
+            "config.json": {"sha256": sha(b"config"), "size": 6},
             "nested/weights": {"sha256": sha(b"weights")},
         }
 
@@ -111,7 +107,7 @@ class PrepareSnapshotTests(unittest.TestCase):
         (self.dest / "config.json").write_bytes(b"other")
         fetch = Mock(side_effect=AssertionError("unexpected fetch"))
         with self.assertRaisesRegex(ValueError, "another model variant"):
-            self.run_prepare(fetch, other_configs=[{"git_blob": blob(b"other")}])
+            self.run_prepare(fetch, other_configs=[{"sha256": sha(b"other")}])
         self.assertEqual((self.dest / "config.json").read_bytes(), b"other")
 
     def test_repair_rejects_a_conflicting_subdirectory_before_replacing_files(self):
