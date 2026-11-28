@@ -475,12 +475,7 @@ impl CrfNER {
     /// - `-1:word.lower={word}` - Previous word features
     /// - `+1:word.lower={word}` - Next word features
     /// - `BOS` / `EOS` - Beginning/end of sentence markers
-    pub(super) fn extract_features(
-        &self,
-        tokens: &[&str],
-        pos: usize,
-        _prev_label: &str,
-    ) -> Vec<String> {
+    pub(super) fn extract_features(&self, tokens: &[&str], pos: usize) -> Vec<String> {
         let mut features = Vec::with_capacity(20);
         let word = tokens[pos];
 
@@ -629,22 +624,23 @@ impl CrfNER {
         let mut backpointers = vec![vec![0usize; m]; n];
 
         // Initialize first position
-        let features = self.extract_features(tokens, 0, "O");
+        let features = self.extract_features(tokens, 0);
         for (j, label) in self.labels.iter().enumerate() {
             scores[0][j] = self.score_label(&features, label);
         }
 
         // Forward pass
         for i in 1..n {
+            let features = self.extract_features(tokens, i);
             for (j, label) in self.labels.iter().enumerate() {
+                let emission = self.score_label(&features, label);
                 let mut best_score = f64::NEG_INFINITY;
                 let mut best_prev = 0;
 
                 for (k, prev_label) in self.labels.iter().enumerate() {
-                    let features = self.extract_features(tokens, i, prev_label);
                     let trans_key = format!("trans:{}->{}", prev_label, label);
                     let trans_score = self.weights.get(&trans_key).copied().unwrap_or(0.0);
-                    let score = scores[i - 1][k] + self.score_label(&features, label) + trans_score;
+                    let score = scores[i - 1][k] + emission + trans_score;
 
                     if score > best_score {
                         best_score = score;
