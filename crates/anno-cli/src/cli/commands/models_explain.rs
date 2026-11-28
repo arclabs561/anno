@@ -110,27 +110,26 @@ fn plan(args: &ExplainArgs) -> Plan {
             )
         }
         Operation::Privacy { model, types } if automatic_contact_rules(*model, types) => {
-            let mut choices = Vec::new();
             #[cfg(feature = "gliner2-fastino")]
-            choices.push(preflight(ModelBackend::Gliner2Pii, false, false));
+            let pii = preflight(ModelBackend::Gliner2Pii, false, false);
             #[cfg(not(feature = "gliner2-fastino"))]
-            choices.push(Preflight {
+            let pii = Preflight {
                 checkpoint_override: None,
                 model: "gliner2-pii",
                 eligible: false,
                 local_assets: "not_checked",
                 reason: "The gliner2-fastino Cargo feature is disabled.",
-            });
-            choices.push(Preflight {
+            };
+            let rules = Preflight {
                 checkpoint_override: None,
                 model: "contact-rules",
                 eligible: true,
                 local_assets: "built_in",
                 reason:
                     "Structured and regex contact rules run on every automatic CONTACT request.",
-            });
+            };
             notes.push("Prepared PII predictions supplement the contact rules. A model load or inference failure leaves the rules available.");
-            ("privacy", None, choices)
+            ("privacy", None, vec![pii, rules])
         }
         Operation::Privacy { model, .. } => {
             notes.push("Structured privacy rules also run. The requested categories filter the resulting PII spans.");
