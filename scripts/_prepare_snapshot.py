@@ -8,19 +8,14 @@ from tempfile import TemporaryDirectory
 
 
 def matches(path, spec):
-    """Check a Hub LFS SHA-256 or a Git blob ID and its declared byte length."""
+    """Check the pinned SHA-256 and the declared byte length when supplied."""
     if not path.is_file():
         return False
     size = path.stat().st_size
     if "size" in spec and spec["size"] != size:
         return False
     with path.open("rb") as stream:
-        if "sha256" in spec:
-            return hashlib.file_digest(stream, "sha256").hexdigest() == spec["sha256"]
-        blob = hashlib.sha1(f"blob {size}\0".encode())
-        for block in iter(lambda: stream.read(1 << 20), b""):
-            blob.update(block)
-        return blob.hexdigest() == spec["git_blob"]
+        return hashlib.file_digest(stream, "sha256").hexdigest() == spec["sha256"]
 
 
 def pinned_inputs(source, stage, hashes):

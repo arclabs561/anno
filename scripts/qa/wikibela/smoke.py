@@ -19,11 +19,11 @@ FILES = {
     "model_wiki.ckpt": (2243434498, "b13ec79092a6a60db30e3e366aa1e0dc55ecc85a02ab4427ef4d163847a7dd26"),
 }
 XLM_FILES = {
-    "config.json": (616, "8e5fb14e1352fd8fc678a7b293b63cfb5cf091f6"),
+    "config.json": (616, "ec7c3a99c58a38ebb702a2297f1c4586944e841b5eb29d201ff87e0f9c9abe0e"),
     "model.safetensors": (2244817354, "2dfa19f172412917cab174da04b46e2134811b723666965fd0aabd97caa6e23b"),
-    "sentencepiece.bpe.model": (5069051, "db9af13bf09fd3028ca32be90d3fb66d5e470399"),
-    "tokenizer.json": (9096718, "463f3414782c1c9405828c9b31bfa36dda1f45c5"),
-    "tokenizer_config.json": (25, "34ddbd64a4cd3f2d9d8a9120d3662d0bf91baead"),
+    "sentencepiece.bpe.model": (5069051, "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"),
+    "tokenizer.json": (9096718, "a898ea75433890f6610f4e470b8ebeb0c21dce5c8dd61f892eb09eb5919d2e2c"),
+    "tokenizer_config.json": (25, "994f46754c5bf4014f1aa92d34b1374319c3a6b3f702105cd5b742beaecd18ce"),
 }
 XLM_REV = "c23d21b0620b635a76227c604d44e43a9f0ee389"
 GIB = 1024 ** 3
@@ -75,8 +75,7 @@ def download(root, repo, revision, files):
 def check_file(path, size, expected):
     if path.stat().st_size != size:
         raise ValueError(f"wrong size for {path}")
-    # HF publishes SHA-256 for LFS and the Git blob ID for the small XLM assets.
-    hasher = hashlib.sha256() if len(expected) == 64 else hashlib.sha1(f"blob {size}\0".encode())
+    hasher = hashlib.sha256()
     with path.open("rb") as file:
         for chunk in iter(lambda: file.read(8 << 20), b""):
             hasher.update(chunk)
