@@ -18,7 +18,7 @@ on:
       - 'crates/anno-cli/src/cli/commands/extract.rs'
       - 'scripts/export_gliner_relex_*.py'
       - 'scripts/qa/prepare_replay_cache.py'
-      - 'scripts/qa/test_prepare_replay_cache.py'
+      - 'scripts/qa/checkpoint_replay/test_hub_restore.py'
       - 'scripts/_prepare_snapshot.py'
       - 'scripts/qa/joint_baseline/relex_predicate_ranking.py'
       - 'scripts/qa/check_gliner_relex_cli.py'
@@ -58,7 +58,7 @@ jobs:
           python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.15.0+cpu
           python -m pip install --no-cache-dir gliner==0.2.30 transformers==5.22.2 onnx==1.23.2 onnxruntime==1.32.0 sentencepiece==0.2.3
       - name: Verify offline cache restore controls
-        run: python -m unittest discover -s scripts/qa -p test_prepare_replay_cache.py
+        run: python -m unittest discover -s scripts/qa/checkpoint_replay -p test_hub_restore.py
       - name: Prepare the pinned native runtime
         run: |
           mkdir -p "$RUNNER_TEMP/ort"
