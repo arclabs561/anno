@@ -4,26 +4,12 @@
 
 use crate::{Error, Result};
 
-/// Returns true in local-only builds or when Anno or the Hub is configured for offline use.
-///
-/// The flag blocks *new* network fetches; cached models still load via
-/// [`download_model_file`]. Backends constructed from local paths bypass
-/// this layer entirely.
-pub fn no_downloads() -> bool {
-    !cfg!(feature = "hub-downloads")
-        || ["ANNO_NO_DOWNLOADS", "HF_HUB_OFFLINE"]
-            .iter()
-            .any(|key| no_downloads_from(std::env::var(key).ok().as_deref()))
-}
+#[cfg(test)]
+use crate::env::no_downloads_from;
 
-fn no_downloads_from(value: Option<&str>) -> bool {
-    match value {
-        Some(v) => matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "1" | "true" | "yes" | "y" | "on"
-        ),
-        None => false,
-    }
+/// Resolve weights from disk when Hub transport is absent or downloads are disabled.
+pub fn no_downloads() -> bool {
+    !cfg!(feature = "hub-downloads") || crate::env::model_downloads_disabled()
 }
 
 #[cfg(feature = "hub-downloads")]

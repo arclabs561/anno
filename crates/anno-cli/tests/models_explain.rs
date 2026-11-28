@@ -3,9 +3,9 @@ use serde_json::Value;
 use std::{fs, path::Path, process::Command};
 use tempfile::tempdir;
 
-fn plan(root: &Path, args: &[&str]) -> Value {
-    let result = Command::new(env!("CARGO_BIN_EXE_anno"))
-        .args(args)
+fn command(root: &Path, args: &[&str]) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_anno"));
+    cmd.args(args)
         .env("HF_HOME", root)
         .env("HF_HUB_CACHE", root.join("hub"))
         .env("ANNO_CONFIG_DIR", root)
@@ -15,9 +15,16 @@ fn plan(root: &Path, args: &[&str]) -> Value {
         .env("ANNO_GLINEREL_PYTHON", root.join("missing-python"))
         .env("OTTER_CROSS_MODEL_DIR", root.join("otter-cross"))
         .env("OTTER_BI_MODEL_DIR", root.join("otter-bi"))
-        .env("GLINER2_PII_MODEL_DIR", root.join("pii"))
-        .output()
-        .unwrap();
+        .env("GLINER2_PII_MODEL_DIR", root.join("pii"));
+    cmd
+}
+
+fn plan(root: &Path, args: &[&str]) -> Value {
+    read_plan(&mut command(root, args))
+}
+
+fn read_plan(cmd: &mut Command) -> Value {
+    let result = cmd.output().unwrap();
     assert!(
         result.status.success(),
         "{}",
@@ -107,4 +114,35 @@ fn explains_contact_rules_and_honors_profile_and_cli_precedence() {
     assert_eq!(explicit["selection_source"], "command_line");
     assert_eq!(explicit["planned_first_attempt"], "otter-cross");
     assert_eq!(explicit["candidates"][0]["eligible"], false);
+}
+
+#[test]
+fn explicit_hub_models_respect_download_policy_and_local_overrides() {
+    let dir = tempdir().unwrap();
+    let backends = [
+        ("glinerel-72m", "ANNO_GLINEREL_MODEL_DIR"),
+        #[cfg(feature = "gliner2-fastino")]
+        ("gliner2-pii", "GLINER2_PII_MODEL_DIR"),
+    ];
+    for (model, var) in backends {
+        let args = ["models", "explain", "extract", "--model", model, "--json"];
+        for online in [false, true] {
+            let mut cmd = command(dir.path(), &args);
+            cmd.env_remove(var).env("HF_ENDPOINT", "http://127.0.0.1:1");
+            if online {
+                cmd.env_remove("ANNO_NO_DOWNLOADS")
+                    .env_remove("HF_HUB_OFFLINE");
+            }
+            let result = read_plan(&mut cmd);
+            assert_eq!(result["planned_first_attempt"], model);
+            let candidate = &result["candidates"][0];
+            assert_eq!(candidate["local_assets"], "missing");
+            assert_eq!(candidate["eligible"], online, "{model}, online={online}");
+
+            cmd.env(var, dir.path().join("absent-local-export"));
+            let local = read_plan(&mut cmd);
+            assert_eq!(local["planned_first_attempt"], model);
+            assert_eq!(local["candidates"][0]["eligible"], false);
+        }
+    }
 }

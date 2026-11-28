@@ -762,11 +762,22 @@ impl BackendFactory {
                 )
             })),
             "glinerel_72m" => {
-                let directory = std::env::var_os("ANNO_GLINEREL_MODEL_DIR").map(PathBuf::from).or_else(|| {
-                    let hub = std::env::var_os("HF_HUB_CACHE").or_else(|| std::env::var_os("HUGGINGFACE_HUB_CACHE")).map(PathBuf::from)
-                        .or_else(|| std::env::var_os("HF_HOME").map(|home| Path::new(&home).join("hub")))
+                let configured = std::env::var_os("ANNO_GLINEREL_MODEL_DIR")
+                    .filter(|path| !path.is_empty())
+                    .map(PathBuf::from);
+                let directory = configured.or_else(|| {
+                    let hub = std::env::var_os("HF_HUB_CACHE")
+                        .or_else(|| std::env::var_os("HUGGINGFACE_HUB_CACHE"))
+                        .map(PathBuf::from)
+                        .or_else(|| {
+                            std::env::var_os("HF_HOME").map(|home| Path::new(&home).join("hub"))
+                        })
                         .or_else(|| dirs::cache_dir().map(|dir| dir.join("huggingface/hub")))?;
-                    Some(hub.join("models--VAGOsolutions--SauerkrautLM-GLiNEREL-72m/snapshots/34c024bb2ea85326526f6c5d150b9afe8bbe4808"))
+                    Some(
+                        hub.join("models--VAGOsolutions--SauerkrautLM-GLiNEREL-72m")
+                            .join("snapshots")
+                            .join("34c024bb2ea85326526f6c5d150b9afe8bbe4808"),
+                    )
                 });
                 Some(directory.is_some_and(|dir| {
                     anno::backends::glinerel::GLiNEREL::model_files_available(&dir)
