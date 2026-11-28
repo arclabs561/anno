@@ -294,7 +294,7 @@ impl EntityType {
 
         match label.to_uppercase().as_str() {
             // Named entities (multiple variations)
-            "PER" | "PERSON" => EntityType::Person,
+            "PER" | "PERS" | "PERSON" => EntityType::Person,
             "ORG" | "ORGANIZATION" | "COMPANY" | "CORPORATION" => EntityType::Organization,
             "LOC" | "LOCATION" | "GPE" | "GEO-LOC" => EntityType::Location,
             // WNUT / FewNERD specific types (common in social media / Wikipedia)
@@ -2955,6 +2955,23 @@ mod tests {
         assert_eq!(restored.start(), original.start());
         assert_eq!(restored.end(), original.end());
         assert!((restored.confidence.value() - original.confidence.value()).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn recognizes_pers_in_bioes_without_changing_custom_names() {
+        for prefix in ["", "B-", "I-", "E-", "S-"] {
+            for spelling in ["PERS", "pers", "Pers"] {
+                let label = format!("{prefix}{spelling}");
+                assert_eq!(EntityType::from_label(&label), EntityType::Person);
+            }
+        }
+        let custom = EntityType::custom("PERS", EntityCategory::Misc);
+        let encoded = serde_json::to_string(&custom).unwrap();
+        assert_eq!(
+            serde_json::from_str::<EntityType>(&encoded).unwrap(),
+            custom
+        );
+        assert_ne!(EntityType::from_label("PERSIST"), EntityType::Person);
     }
 
     #[test]

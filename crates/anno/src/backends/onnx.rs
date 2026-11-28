@@ -24,6 +24,43 @@ use crate::{EntityCategory, EntityType};
 #[cfg(feature = "onnx-local")]
 use {ndarray::Array2, ort::session::Session, std::collections::HashMap, tokenizers::Tokenizer};
 
+/// Policy for projecting token-classification scores onto source text.
+#[cfg(feature = "onnx-local")]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum BertAggregation {
+    /// Anno's native piece-aware span decoder.
+    #[default]
+    Native,
+    /// Classify each whitespace-delimited source word by its first piece.
+    FirstWhitespace,
+}
+
+#[cfg(feature = "onnx-local")]
+impl std::str::FromStr for BertAggregation {
+    type Err = Error;
+    fn from_str(value: &str) -> Result<Self> {
+        match value {
+            "native" => Ok(Self::Native),
+            "first-whitespace" => Ok(Self::FirstWhitespace),
+            _ => Err(Error::InvalidInput(
+                "ANNO_BERT_AGGREGATION must be native or first-whitespace".into(),
+            )),
+        }
+    }
+}
+
+#[cfg(feature = "onnx-local")]
+fn whitespace_words(text: &str) -> Vec<(usize, usize)> {
+    // Python str.split() also counts the four ASCII information separators.
+    static WORDS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"[^\s\x1c-\x1f]+").expect("valid word regex")
+    });
+    WORDS
+        .find_iter(text)
+        .map(|m| (m.start(), m.end()))
+        .collect()
+}
+
 /// Configuration for BERT NER model loading.
 #[cfg(feature = "onnx-local")]
 #[derive(Debug, Clone)]
@@ -154,6 +191,7 @@ pub struct BertNEROnnx {
     id_to_label: HashMap<usize, String>,
     label_to_entity_type: HashMap<String, EntityType>,
     model_name: String,
+    aggregation: BertAggregation,
     /// Whether a quantized model was loaded.
     is_quantized: bool,
     artifact_paths: BertNerArtifactPaths,
@@ -240,7 +278,23 @@ impl BertNEROnnx {
     /// # Returns
     /// BERT NER ONNX model instance
     pub fn new(model_name: &str) -> Result<Self> {
-        Self::with_config(model_name, BertNERConfig::default())
+        let aggregation = match std::env::var("ANNO_BERT_AGGREGATION") {
+            Ok(value) => value.parse()?,
+            Err(std::env::VarError::NotPresent) => BertAggregation::default(),
+            Err(std::env::VarError::NotUnicode(_)) => {
+                return Err(Error::InvalidInput(
+                    "ANNO_BERT_AGGREGATION must be UTF-8".into(),
+                ))
+            }
+        };
+        Ok(Self::with_config(model_name, BertNERConfig::default())?.with_aggregation(aggregation))
+    }
+
+    /// Select the source-word aggregation policy for this constructed instance.
+    #[must_use]
+    pub fn with_aggregation(mut self, aggregation: BertAggregation) -> Self {
+        self.aggregation = aggregation;
+        self
     }
 
     /// Create a new BERT NER ONNX model with custom configuration.
@@ -306,6 +360,7 @@ impl BertNEROnnx {
             tokenizer: std::sync::Arc::new(tokenizer),
             id_to_label,
             label_to_entity_type,
+            aggregation: BertAggregation::Native,
             model_name: model_name.to_string(),
             is_quantized,
             artifact_paths: BertNerArtifactPaths {
@@ -387,6 +442,7 @@ impl BertNEROnnx {
             tokenizer: std::sync::Arc::new(tokenizer),
             id_to_label,
             label_to_entity_type,
+            aggregation: BertAggregation::Native,
             model_name: dir.display().to_string(),
             is_quantized,
             artifact_paths: BertNerArtifactPaths {
@@ -429,6 +485,32 @@ impl BertNEROnnx {
     }
 
     fn encode_untruncated(&self, text: &str) -> Result<tokenizers::Encoding> {
+        if self.aggregation == BertAggregation::FirstWhitespace {
+            let words = whitespace_words(text);
+            let forms: Vec<_> = words.iter().map(|&(a, b)| &text[a..b]).collect();
+            let mut encoding = self
+                .tokenizer
+                .encode(forms, true)
+                .map_err(|error| Error::Parse(format!("Failed to tokenize words: {error}")))?;
+            // Pretokenized offsets are relative to each input word. Restore
+            // global UTF-8 offsets for the public trace and windowing contract.
+            for i in 0..encoding.len() {
+                if let Some(id) = encoding.get_word_ids()[i] {
+                    let &(start, end) = words.get(id as usize).ok_or_else(|| {
+                        Error::Parse("tokenizer returned an unknown source word ID".into())
+                    })?;
+                    let offset = &mut encoding.get_offsets_mut()[i];
+                    if offset.1 > end - start {
+                        return Err(Error::Parse(
+                            "tokenizer piece exceeds its input word".into(),
+                        ));
+                    }
+                    offset.0 += start;
+                    offset.1 += start;
+                }
+            }
+            return Ok(encoding);
+        }
         self.tokenizer
             .encode(text, true)
             .map_err(|error| Error::Parse(format!("Failed to tokenize input: {error}")))
@@ -539,6 +621,7 @@ impl BertNEROnnx {
         );
         // Alternative formats
         map.insert("PER".to_string(), EntityType::Person);
+        map.insert("PERS".to_string(), EntityType::from_label("PERS"));
         map.insert("ORG".to_string(), EntityType::Organization);
         map.insert("LOC".to_string(), EntityType::Location);
         map.insert(
@@ -570,10 +653,79 @@ impl BertNEROnnx {
         // sentence-boundary chunks and merge results.
         let probe = self.encode_untruncated(text)?;
         if probe.get_ids().len() > Self::MAX_TOKENS + 2 {
+            if self.aggregation == BertAggregation::FirstWhitespace {
+                return self.extract_long_whitespace(text, &probe);
+            }
             return self.extract_entities_chunked(text);
         }
 
         self.extract_entities_single(text, &probe)
+    }
+
+    /// Score complete words in bounded windows, then apply BIO once to the
+    /// entire document so a same-class continuation can cross a window seam.
+    fn extract_long_whitespace(
+        &self,
+        text: &str,
+        probe: &tokenizers::Encoding,
+    ) -> Result<Vec<Entity>> {
+        let words = whitespace_words(text);
+        let mut sizes = vec![0; words.len()];
+        for id in probe.get_word_ids().iter().flatten() {
+            sizes[*id as usize] += 1;
+        }
+        let specials = probe
+            .get_special_tokens_mask()
+            .iter()
+            .filter(|&&mask| mask == 1)
+            .count();
+        let budget = (Self::MAX_TOKENS + 2).saturating_sub(specials);
+        let mut winners = Vec::with_capacity(words.len());
+        for range in Self::word_windows(&sizes, budget)? {
+            let first = range.start;
+            let end = range.end;
+            let encoding = self.encode_untruncated(&text[words[first].0..words[end - 1].1])?;
+            self.with_logits(&encoding, |output, _| {
+                let (shape, data) = output
+                    .try_extract_tensor::<f32>()
+                    .map_err(|e| Error::Parse(e.to_string()))?;
+                winners.extend(Self::first_word_winners(
+                    &encoding,
+                    end - first,
+                    shape,
+                    data,
+                )?);
+                Ok(())
+            })?;
+        }
+        Ok(Self::decode_whitespace(
+            &self.id_to_label,
+            &self.label_to_entity_type,
+            text,
+            &words,
+            &winners,
+        ))
+    }
+
+    fn word_windows(sizes: &[usize], budget: usize) -> Result<Vec<std::ops::Range<usize>>> {
+        let mut windows = Vec::new();
+        let mut first = 0;
+        while first < sizes.len() {
+            let mut end = first;
+            let mut used = 0;
+            while end < sizes.len() && sizes[end] <= budget - used {
+                used += sizes[end];
+                end += 1;
+            }
+            if end == first {
+                return Err(Error::InvalidInput(
+                    "a single whitespace word exceeds the BERT token window".into(),
+                ));
+            }
+            windows.push(first..end);
+            first = end;
+        }
+        Ok(windows)
     }
 
     /// Split long text into sentence-boundary chunks that fit within BERT's
@@ -868,12 +1020,15 @@ impl BertNEROnnx {
             let labels = logits
                 .iter()
                 .map(|row| {
-                    let label_id = row
-                        .iter()
-                        .enumerate()
-                        .max_by(|(_, left), (_, right)| left.total_cmp(right))
-                        .map(|(id, _)| id)
-                        .unwrap_or(0);
+                    let label_id = match self.aggregation {
+                        BertAggregation::FirstWhitespace => Self::winning_class(row).0,
+                        BertAggregation::Native => row
+                            .iter()
+                            .enumerate()
+                            .max_by(|(_, left), (_, right)| left.total_cmp(right))
+                            .map(|(id, _)| id)
+                            .unwrap_or(0),
+                    };
                     self.id_to_label
                         .get(&label_id)
                         .cloned()
@@ -912,6 +1067,129 @@ impl BertNEROnnx {
         })
     }
 
+    fn first_word_winners(
+        encoding: &tokenizers::Encoding,
+        words: usize,
+        shape: &[i64],
+        logits: &[f32],
+    ) -> Result<Vec<Option<(usize, f64)>>> {
+        if shape.len() != 3 || shape[0] != 1 || shape[1] != encoding.len() as i64 || shape[2] <= 0 {
+            return Err(Error::Parse(format!(
+                "word labels require one logit row per token, got {shape:?}"
+            )));
+        }
+        let width = shape[2] as usize;
+        if encoding.len().checked_mul(width) != Some(logits.len()) {
+            return Err(Error::Parse(
+                "word label scores disagree with the output shape".into(),
+            ));
+        }
+        let mut winners = vec![None; words];
+        for (i, row) in logits.chunks_exact(width).enumerate() {
+            let Some(id) = encoding.get_word_ids()[i] else {
+                continue;
+            };
+            if encoding.get_special_tokens_mask()[i] != 0 {
+                continue;
+            }
+            let slot = winners.get_mut(id as usize).ok_or_else(|| {
+                Error::Parse("tokenizer returned an unknown source word ID".into())
+            })?;
+            // Ties select the first column, the same argmax convention as PyTorch.
+            slot.get_or_insert_with(|| Self::winning_class(row));
+        }
+        Ok(winners)
+    }
+
+    fn decode_whitespace(
+        labels: &HashMap<usize, String>,
+        types: &HashMap<String, EntityType>,
+        text: &str,
+        words: &[(usize, usize)],
+        winners: &[Option<(usize, f64)>],
+    ) -> Vec<Entity> {
+        let offsets = crate::offset::SpanConverter::new(text);
+        let mut entities = Vec::new();
+        let mut open: Option<(usize, usize, &str, EntityType, f64)> = None;
+        let mut emit = |(start, end, _, ty, confidence)| {
+            entities.push(Entity::new(
+                &text[start..end],
+                ty,
+                offsets.byte_to_char(start),
+                offsets.byte_to_char(end),
+                confidence,
+            ));
+        };
+        for (&(start, end), &winner) in words.iter().zip(winners) {
+            let tagged = winner.and_then(|(id, confidence)| {
+                let label = labels.get(&id)?.as_str();
+                let (inside, name) = if let Some(name) = label.strip_prefix("I-") {
+                    (true, name)
+                } else {
+                    (false, label.strip_prefix("B-").unwrap_or(label))
+                };
+                if name.is_empty()
+                    || matches!(
+                        name,
+                        "O" | "PAD"
+                            | "[PAD]"
+                            | "<pad>"
+                            | "UNK"
+                            | "[UNK]"
+                            | "<unk>"
+                            | "[CLS]"
+                            | "[SEP]"
+                            | "[MASK]"
+                    )
+                    || name
+                        .strip_prefix("LABEL_")
+                        .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+                {
+                    return None;
+                }
+                let ty = types
+                    .get(label)
+                    .or_else(|| types.get(name))
+                    .cloned()
+                    .unwrap_or_else(|| EntityType::custom(name, EntityCategory::Misc));
+                Some((inside, name, ty, confidence))
+            });
+            if let Some((inside, name, ty, confidence)) = tagged {
+                if inside {
+                    if let Some((_, last, prior, _, _)) = &mut open {
+                        if *prior == name {
+                            *last = end;
+                            continue;
+                        }
+                    }
+                }
+                if let Some(previous) = open.take() {
+                    emit(previous);
+                }
+                open = Some((start, end, name, ty, confidence));
+            } else if let Some(previous) = open.take() {
+                emit(previous);
+            }
+        }
+        if let Some(previous) = open {
+            emit(previous);
+        }
+        entities
+    }
+
+    fn winning_class(row: &[f32]) -> (usize, f64) {
+        let mut id = 0;
+        let mut max = f32::NEG_INFINITY;
+        for (i, &value) in row.iter().enumerate() {
+            if value > max {
+                id = i;
+                max = value;
+            }
+        }
+        let sum: f32 = row.iter().map(|x| (x - max).exp()).sum();
+        (id, if sum > 0.0 { (1.0 / sum) as f64 } else { 0.0 })
+    }
+
     /// Decode model output logits to NER entities.
     fn decode_output(
         &self,
@@ -934,6 +1212,18 @@ impl BertNEROnnx {
 
         let seq_len = shape[1] as usize;
         let num_labels = shape[2] as usize;
+
+        if self.aggregation == BertAggregation::FirstWhitespace {
+            let words = whitespace_words(text);
+            let winners = Self::first_word_winners(encoding, words.len(), shape, logits_data)?;
+            return Ok(Self::decode_whitespace(
+                &self.id_to_label,
+                &self.label_to_entity_type,
+                text,
+                &words,
+                &winners,
+            ));
+        }
 
         // Get token offsets for mapping back to character positions
         let offsets = encoding.get_offsets();
@@ -1266,8 +1556,12 @@ impl crate::Model for BertNEROnnx {
     }
 
     fn version(&self) -> String {
+        let suffix = match self.aggregation {
+            BertAggregation::Native => "",
+            BertAggregation::FirstWhitespace => ";aggregation=first-whitespace",
+        };
         format!(
-            "bert-onnx-{}-{}",
+            "bert-onnx-{}-{}{suffix}",
             self.model_name,
             if self.is_quantized { "q" } else { "fp32" }
         )
@@ -1296,6 +1590,141 @@ crate::backends::macros::define_feature_stub! {
 #[cfg(feature = "onnx-local")]
 mod tests {
     use super::*;
+
+    #[test]
+    fn first_whitespace_uses_bio_classes_and_original_punctuation() {
+        let labels = [
+            (0, "O"),
+            (1, "B-PER"),
+            (2, "I-PER"),
+            (3, "I-LOC"),
+            (4, "I-GPE"),
+            (5, "LABEL_0"),
+        ]
+        .into_iter()
+        .map(|(id, name)| (id, name.to_owned()))
+        .collect();
+        let text = "  “Zoë,”\t🚀Name!\u{a0}off\nSolo 漢市 城\u{1c}!";
+        let words = whitespace_words(text);
+        let winners = [1, 2, 0, 2, 3, 4, 5].map(|id| Some((id, 0.75)));
+        let spans = BertNEROnnx::decode_whitespace(
+            &labels,
+            &BertNEROnnx::build_label_to_entity_type(),
+            text,
+            &words,
+            &winners,
+        );
+        assert_eq!(
+            spans
+                .iter()
+                .map(|e| (&*e.text, e.start(), e.end()))
+                .collect::<Vec<_>>(),
+            [
+                ("“Zoë,”\t🚀Name!", 2, 15),
+                ("Solo", 20, 24),
+                ("漢市", 25, 27),
+                ("城", 28, 29)
+            ]
+        );
+        assert!(BertNEROnnx::word_windows(&[1, 511], 510).is_err());
+        assert!("unrecognized".parse::<BertAggregation>().is_err());
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn first_whitespace_roundtrips_unicode_bio_spans(
+            runs in proptest::collection::vec(
+                proptest::collection::vec(
+                    proptest::sample::select(vec!["Ñawi", "語", "A\u{301}", "ⵣ", "🌿,", "د."]),
+                    1..7,
+                ),
+                1..12,
+            ),
+            gap in proptest::sample::select(vec![" ", "\t", "\u{2003}", "\r\n", "\u{1f}"]),
+        ) {
+            let mut text = String::new();
+            let mut winners = Vec::new();
+            let mut expected = Vec::new();
+            let mut offset = 0;
+            for run in runs {
+                text.push_str(gap);
+                offset += gap.chars().count();
+                let start = offset;
+                for (i, word) in run.iter().enumerate() {
+                    if i > 0 {
+                        text.push_str(gap);
+                        offset += gap.chars().count();
+                    }
+                    text.push_str(word);
+                    offset += word.chars().count();
+                    winners.push(Some((if i == 0 { 1 } else { 2 }, 1.0)));
+                }
+                expected.push((start, offset, run.join(gap)));
+            }
+            let labels = [(1, "B-LOC".into()), (2, "I-LOC".into())].into_iter().collect();
+            let spans = BertNEROnnx::decode_whitespace(
+                &labels, &BertNEROnnx::build_label_to_entity_type(), &text,
+                &whitespace_words(&text), &winners,
+            );
+            let actual: Vec<_> = spans.into_iter()
+                .map(|entity| (entity.start(), entity.end(), entity.text))
+                .collect();
+            proptest::prop_assert_eq!(actual, expected);
+        }
+
+        #[test]
+        fn only_first_real_piece_votes_for_each_whitespace_word(
+            pieces in proptest::collection::vec(0_usize..8, 1..48),
+            tags in proptest::collection::vec(0_usize..3, 1..48),
+            rest in 0_usize..3,
+        ) {
+            // Also exercise a special token that carries a word ID.
+            let mut ids = vec![Some(0)];
+            let mut expected = Vec::new();
+            let mut logits = vec![7.0, 7.0, 7.0];
+            for (word, &count) in pieces.iter().enumerate() {
+                let label = tags[word % tags.len()];
+                expected.push((count > 0).then_some(label));
+                for piece in 0..count {
+                    ids.push(Some(word as u32));
+                    let mut scores = [0.0; 3];
+                    scores[if piece == 0 { label } else { rest }] = 3.0;
+                    logits.extend(scores);
+                }
+            }
+            ids.push(None);
+            logits.extend([7.0, 7.0, 7.0]);
+            let length = ids.len();
+            let mut mask = vec![0; length];
+            mask[0] = 1;
+            mask[length - 1] = 1;
+            let encoding = tokenizers::Encoding::new(
+                vec![1; length],
+                vec![0; length],
+                vec![String::new(); length],
+                ids,
+                vec![(0, 0); length],
+                mask,
+                vec![1; length],
+                vec![],
+                Default::default(),
+            );
+            let winners = BertNEROnnx::first_word_winners(
+                &encoding, pieces.len(), &[1, length as i64, 3], &logits,
+            ).unwrap();
+            let actual: Vec<_> = winners.iter().map(|w| w.map(|(id, _)| id)).collect();
+            proptest::prop_assert_eq!(actual, expected);
+            let windows = BertNEROnnx::word_windows(&pieces, 12).unwrap();
+            let mut next = 0;
+            for range in windows {
+                proptest::prop_assert_eq!(range.start, next);
+                proptest::prop_assert!(range.end > next);
+                proptest::prop_assert!(pieces[range.clone()].iter().sum::<usize>() <= 12);
+                next = range.end;
+            }
+            proptest::prop_assert_eq!(next, pieces.len());
+        }
+    }
 
     #[test]
     fn constructor_reports_missing_model_directory() {
@@ -1481,6 +1910,7 @@ mod tests {
     #[test]
     fn build_label_to_entity_type_standard() {
         let map = BertNEROnnx::build_label_to_entity_type();
+        assert_eq!(map["PERS"], EntityType::Person);
         assert_eq!(map["B-PER"], EntityType::Person);
         assert_eq!(map["I-PER"], EntityType::Person);
         assert_eq!(map["B-ORG"], EntityType::Organization);

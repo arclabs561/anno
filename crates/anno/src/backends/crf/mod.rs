@@ -217,24 +217,19 @@ fn clip_entities_at_sentence_boundaries(text: &str, entities: &mut Vec<Entity>) 
         return;
     }
 
+    let offsets = crate::offset::SpanConverter::new(text);
     entities.retain_mut(|e| {
-        for &b in &boundaries {
-            // Boundary is inside the entity span
-            if b > e.start() && b < e.end() {
-                // Truncate entity to end at the boundary
-                e.set_end(b);
-                // Rebuild entity text from the truncated span
-                let new_text: String = text
-                    .chars()
-                    .skip(e.start())
-                    .take(e.end() - e.start())
-                    .collect();
-                e.text = new_text.trim_end().to_string();
-                if e.text.is_empty() || e.start() >= e.end() {
-                    return false; // remove empty entity
-                }
-            }
+        let Some(&boundary) = boundaries.iter().find(|&&b| e.start() < b && b < e.end()) else {
+            return true;
+        };
+        let start = offsets.char_to_byte(e.start());
+        let end = offsets.char_to_byte(boundary);
+        let clipped = text[start..end].trim_end();
+        if clipped.is_empty() {
+            return false;
         }
+        e.set_end(offsets.byte_to_char(start + clipped.len()));
+        e.text = clipped.to_owned();
         true
     });
 }

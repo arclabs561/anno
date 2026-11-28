@@ -305,6 +305,7 @@ pub fn task_datasets(task: Task) -> &'static [DatasetId] {
             DatasetId::CrossNER,
             DatasetId::UniversalNERBench,
             DatasetId::WikiANN,
+            DatasetId::MoriscoNER,
             DatasetId::MultiCoNER,
             DatasetId::MultiCoNERv2,
             DatasetId::WikiNeural,
@@ -352,6 +353,7 @@ pub fn task_datasets(task: Task) -> &'static [DatasetId] {
             DatasetId::PreCo,
             DatasetId::LitBank,
             DatasetId::HumanVoiceAgentInteraction,
+            DatasetId::QxoRef,
         ],
         Task::InterDocCoref => &[DatasetId::ECBPlus, DatasetId::WikiCoref],
         Task::AbstractAnaphora => &[
