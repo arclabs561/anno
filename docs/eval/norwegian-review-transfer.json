@@ -1,0 +1,848 @@
+{
+  "schema": "anno.norwegian-review-transfer/v1",
+  "backend": "heuristic",
+  "cue_tokens": [
+    "fra",
+    "i"
+  ],
+  "frozen_at_commit": "3a25a0abb11b6b90583a98e79ccefe1a0e9ab83a",
+  "rule": "A PER suggestion starting at a token boundary immediately after case-folded i or fra; each suggestion counts once.",
+  "sources": {
+    "NorNE": {
+      "revision": "0c0d133a0f9590d76b81078712261badd4b605e9",
+      "receipt": "norne-source-replay.json"
+    },
+    "WikiANN": {
+      "repository": "https://huggingface.co/datasets/unimelb-nlp/wikiann",
+      "revision": "f0a3be6dc5564c0cc4150bb660144800a1f539d4",
+      "card": "https://huggingface.co/datasets/unimelb-nlp/wikiann/blob/f0a3be6dc5564c0cc4150bb660144800a1f539d4/README.md",
+      "source_paper": "https://aclanthology.org/P17-1178/",
+      "split_paper": "https://aclanthology.org/P19-1015/",
+      "annotations": "Automatically derived PER, LOC and ORG labels on selected Wikipedia text. Rahimi et al. balanced a skewed label distribution before splitting the corpus.",
+      "rights": "The distributor's card lists the dataset license as unknown. Fetch original files locally and retain the card. Article-level attribution is absent from these Parquet rows.",
+      "coordinates": "Unicode scalar indices in the release tokens joined with one ASCII space. Source article whitespace and document IDs are unavailable.",
+      "files": [
+        {
+          "path": "README.md",
+          "size": 157610,
+          "sha256": "75477d9d1890dd2845b1a83b37eaf7a345688229841314069a4b3ae6766a7929",
+          "url": "https://huggingface.co/datasets/unimelb-nlp/wikiann/resolve/f0a3be6dc5564c0cc4150bb660144800a1f539d4/README.md"
+        },
+        {
+          "path": "no/train-00000-of-00001.parquet",
+          "size": 1531778,
+          "sha256": "74a20e856d6ca754875681712c3e89b83b84e8d99577a2d07e05d4377ad022ca",
+          "url": "https://huggingface.co/datasets/unimelb-nlp/wikiann/resolve/f0a3be6dc5564c0cc4150bb660144800a1f539d4/no/train-00000-of-00001.parquet",
+          "rows": 20000
+        },
+        {
+          "path": "no/validation-00000-of-00001.parquet",
+          "size": 768032,
+          "sha256": "529cfb1425ed2f9806c6ebc6d7be75b728f30e32d32b9aaabaf515746a342a7b",
+          "url": "https://huggingface.co/datasets/unimelb-nlp/wikiann/resolve/f0a3be6dc5564c0cc4150bb660144800a1f539d4/no/validation-00000-of-00001.parquet",
+          "rows": 10000
+        },
+        {
+          "path": "no/test-00000-of-00001.parquet",
+          "size": 763643,
+          "sha256": "de10f0a7ece906439cdbc511cd0e1053abfd7ac84824dd76489b1eb153280575",
+          "url": "https://huggingface.co/datasets/unimelb-nlp/wikiann/resolve/f0a3be6dc5564c0cc4150bb660144800a1f539d4/no/test-00000-of-00001.parquet",
+          "rows": 10000
+        },
+        {
+          "path": "nn/train-00000-of-00001.parquet",
+          "size": 1492524,
+          "sha256": "b17d3aa47b70a97509f5c16f9bd2efd46b9b71b5bb2aaa96c3530ffc62369e9b",
+          "url": "https://huggingface.co/datasets/unimelb-nlp/wikiann/resolve/f0a3be6dc5564c0cc4150bb660144800a1f539d4/nn/train-00000-of-00001.parquet",
+          "rows": 20000
+        },
+        {
+          "path": "nn/validation-00000-of-00001.parquet",
+          "size": 77193,
+          "sha256": "02217e0338159239b774090fa5ece6397b1c1a2512d1411256a653a17dc5e2fa",
+          "url": "https://huggingface.co/datasets/unimelb-nlp/wikiann/resolve/f0a3be6dc5564c0cc4150bb660144800a1f539d4/nn/validation-00000-of-00001.parquet",
+          "rows": 1000
+        },
+        {
+          "path": "nn/test-00000-of-00001.parquet",
+          "size": 74787,
+          "sha256": "d8529b99d623b6515b0ecef6889e8e8790ba665a330fe0975792a24f15502b2d",
+          "url": "https://huggingface.co/datasets/unimelb-nlp/wikiann/resolve/f0a3be6dc5564c0cc4150bb660144800a1f539d4/nn/test-00000-of-00001.parquet",
+          "rows": 1000
+        }
+      ]
+    },
+    "MASSIVE": {
+      "repository": "https://github.com/alexa/massive",
+      "release": "1.1",
+      "publisher_readme": "https://github.com/alexa/massive/blob/f966f21846043aabef9b0f974fa7970027f43738/README.md",
+      "archive": {
+        "url": "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz",
+        "size": 40251390,
+        "sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577"
+      },
+      "rights": "Amazon releases MASSIVE under CC BY 4.0. The release's NOTICE credits SLURP and its CITATION requests attribution to FitzGerald et al. (2022). The local cache retains the original license, notice, citation and changelog.",
+      "coordinates": "Exact Unicode code point offsets in utt, validated against the ordered literal and slot fragments of annot_utt. Cue tokens are Unicode word runs (\\w+) or individual non-word, non-whitespace characters. Original case and spacing are retained.",
+      "label_scope": "All 55 semantic slot types are preserved. The place and person comparisons use only place_name and person. A place_name can describe a place such as home. The task annotates intent arguments and does not exhaustively label named entities.",
+      "partitions": {
+        "train": {
+          "rows": 11514,
+          "ordered_fields_sha256": "fe56cff911a9dd0b17a5bccd19c556e98d04954f16755f2a428536df1617cdd6"
+        },
+        "validation": {
+          "rows": 2033,
+          "ordered_fields_sha256": "70f423b691388c91f627b28191933bb19bdf7c3d0752ad798589ba6f382a10ca"
+        },
+        "test": {
+          "rows": 2974,
+          "ordered_fields_sha256": "0e6f4e3fe751649c8d7e60b1376e19c83c66ac0e932915bcaeb53c3077d8adfe"
+        }
+      },
+      "partition_fingerprint": "Ordered UTF-8 JSON lines [id, utt, annot_utt] in source order within each partition, using ensure_ascii=False, comma/colon separators and one LF per row.",
+      "files": [
+        {
+          "path": "nb-NO.jsonl",
+          "archive_member": "1.1/data/nb-NO.jsonl",
+          "size": 11955280,
+          "sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2"
+        },
+        {
+          "path": "LICENSE",
+          "archive_member": "1.1/LICENSE",
+          "size": 18704,
+          "sha256": "c2e6ea015269147de02117ebdd91f30ef09831251f5345fa8365273b1db1d435"
+        },
+        {
+          "path": "NOTICE.md",
+          "archive_member": "1.1/NOTICE.md",
+          "size": 502,
+          "sha256": "b90534ccd20c6f0e1e5239567af0d150496339542b75a15bfbc3e1e737593ddb"
+        },
+        {
+          "path": "CITATION.md",
+          "archive_member": "1.1/CITATION.md",
+          "size": 1128,
+          "sha256": "96d21569b0e2f3b64e7e8a2ff22a5b15570ec3f7f93ffdc26efb01d366fe073f"
+        },
+        {
+          "path": "CHANGELOG.md",
+          "archive_member": "1.1/CHANGELOG.md",
+          "size": 92,
+          "sha256": "cec9628a93c718dbbe44cfd63400b5828fb0200264de4cf9c4d3c434ceb435e9"
+        }
+      ]
+    },
+    "NorSynthClinical-PHI": {
+      "repository": "https://github.com/synnobra/NorSynthClinical-PHI",
+      "revision": "4f7d90b07e1ffeb3b384a5778119f268760ab2c0",
+      "paper": "https://aclanthology.org/2021.nodalida-main.22/",
+      "annotations": "Two annotators independently marked PHI in clinician-written synthetic Bokmål family histories enriched with surrogate identifiers. The authors report overall exact agreement F1 of 0.94. The complete reference has one external partition.",
+      "label_scope": "First_Name and Last_Name each mark a name component. A prediction spanning both components overlaps two separate labels. Location includes geographical names and can include addresses under the guidelines. All nine Location extents in the published file consist of a single alphabetic token. Health_Care_Unit has its own label.",
+      "coordinates": "One source row per publisher line, numbered from one. Removing only inline tags reproduces the original Unicode text line for line, including surrounding spaces. Both UTF-8 files contain a byte-order mark and CR line separators. Cue tokens are Unicode word runs or individual non-word, non-whitespace characters.",
+      "rights": "Bråten, Wie and Dalianis published the reference for research. The pinned repository contains no separate dataset license. The personal cache retains the authors' README and annotation guidelines.",
+      "rows": 486,
+      "label_counts": {
+        "Age": 162,
+        "First_Name": 70,
+        "Last_Name": 49,
+        "Date_Part": 45,
+        "Health_Care_Unit": 42,
+        "Date_Full": 18,
+        "Location": 9,
+        "Phone_Number": 9,
+        "Social_Security_Number": 5
+      },
+      "files": [
+        {
+          "path": "reference_standard_annotated.txt",
+          "url": "https://raw.githubusercontent.com/synnobra/NorSynthClinical-PHI/4f7d90b07e1ffeb3b384a5778119f268760ab2c0/reference_standard_annotated.txt",
+          "size": 52350,
+          "sha256": "a6109be53bf522f0c9a74f74ba95a087e0d36c70f982bc1e0fbbb7e846412ac9"
+        },
+        {
+          "path": "reference_standard_not_annotated.txt",
+          "url": "https://raw.githubusercontent.com/synnobra/NorSynthClinical-PHI/4f7d90b07e1ffeb3b384a5778119f268760ab2c0/reference_standard_not_annotated.txt",
+          "size": 43993,
+          "sha256": "fd3d4383b4e2267061dedcb43ae0a26c8a774e891029a74744fcf2be58ff0e94"
+        },
+        {
+          "path": "README.md",
+          "url": "https://raw.githubusercontent.com/synnobra/NorSynthClinical-PHI/4f7d90b07e1ffeb3b384a5778119f268760ab2c0/README.md",
+          "size": 1402,
+          "sha256": "f89e73af6c525c038327a68c06a3949765811a86f606db9c0bd04447b99a3ca2"
+        },
+        {
+          "path": "Annotation_guidelines.pdf",
+          "url": "https://raw.githubusercontent.com/synnobra/NorSynthClinical-PHI/4f7d90b07e1ffeb3b384a5778119f268760ab2c0/Annotation_guidelines.pdf",
+          "size": 138939,
+          "sha256": "475084e20e86b8809862918a6c6031d092c2e3abad4555515daae6f238f7ca89"
+        }
+      ]
+    }
+  },
+  "panels": [
+    {
+      "cohort": "MASSIVE nb-NO",
+      "split": "test",
+      "reference": "slots",
+      "rows": 2974,
+      "uppercase_rows": 0,
+      "marked_places": 280,
+      "marked_people": 219,
+      "marked_places_after_cue": 130,
+      "marked_places_output_as_PER": 0,
+      "marked_places_after_cue_output_as_PER": 0,
+      "rows_with_predictions": 0,
+      "entities": 0,
+      "queues": {
+        "flagged": {
+          "suggestions": 0,
+          "exact_place": 0,
+          "exact_person": 0,
+          "other_exact": 0,
+          "partial": 0,
+          "unmarked": 0
+        },
+        "unflagged": {
+          "suggestions": 0,
+          "exact_place": 0,
+          "exact_person": 0,
+          "other_exact": 0,
+          "partial": 0,
+          "unmarked": 0
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "abddda806e57ae1b2bcb21246c83487e31da151046091ada0bc61604657c8ad5",
+      "novelty_counts": {
+        "in_NorNE_or_a_non_test_split": 145,
+        "repeat_within_test": 13,
+        "retained": 2816
+      },
+      "unseen_distinct": {
+        "rows": 2816,
+        "uppercase_rows": 0,
+        "marked_places": 273,
+        "marked_people": 215,
+        "marked_places_after_cue": 125,
+        "marked_places_output_as_PER": 0,
+        "marked_places_after_cue_output_as_PER": 0,
+        "rows_with_predictions": 0,
+        "entities": 0,
+        "queues": {
+          "flagged": {
+            "suggestions": 0,
+            "exact_place": 0,
+            "exact_person": 0,
+            "other_exact": 0,
+            "partial": 0,
+            "unmarked": 0
+          },
+          "unflagged": {
+            "suggestions": 0,
+            "exact_place": 0,
+            "exact_person": 0,
+            "other_exact": 0,
+            "partial": 0,
+            "unmarked": 0
+          }
+        }
+      }
+    },
+    {
+      "cohort": "MASSIVE nb-NO",
+      "split": "train",
+      "reference": "slots",
+      "rows": 11514,
+      "uppercase_rows": 0,
+      "marked_places": 1079,
+      "marked_people": 863,
+      "marked_places_after_cue": 513,
+      "marked_places_output_as_PER": 0,
+      "marked_places_after_cue_output_as_PER": 0,
+      "rows_with_predictions": 0,
+      "entities": 0,
+      "queues": {
+        "flagged": {
+          "suggestions": 0,
+          "exact_place": 0,
+          "exact_person": 0,
+          "other_exact": 0,
+          "partial": 0,
+          "unmarked": 0
+        },
+        "unflagged": {
+          "suggestions": 0,
+          "exact_place": 0,
+          "exact_person": 0,
+          "other_exact": 0,
+          "partial": 0,
+          "unmarked": 0
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "fee3b0e7af8bb73cea59bd8623aa1194eeb2d1a9c0d5003d80f22f4a800b8336"
+    },
+    {
+      "cohort": "MASSIVE nb-NO",
+      "split": "validation",
+      "reference": "slots",
+      "rows": 2033,
+      "uppercase_rows": 0,
+      "marked_places": 209,
+      "marked_people": 132,
+      "marked_places_after_cue": 94,
+      "marked_places_output_as_PER": 0,
+      "marked_places_after_cue_output_as_PER": 0,
+      "rows_with_predictions": 0,
+      "entities": 0,
+      "queues": {
+        "flagged": {
+          "suggestions": 0,
+          "exact_place": 0,
+          "exact_person": 0,
+          "other_exact": 0,
+          "partial": 0,
+          "unmarked": 0
+        },
+        "unflagged": {
+          "suggestions": 0,
+          "exact_place": 0,
+          "exact_person": 0,
+          "other_exact": 0,
+          "partial": 0,
+          "unmarked": 0
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "a4515447e40acbdb7b1df276eae469af801158d7e228e020531a62e98359b965"
+    },
+    {
+      "cohort": "NorNE Bokmål",
+      "split": "test",
+      "reference": "gold",
+      "rows": 1939,
+      "uppercase_rows": 1932,
+      "marked_places": 360,
+      "marked_people": 564,
+      "marked_places_after_cue": 149,
+      "marked_places_output_as_PER": 265,
+      "marked_places_after_cue_output_as_PER": 106,
+      "rows_with_predictions": 955,
+      "entities": 1438,
+      "queues": {
+        "flagged": {
+          "suggestions": 174,
+          "exact_place": 106,
+          "exact_person": 7,
+          "other_exact": 38,
+          "partial": 22,
+          "unmarked": 1
+        },
+        "unflagged": {
+          "suggestions": 1045,
+          "exact_place": 159,
+          "exact_person": 343,
+          "other_exact": 221,
+          "partial": 121,
+          "unmarked": 201
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "c0d52204a36347de5dbff2cf5869ab00a3b39248f94f1271694422dcdd7a6838"
+    },
+    {
+      "cohort": "NorNE Bokmål",
+      "split": "train",
+      "reference": "gold",
+      "rows": 15696,
+      "uppercase_rows": 15617,
+      "marked_places": 2754,
+      "marked_people": 4070,
+      "marked_places_after_cue": 1218,
+      "marked_places_output_as_PER": 2010,
+      "marked_places_after_cue_output_as_PER": 972,
+      "rows_with_predictions": 7376,
+      "entities": 11575,
+      "queues": {
+        "flagged": {
+          "suggestions": 1471,
+          "exact_place": 972,
+          "exact_person": 43,
+          "other_exact": 314,
+          "partial": 129,
+          "unmarked": 13
+        },
+        "unflagged": {
+          "suggestions": 7883,
+          "exact_place": 1038,
+          "exact_person": 2519,
+          "other_exact": 1788,
+          "partial": 976,
+          "unmarked": 1562
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "c79e0f76a5dde6f27325f6a2dbf175252973f81005ab431524e5aa388547d57e"
+    },
+    {
+      "cohort": "NorNE Bokmål",
+      "split": "validation",
+      "reference": "gold",
+      "rows": 2410,
+      "uppercase_rows": 2399,
+      "marked_places": 368,
+      "marked_people": 611,
+      "marked_places_after_cue": 134,
+      "marked_places_output_as_PER": 294,
+      "marked_places_after_cue_output_as_PER": 108,
+      "rows_with_predictions": 1066,
+      "entities": 1689,
+      "queues": {
+        "flagged": {
+          "suggestions": 184,
+          "exact_place": 108,
+          "exact_person": 10,
+          "other_exact": 40,
+          "partial": 24,
+          "unmarked": 2
+        },
+        "unflagged": {
+          "suggestions": 1243,
+          "exact_place": 186,
+          "exact_person": 385,
+          "other_exact": 329,
+          "partial": 148,
+          "unmarked": 195
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "7e5e378774b8d60f87bb8974deddd5d9e31cb55b511f2f03511e780d211ab577"
+    },
+    {
+      "cohort": "NorNE Nynorsk",
+      "split": "test",
+      "reference": "gold",
+      "rows": 1511,
+      "uppercase_rows": 1487,
+      "marked_places": 253,
+      "marked_people": 397,
+      "marked_places_after_cue": 133,
+      "marked_places_output_as_PER": 182,
+      "marked_places_after_cue_output_as_PER": 102,
+      "rows_with_predictions": 696,
+      "entities": 1102,
+      "queues": {
+        "flagged": {
+          "suggestions": 159,
+          "exact_place": 102,
+          "exact_person": 4,
+          "other_exact": 21,
+          "partial": 32,
+          "unmarked": 0
+        },
+        "unflagged": {
+          "suggestions": 786,
+          "exact_place": 80,
+          "exact_person": 248,
+          "other_exact": 156,
+          "partial": 136,
+          "unmarked": 166
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "9834ad99caf151ca47d8037b867649b1a863d50b9d016c8a0659cac1cac0c215"
+    },
+    {
+      "cohort": "NorNE Nynorsk",
+      "split": "train",
+      "reference": "gold",
+      "rows": 14174,
+      "uppercase_rows": 14076,
+      "marked_places": 2979,
+      "marked_people": 4250,
+      "marked_places_after_cue": 1250,
+      "marked_places_output_as_PER": 2235,
+      "marked_places_after_cue_output_as_PER": 1016,
+      "rows_with_predictions": 7344,
+      "entities": 12156,
+      "queues": {
+        "flagged": {
+          "suggestions": 1520,
+          "exact_place": 1016,
+          "exact_person": 19,
+          "other_exact": 256,
+          "partial": 217,
+          "unmarked": 12
+        },
+        "unflagged": {
+          "suggestions": 8520,
+          "exact_place": 1219,
+          "exact_person": 2668,
+          "other_exact": 1867,
+          "partial": 1166,
+          "unmarked": 1600
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "5072592a0036cf045e664f7bac97702a35d7cdc6e1f56b6a0576dfd941b38dc2"
+    },
+    {
+      "cohort": "NorNE Nynorsk",
+      "split": "validation",
+      "reference": "gold",
+      "rows": 1890,
+      "uppercase_rows": 1874,
+      "marked_places": 280,
+      "marked_people": 481,
+      "marked_places_after_cue": 153,
+      "marked_places_output_as_PER": 229,
+      "marked_places_after_cue_output_as_PER": 128,
+      "rows_with_predictions": 866,
+      "entities": 1336,
+      "queues": {
+        "flagged": {
+          "suggestions": 174,
+          "exact_place": 128,
+          "exact_person": 2,
+          "other_exact": 28,
+          "partial": 16,
+          "unmarked": 0
+        },
+        "unflagged": {
+          "suggestions": 953,
+          "exact_place": 101,
+          "exact_person": 307,
+          "other_exact": 235,
+          "partial": 113,
+          "unmarked": 197
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "d761662ead90527dd3cc83a26fe5033dea9cc1d199cbc4ea76cd90008dd358a1"
+    },
+    {
+      "cohort": "NorSynthClinical-PHI",
+      "split": "external",
+      "reference": "clinical",
+      "rows": 486,
+      "uppercase_rows": 486,
+      "marked_places": 9,
+      "marked_people": 119,
+      "marked_places_after_cue": 7,
+      "marked_places_output_as_PER": 8,
+      "marked_places_after_cue_output_as_PER": 6,
+      "rows_with_predictions": 162,
+      "entities": 232,
+      "queues": {
+        "flagged": {
+          "suggestions": 11,
+          "exact_place": 6,
+          "exact_person": 1,
+          "other_exact": 0,
+          "partial": 0,
+          "unmarked": 4
+        },
+        "unflagged": {
+          "suggestions": 103,
+          "exact_place": 2,
+          "exact_person": 12,
+          "other_exact": 19,
+          "partial": 46,
+          "unmarked": 24
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "5c482c77390fa7e8dfdd2ac876882d48c476a5e2d3a140945bac43facd0ddefb",
+      "novelty_counts": {
+        "retained": 486
+      },
+      "unseen_distinct": {
+        "rows": 486,
+        "uppercase_rows": 486,
+        "marked_places": 9,
+        "marked_people": 119,
+        "marked_places_after_cue": 7,
+        "marked_places_output_as_PER": 8,
+        "marked_places_after_cue_output_as_PER": 6,
+        "rows_with_predictions": 162,
+        "entities": 232,
+        "queues": {
+          "flagged": {
+            "suggestions": 11,
+            "exact_place": 6,
+            "exact_person": 1,
+            "other_exact": 0,
+            "partial": 0,
+            "unmarked": 4
+          },
+          "unflagged": {
+            "suggestions": 103,
+            "exact_place": 2,
+            "exact_person": 12,
+            "other_exact": 19,
+            "partial": 46,
+            "unmarked": 24
+          }
+        }
+      }
+    },
+    {
+      "cohort": "WikiANN nn",
+      "split": "test",
+      "reference": "silver",
+      "rows": 1000,
+      "uppercase_rows": 999,
+      "marked_places": 559,
+      "marked_people": 403,
+      "marked_places_after_cue": 103,
+      "marked_places_output_as_PER": 423,
+      "marked_places_after_cue_output_as_PER": 82,
+      "rows_with_predictions": 950,
+      "entities": 1488,
+      "queues": {
+        "flagged": {
+          "suggestions": 130,
+          "exact_place": 82,
+          "exact_person": 0,
+          "other_exact": 16,
+          "partial": 29,
+          "unmarked": 3
+        },
+        "unflagged": {
+          "suggestions": 1119,
+          "exact_place": 341,
+          "exact_person": 247,
+          "other_exact": 176,
+          "partial": 273,
+          "unmarked": 82
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "d3d1ba7672e1d64ccc37f1f82386f864aa9c4147b831b252b55e2f03935a39af",
+      "novelty_counts": {
+        "in_NorNE_or_a_non_test_split": 160,
+        "in_another_external_test_cohort": 6,
+        "retained": 834
+      },
+      "unseen_distinct": {
+        "rows": 834,
+        "uppercase_rows": 833,
+        "marked_places": 536,
+        "marked_people": 331,
+        "marked_places_after_cue": 102,
+        "marked_places_output_as_PER": 413,
+        "marked_places_after_cue_output_as_PER": 81,
+        "rows_with_predictions": 790,
+        "entities": 1251,
+        "queues": {
+          "flagged": {
+            "suggestions": 121,
+            "exact_place": 81,
+            "exact_person": 0,
+            "other_exact": 14,
+            "partial": 23,
+            "unmarked": 3
+          },
+          "unflagged": {
+            "suggestions": 962,
+            "exact_place": 332,
+            "exact_person": 227,
+            "other_exact": 141,
+            "partial": 185,
+            "unmarked": 77
+          }
+        }
+      }
+    },
+    {
+      "cohort": "WikiANN nn",
+      "split": "train",
+      "reference": "silver",
+      "rows": 20000,
+      "uppercase_rows": 19992,
+      "marked_places": 11481,
+      "marked_people": 8349,
+      "marked_places_after_cue": 1897,
+      "marked_places_output_as_PER": 8625,
+      "marked_places_after_cue_output_as_PER": 1455,
+      "rows_with_predictions": 18953,
+      "entities": 30747,
+      "queues": {
+        "flagged": {
+          "suggestions": 2437,
+          "exact_place": 1455,
+          "exact_person": 15,
+          "other_exact": 189,
+          "partial": 720,
+          "unmarked": 58
+        },
+        "unflagged": {
+          "suggestions": 22909,
+          "exact_place": 7170,
+          "exact_person": 4871,
+          "other_exact": 3470,
+          "partial": 5560,
+          "unmarked": 1838
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "87ddad85835969f4d7e7b47d4121ecb92e7860dc83f3bbb527862d20fdc4c0e6"
+    },
+    {
+      "cohort": "WikiANN nn",
+      "split": "validation",
+      "reference": "silver",
+      "rows": 1000,
+      "uppercase_rows": 1000,
+      "marked_places": 579,
+      "marked_people": 435,
+      "marked_places_after_cue": 96,
+      "marked_places_output_as_PER": 411,
+      "marked_places_after_cue_output_as_PER": 72,
+      "rows_with_predictions": 947,
+      "entities": 1537,
+      "queues": {
+        "flagged": {
+          "suggestions": 129,
+          "exact_place": 72,
+          "exact_person": 1,
+          "other_exact": 11,
+          "partial": 40,
+          "unmarked": 5
+        },
+        "unflagged": {
+          "suggestions": 1145,
+          "exact_place": 339,
+          "exact_person": 273,
+          "other_exact": 193,
+          "partial": 252,
+          "unmarked": 88
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "ad6479e882a44e9119efdcc8368501402b12f0b62fa4ccc10f99b56fe9d5b204"
+    },
+    {
+      "cohort": "WikiANN no",
+      "split": "test",
+      "reference": "silver",
+      "rows": 10000,
+      "uppercase_rows": 9976,
+      "marked_places": 5616,
+      "marked_people": 4621,
+      "marked_places_after_cue": 924,
+      "marked_places_output_as_PER": 3696,
+      "marked_places_after_cue_output_as_PER": 729,
+      "rows_with_predictions": 9419,
+      "entities": 15516,
+      "queues": {
+        "flagged": {
+          "suggestions": 1026,
+          "exact_place": 729,
+          "exact_person": 8,
+          "other_exact": 110,
+          "partial": 161,
+          "unmarked": 18
+        },
+        "unflagged": {
+          "suggestions": 10699,
+          "exact_place": 2967,
+          "exact_person": 3069,
+          "other_exact": 1405,
+          "partial": 2413,
+          "unmarked": 845
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "80ab8e02b65b7823e66f99a5e724ec76d3ead4e497be7196dcb8f95cc6c354fb",
+      "novelty_counts": {
+        "in_NorNE_or_a_non_test_split": 1422,
+        "in_another_external_test_cohort": 6,
+        "repeat_within_test": 116,
+        "retained": 8456
+      },
+      "unseen_distinct": {
+        "rows": 8456,
+        "uppercase_rows": 8435,
+        "marked_places": 4974,
+        "marked_people": 4124,
+        "marked_places_after_cue": 878,
+        "marked_places_output_as_PER": 3357,
+        "marked_places_after_cue_output_as_PER": 689,
+        "rows_with_predictions": 8009,
+        "entities": 13460,
+        "queues": {
+          "flagged": {
+            "suggestions": 957,
+            "exact_place": 689,
+            "exact_person": 8,
+            "other_exact": 107,
+            "partial": 138,
+            "unmarked": 15
+          },
+          "unflagged": {
+            "suggestions": 9454,
+            "exact_place": 2668,
+            "exact_person": 2790,
+            "other_exact": 1202,
+            "partial": 2018,
+            "unmarked": 776
+          }
+        }
+      }
+    },
+    {
+      "cohort": "WikiANN no",
+      "split": "train",
+      "reference": "silver",
+      "rows": 20000,
+      "uppercase_rows": 19967,
+      "marked_places": 11205,
+      "marked_people": 9484,
+      "marked_places_after_cue": 1938,
+      "marked_places_output_as_PER": 7212,
+      "marked_places_after_cue_output_as_PER": 1516,
+      "rows_with_predictions": 18895,
+      "entities": 30993,
+      "queues": {
+        "flagged": {
+          "suggestions": 2126,
+          "exact_place": 1516,
+          "exact_person": 8,
+          "other_exact": 210,
+          "partial": 339,
+          "unmarked": 53
+        },
+        "unflagged": {
+          "suggestions": 21044,
+          "exact_place": 5696,
+          "exact_person": 6274,
+          "other_exact": 2710,
+          "partial": 4643,
+          "unmarked": 1721
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "155bc04f81a697fbfbd667fa46202d54cd3e2e038e1b27eea5812694fc0e4610"
+    },
+    {
+      "cohort": "WikiANN no",
+      "split": "validation",
+      "reference": "silver",
+      "rows": 10000,
+      "uppercase_rows": 9983,
+      "marked_places": 5696,
+      "marked_people": 4681,
+      "marked_places_after_cue": 1025,
+      "marked_places_output_as_PER": 3748,
+      "marked_places_after_cue_output_as_PER": 809,
+      "rows_with_predictions": 9443,
+      "entities": 15644,
+      "queues": {
+        "flagged": {
+          "suggestions": 1124,
+          "exact_place": 809,
+          "exact_person": 7,
+          "other_exact": 106,
+          "partial": 169,
+          "unmarked": 33
+        },
+        "unflagged": {
+          "suggestions": 10649,
+          "exact_place": 2939,
+          "exact_person": 3014,
+          "other_exact": 1410,
+          "partial": 2393,
+          "unmarked": 893
+        }
+      },
+      "ordered_source_annotations_and_predictions_sha256": "9ccaf69f95273a0e7de027bd0e6ea28d44474d71cfcc90e79fa33d8d3412da31"
+    }
+  ]
+}
