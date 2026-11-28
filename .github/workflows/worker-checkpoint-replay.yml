@@ -23,6 +23,28 @@ on:
       - 'scripts/qa/ner_language_length.py'
       - 'scripts/qa/prepare_worker_checkpoints.py'
 
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/worker-checkpoint-replay.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/anno/Cargo.toml'
+      - 'crates/anno/src/backends/glinerel/**'
+      - 'crates/anno/src/backends/otter/**'
+      - 'crates/anno/src/backends/kniv*'
+      - 'crates/anno/src/backends/python_worker.rs'
+      - 'crates/anno/src/backends/mod.rs'
+      - 'crates/anno/src/lib.rs'
+      - 'crates/anno-cli/Cargo.toml'
+      - 'crates/anno-cli/src/cli/**'
+      - 'crates/anno-py/**'
+      - 'scripts/_prepare_snapshot.py'
+      - 'scripts/download_kniv.py'
+      - 'scripts/prepare_otter.py'
+      - 'scripts/qa/ner_language_length.py'
+      - 'scripts/qa/prepare_worker_checkpoints.py'
+
 permissions:
   contents: read
 
@@ -51,6 +73,7 @@ jobs:
         with:
           toolchain: stable
       - name: Cache pinned worker checkpoints
+        id: weights
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/worker-checkpoints
@@ -64,6 +87,9 @@ jobs:
           python -m venv "$RUNNER_TEMP/kniv-worker"
           "$RUNNER_TEMP/kniv-worker/bin/pip" install 'numpy==2.3.5' 'onnxruntime==1.32.0' 'tokenizers==0.23.3'
       - name: Verify cached content and prepare missing release files
+        env:
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+          HF_HUB_OFFLINE: ${{ steps.weights.outputs.cache-hit == 'true' && '1' || '0' }}
         run: python scripts/qa/prepare_worker_checkpoints.py "$RUNNER_TEMP/worker-checkpoints"
       - name: Build the CLI and install the distribution in a fresh environment
         run: |
