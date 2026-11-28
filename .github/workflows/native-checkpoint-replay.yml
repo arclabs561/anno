@@ -3,7 +3,7 @@ name: Native extraction checkpoint replay
 on:
   workflow_dispatch:
   pull_request:
-    paths: &checkpoint_paths
+    paths:
       - '.github/workflows/native-checkpoint-replay.yml'
       - 'scripts/qa/checkpoint_replay/**'
       - 'scripts/qa/nuner_fallback_routing.py'
@@ -18,7 +18,19 @@ on:
       - 'Cargo.lock'
   push:
     branches: [main]
-    paths: *checkpoint_paths
+    paths:
+      - '.github/workflows/native-checkpoint-replay.yml'
+      - 'scripts/qa/checkpoint_replay/**'
+      - 'scripts/qa/nuner_fallback_routing.py'
+      - 'scripts/qa/wnut_native_replay.py'
+      - 'crates/anno/examples/stacked_nuner_routing.rs'
+      - 'crates/anno/src/backends/**'
+      - 'crates/anno/src/lib.rs'
+      - 'crates/anno-cli/src/cli/**'
+      - 'crates/anno/Cargo.toml'
+      - 'crates/anno-cli/Cargo.toml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
 
 permissions:
   contents: read
