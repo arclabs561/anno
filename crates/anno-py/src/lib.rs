@@ -19,10 +19,9 @@ use anno::{BertNEROnnx, GLiNEROnnx};
 use anno::{HeuristicNER, Model, RegexNER, StackedNER};
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::PyString;
 use std::ffi::OsString;
-#[cfg(feature = "fastino")]
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Convert an `anno::Error` into the closest Python exception.
 ///
@@ -290,22 +289,26 @@ impl FastinoExtractor {
     /// Load a Fastino GLiNER2 model.
     ///
     /// Omit `model` to use anno's verified, revision-pinned Fastino export.
-    /// A supplied Hugging Face model id is accepted for experimentation but
+    /// Supply a local export directory or a Hugging Face model id. A Hub id
     /// may select a floating revision. Set `ANNO_NO_DOWNLOADS=1` to require a
     /// cached model; cache misses then raise `RuntimeError` without a network
     /// fallback.
     #[new]
     #[pyo3(signature = (model=None))]
-    fn new(py: Python<'_>, model: Option<String>) -> PyResult<Self> {
+    fn new(py: Python<'_>, model: Option<&Bound<'_, PyAny>>) -> PyResult<Self> {
         #[cfg(feature = "fastino")]
         {
-            let model = model.unwrap_or_else(|| SUPPORTED_GLINER2_FASTINO_MODEL.to_owned());
-            if model.trim().is_empty() {
-                return Err(PyValueError::new_err("model must not be empty"));
+            let supplied = model_argument(model)?;
+            let checkpoint = supplied
+                .as_deref()
+                .unwrap_or(Path::new(SUPPORTED_GLINER2_FASTINO_MODEL));
+            let backend = if supplied.is_some() && is_local_checkpoint(checkpoint) {
+                py.detach(|| GLiNER2Fastino::from_local(checkpoint))
+            } else {
+                let id = checkpoint_str(checkpoint)?;
+                py.detach(|| GLiNER2Fastino::from_pretrained(id))
             }
-            let backend = py
-                .detach(|| GLiNER2Fastino::from_pretrained(&model))
-                .map_err(to_py_err)?;
+            .map_err(to_py_err)?;
             Ok(Self { model: backend })
         }
         #[cfg(not(feature = "fastino"))]
@@ -398,9 +401,47 @@ fn interpreter(py: Python<'_>, key: &str) -> PyResult<OsString> {
     Ok(path.into_os_string())
 }
 
-fn local_checkpoint(model: Option<&str>, variable: &str) -> PyResult<PathBuf> {
+/// Path-like arguments explicitly select a filesystem path, even if absent.
+fn model_argument(value: Option<&Bound<'_, PyAny>>) -> PyResult<Option<PathBuf>> {
+    value
+        .map(|value| {
+            let path = value.extract::<PathBuf>()?;
+            if path.to_str().is_some_and(|p| p.trim().is_empty()) {
+                return Err(PyValueError::new_err("model must not be empty"));
+            }
+            if value.is_instance_of::<PyString>() {
+                Ok(path)
+            } else {
+                Ok(std::path::absolute(path)?)
+            }
+        })
+        .transpose()
+}
+
+#[cfg(any(feature = "onnx", feature = "fastino"))]
+fn checkpoint_str(path: &Path) -> PyResult<&str> {
+    path.to_str()
+        .ok_or_else(|| PyValueError::new_err("checkpoint must be valid UTF-8"))
+}
+
+#[cfg(any(feature = "onnx", feature = "fastino"))]
+fn is_local_checkpoint(path: &Path) -> bool {
+    // Hub IDs are a bare name or owner/name. A local entry wins an ambiguous spelling.
+    let Some(name) = path.to_str() else {
+        return true;
+    };
+    let mut parts = name.split('/');
+    name.contains(['\\', ':'])
+        || parts.clone().count() > 2
+        || parts.any(|part| matches!(part, "" | "." | ".."))
+        || !matches!(path.symlink_metadata(), Err(error) if matches!(
+            error.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+        ))
+}
+
+fn local_checkpoint(model: Option<&Path>, variable: &str) -> PyResult<PathBuf> {
     model
-        .map(PathBuf::from)
+        .map(Path::to_path_buf)
         .or_else(|| std::env::var_os(variable).map(PathBuf::from))
         .ok_or_else(|| {
             PyRuntimeError::new_err(format!(
@@ -428,11 +469,10 @@ impl Extractor {
     fn new(
         py: Python<'_>,
         backend: &str,
-        model: Option<String>,
+        model: Option<&Bound<'_, PyAny>>,
         labels: Option<Vec<String>>,
         threshold: Option<f32>,
     ) -> PyResult<Self> {
-        let model = model.as_deref();
         if backend == "offline" {
             if model.is_some() || labels.is_some() || threshold.is_some() {
                 return Err(PyValueError::new_err(
@@ -443,9 +483,8 @@ impl Extractor {
                 backend: ExtractorBackend::Fixed(Box::new(offline_stack())),
             });
         }
-        if model.is_some_and(|path| path.trim().is_empty()) {
-            return Err(PyValueError::new_err("model must not be empty"));
-        }
+        let supplied = model_argument(model)?;
+        let model = supplied.as_deref();
         if matches!(backend, "bert" | "kniv" | "adaptner") {
             if labels.is_some() || threshold.is_some() {
                 return Err(PyValueError::new_err(format!(
@@ -461,7 +500,16 @@ impl Extractor {
                 }
                 #[cfg(feature = "onnx")]
                 "bert" => {
-                    let checkpoint = model.unwrap_or(anno::models::BERT_ONNX);
+                    let configured = model.map(Path::to_path_buf).or_else(|| {
+                        std::env::var_os("BERT_ONNX_MODEL_PATH")
+                            .filter(|p| !p.is_empty())
+                            .map(PathBuf::from)
+                    });
+                    let checkpoint = checkpoint_str(
+                        configured
+                            .as_deref()
+                            .unwrap_or(Path::new(anno::models::BERT_ONNX)),
+                    )?;
                     Box::new(
                         py.detach(|| BertNEROnnx::new(checkpoint))
                             .map_err(to_py_err)?,
@@ -508,7 +556,7 @@ impl Extractor {
             #[cfg(feature = "fastino")]
             "gliner2-pii" => {
                 let pii = py.detach(|| match model {
-                    Some(dir) => GLiNER2Fastino::from_pii_local(Path::new(dir)),
+                    Some(dir) => GLiNER2Fastino::from_pii_local(dir),
                     None => GLiNER2Fastino::from_pii(),
                 });
                 Box::new(pii.map_err(to_py_err)?)
@@ -519,7 +567,10 @@ impl Extractor {
             )),
             #[cfg(feature = "onnx")]
             "gliner" => {
-                let checkpoint = model.unwrap_or(anno::models::GLINER);
+                if model.is_some_and(is_local_checkpoint) {
+                    return Err(PyValueError::new_err("backend='gliner' expects a Hugging Face model ID; use the Hub ID for a cached ONNX snapshot"));
+                }
+                let checkpoint = checkpoint_str(model.unwrap_or(Path::new(anno::models::GLINER)))?;
                 Box::new(py.detach(|| GLiNEROnnx::new(checkpoint)).map_err(to_py_err)?)
             }
             #[cfg(not(feature = "onnx"))]
