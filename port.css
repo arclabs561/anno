@@ -90,3 +90,7 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 #ship-rail dl>div{display:flex;flex-direction:column}
 @media(min-width:761px){#ship-rail dl{grid-template-rows:repeat(3,1fr)}#ship-rail dd{flex:1}}
 @media(max-width:760px){#ship-rail dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}#ship-rail dl>div+div{border-left:1px solid #514e48}}
+
+#orbit .vista{height:auto}
+#orbit .harbor-strip{text-align:left}
+#orbit-message{max-width:38em;margin:12px auto;padding:0 15px;text-align:left;font:15px/1.45 Georgia,serif}
