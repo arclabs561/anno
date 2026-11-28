@@ -32,6 +32,20 @@ fn test_expand_ner_label_abbreviations() {
     assert_eq!(expand_ner_label("EVENT"), "event");
 }
 
+#[cfg(feature = "onnx")]
+#[test]
+fn time_and_date_prompts_produce_distinct_entity_types() {
+    for (label, expected) in [
+        ("TIME", crate::EntityType::Time),
+        ("DATE", crate::EntityType::Date),
+    ] {
+        assert_eq!(
+            super::GLiNEROnnx::map_entity_type(&expand_ner_label(label)),
+            expected
+        );
+    }
+}
+
 #[test]
 fn test_expand_ner_label_case_insensitive() {
     assert_eq!(expand_ner_label("per"), "person");
