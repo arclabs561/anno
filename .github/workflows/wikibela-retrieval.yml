@@ -23,6 +23,9 @@ jobs:
     timeout-minutes: 120
     env:
       PIP_NO_CACHE_DIR: '1'
+      PIP_INDEX_URL: https://pypi.org/simple
+      # Match the Python 3.10 Linux runner; resolve the wheel's dependencies on PyPI.
+      TORCH_CPU_WHEEL: https://download-r2.pytorch.org/whl/cpu/torch-2.8.0%2Bcpu-cp310-cp310-manylinux_2_28_x86_64.whl#sha256=16d75fa4e96ea28a785dfd66083ca55eb1058b6d6c5413f01656ca965ee2077e
       OMP_NUM_THREADS: '2'
       MKL_NUM_THREADS: '2'
     steps:
@@ -63,7 +66,7 @@ jobs:
           python -m venv "$work/venv"
           py="$work/venv/bin/python"
           "$py" -m pip install --upgrade 'pip<26' 'setuptools<81' wheel
-          "$py" -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          "$py" -m pip install "$TORCH_CPU_WHEEL"
           # The published environment includes CUDA wheels. CPU FAISS reads the same IndexFlatIP file.
           sed -E '/^(nvidia-|faiss-gpu-cu12==|triton==)/d' "$work/mhel/requirements_bela.txt" > "$work/requirements-cpu.txt"
           "$py" -m pip install --no-build-isolation -r "$work/requirements-cpu.txt" faiss-cpu==1.11.0.post1
@@ -115,7 +118,7 @@ jobs:
           work="$RUNNER_TEMP/wikibela"
           python -m venv "$work/chat-venv"
           py="$work/chat-venv/bin/python"
-          "$py" -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          "$py" -m pip install "$TORCH_CPU_WHEEL"
           "$py" -m pip install transformers==4.55.4 accelerate==1.10.1
           "$py" scripts/qa/wikibela/rerank.py --lookup-receipt "$work/receipt.json" \
             --upstream "$work/mhel" --model-dir "$work/smollm2-135m" --anno "$work/anno" > "$work/rerank.json"
