@@ -27,6 +27,7 @@ const benchCards = {
   vessels: ['West berth · Harbor pilot','Register out','Register in',dispatch]
 };
 let benchSide=0, useNotice=false;
+let readerFailed=false;
 const key = 'anno.saltglass.v1';
 let saved;
 try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
@@ -224,7 +225,7 @@ function draw(rerun=false) {
     content.append(sheet);
     const hull=entities.find(row=>row.text==='Kestrel' && category(row.label)==='vessel');
     const entry=el('div',undefined,'hull-entry');
-    entry.append(el('span','Kestrel · '+(ready?(hull?'registered vessel':'no hull entry'):'reader starting')));
+    entry.append(el('span','Kestrel · '+(ready?(hull?'registered vessel':'no hull entry'):(readerFailed?'reader unavailable':'reader starting'))));
     const view=action('View in Outfitter',()=>openShop('vessels'));
     view.id='view-register';entry.append(view);content.append(entry);
     content.append(el('p','Harbor pilot · vessel register '+(state.vessels?'fitted':'out'),'small'));
@@ -394,7 +395,7 @@ function shop(){
   $('#done').textContent=(screen==='ledger' || (screen==='log' && selected==='vessels' && state.vessels))?'Return to ledger':'Done';
   const inv=$('#inventory');inv.replaceChildren();
   for(const [id,[name,index]] of Object.entries(catalog)){
-    const tile=action('',()=>{selected=id;benchSide=0;shop();$('#tile-'+id).focus();});tile.id='tile-'+id;tile.className='tile';
+    const tile=action('',()=>{selected=id;benchSide=Number(id==='vessels' && state.vessels);shop();$('#tile-'+id).focus();});tile.id='tile-'+id;tile.className='tile';
     tile.setAttribute('aria-pressed',String(id===selected));
     const icon=el('span',undefined,'sprite');sprite(icon,index);
     tile.append(icon,name);inv.append(tile);
@@ -425,7 +426,10 @@ function shop(){
   const [test,first,second,front,back]=benchCards[selected];
   const atDesk=screen==='board' && state.mission==='accepted';
   const preview=$('#preview');preview.replaceChildren();
-  if(!ready)return;
+  if(!ready){
+    preview.append(el('p',readerFailed?'The reader is offline. Reload to try the bench again.':'Warming the reader…','small'));
+    return;
+  }
   if(atDesk){
     const source=action(useNotice?'Try bench card':'Read notice '+notices[state.notice].number,()=>{
       useNotice=!useNotice;shop();$('#preview .paper-source').focus();
@@ -437,11 +441,11 @@ function shop(){
   let reader=selected;
   if(selected==='pilot' && !onNotice && !benchSide)reader='crf';
   if(selected==='vessels')reader='pilot';
-  const withRoll=selected==='vessels'?(onNotice || Boolean(benchSide)):state.vessels;
+  const withRoll=selected==='vessels'?Boolean(benchSide):state.vessels;
   const shutter=selected==='patterns' && !onNotice && benchSide;
   const rows=read(text,reader,withRoll);
   preview.append(el('strong',onNotice?'Notice '+notices[state.notice].number:test,'bench-label'));
-  if(!onNotice){
+  if(!onNotice || selected==='vessels'){
     const switches=el('div',undefined,'bench-switches');
     [first,second].forEach((label,i)=>{
       const button=action(label,()=>{benchSide=i;shop();$('#preview [aria-pressed=true]').focus();});
@@ -451,6 +455,17 @@ function shop(){
   }
   if(shutter)preview.append(el('p',inspect(text,reader,withRoll,'redact'),'bench-copy'));
   else preview.append(annotated(text,rows,selected==='vessels'));
+  if(selected==='vessels'){
+    const hull=rows.find(row=>row.text==='Kestrel' && category(row.label)==='vessel');
+    const plate=el('dl',undefined,'spec-plate');
+    for(const [name,value] of [
+      ['Ship socket',state.vessels?'Register fitted':'Empty'],
+      ['Bench roll',benchSide?'Inserted':'Withdrawn'],
+      ['Hull return',hull?hull.text+' · vessel':'No match']
+    ]) plate.append(el('dt',name),el('dd',value));
+    $('#equipment').replaceChildren(plate);
+    return;
+  }
   const count=shutter?'Public copy':rows.length+' '+(rows.length===1?'mention':'mentions');
   $('#equipment').textContent=(isFitted(selected)?'Fitted':'Available')+' · '+(selected==='vessels'?'index supplement':'reader bay')+' · '+count;
 
@@ -518,4 +533,4 @@ try {
     ? await WebAssembly.compileStreaming(response)
     : await WebAssembly.compile(await response.arrayBuffer());
   await init({module_or_path:readerModule});ready=true;draw();if($('#outfitter').open)shop();$('#signal').textContent='Anno WebAssembly · '+catalog[state.reader][0];}
-catch {$('#signal').textContent='Reader unavailable. Reload to retry.';}
+catch {readerFailed=true;draw();if($('#outfitter').open)shop();$('#signal').textContent='Reader unavailable. Reload to retry.';}
