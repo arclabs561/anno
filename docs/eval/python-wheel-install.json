@@ -1,0 +1,101 @@
+{
+  "source_commit": "070973d3cd0cabe6c4580e4758d9b57bc34271c2",
+  "checkout": "Independent clean clone detached at source_commit.",
+  "profile": "release",
+  "cargo_locked": true,
+  "rustc": "1.100.1",
+  "maturin": "1.16.0",
+  "hf_hub_crate": "1.0.0",
+  "host": "Linux x86_64, glibc 2.41",
+  "suite_python": "3.12.14",
+  "additional_abi_probe_python": [
+    "3.9.25",
+    "3.13.5"
+  ],
+  "installation": "Separate fresh environments, isolated Python outside the checkout, and LD_LIBRARY_PATH and PYTHONPATH unset. Each installed distribution recorded its local wheel archive in direct_url.json.",
+  "suite": "crates/anno-py/tests",
+  "local_checkpoint_tests": "crates/anno-py/tests/test_local_checkpoints.py",
+  "wheels": {
+    "default": {
+      "filename": "anno_py-0.1.0-cp39-abi3-manylinux_2_39_x86_64.whl",
+      "bytes": 1484888,
+      "sha256": "842c7db03e8d8064cc030e6d0de1426412dcf20053a9709ef4c13bf1067d2dbd",
+      "cargo_features": [
+        "extension-module"
+      ],
+      "bundled_libraries": [],
+      "base_tests_passed": 19,
+      "base_tests_skipped": 13,
+      "base_subtests_passed": 4,
+      "real_checkpoint_tests_passed": [
+        "glinerel-72m",
+        "kniv",
+        "otter-cross",
+        "otter-bi"
+      ]
+    },
+    "onnx-fastino": {
+      "filename": "anno_py-0.1.0-cp39-abi3-manylinux_2_39_x86_64.whl",
+      "bytes": 22128923,
+      "sha256": "b1f717ea14eba80f03a36f0ddb2df7377a88846f27bd3f3cefcb1ecf9697ef80",
+      "cargo_features": [
+        "extension-module",
+        "onnx",
+        "fastino"
+      ],
+      "bundled_libraries": [
+        "libonnxruntime-6c1585d1.so.1"
+      ],
+      "base_tests_passed": 17,
+      "base_tests_skipped": 15,
+      "base_subtests_passed": 4,
+      "real_checkpoint_tests_passed": [
+        "bert",
+        "gliner",
+        "adaptner",
+        "gliner2-pii",
+        "glinerel-72m",
+        "kniv",
+        "otter-cross",
+        "otter-bi"
+      ]
+    }
+  },
+  "model_checks": "Each listed checkpoint ran twice with downloads disabled. Assertions checked expected entities, stable labels and offsets, and slices of the original input. The four worker-backed cases also matched the optimized CLI on all types, surfaces and offsets.",
+  "abi_smoke": "Both wheels returned EMAIL at [24,39) on the same Unicode source in Python 3.9.25 and 3.13.5.",
+  "feature_runtime": "CPU ONNX Runtime 1.32.0 loaded from the installed onnx-fastino wheel, confirmed in the process memory map.",
+  "cli": {
+    "features": [
+      "extractor-readability",
+      "onnx",
+      "gliner2-fastino"
+    ],
+    "sha256": "023b967fb725b16b506b6b83ba60bee42a9ef6507b12c90a6ee8da5b2cb99aa9",
+    "hf_hub_cache_smoke": {
+      "backend": "gliner-pii",
+      "cached_predictions": [
+        [
+          "email address",
+          14,
+          33
+        ],
+        [
+          "phone number",
+          42,
+          57
+        ]
+      ],
+      "empty_cache_exit": 1,
+      "empty_cache_error": "ANNO_NO_DOWNLOADS is set; cache lookup failed"
+    }
+  },
+  "reproduction": {
+    "guide": "crates/anno-py/README.md#install-from-a-checkout",
+    "wheel_commands": [
+      "maturin build --release --locked",
+      "maturin build --release --locked --features extension-module,onnx,fastino"
+    ],
+    "cli_command": "cargo build --release --locked -p anno-cli --no-default-features --features extractor-readability,onnx,gliner2-fastino --bin anno"
+  },
+  "scope": "Local Linux wheels and CPU checkpoints. The base suite skips tests gated on a different wheel profile or specific default Hub caches. The separate local model cases are listed for each profile."
+}
