@@ -180,7 +180,7 @@ function showAnalysis(result,text,report){
   } else if(report.readers){
     for(const [id,rows] of Object.entries(report.readers)){
       const group=el('details');group.open=true;
-      group.append(el('summary',catalog[id][0]+' · '+rows.length),annotated(text,rows));
+      group.append(el('summary',catalog[id][0]+' · '+rows.length),annotated(text,rows,false,true));
       result.append(group);
     }
   } else if('manifest' in report){
@@ -240,6 +240,9 @@ function draw(rerun=false) {
   $('#port').hidden=state.away;$('#orbit').hidden=!state.away;
   $('#harbor-call').textContent = {open:'Mail road flooded · use west berth', accepted:'West berth · Kestrel awaiting dispatch', delivered:'Channel clear · Kestrel outbound'}[state.mission];
   $('#berth').textContent=state.mission==='delivered'?'Vacant':'Kestrel';
+  const contact=$('#berth-contact');
+  contact.disabled=state.away || state.mission==='delivered';
+  contact.setAttribute('aria-label',contact.disabled?$('#berth').textContent:'Kestrel, open west berth ledger');
   $('#ship-reader').textContent=catalog[state.reader][0];
   sprite($('#fitted-icon'),catalog[state.reader][1]);
   const circuits=[['#reader-line',ready,'Reader online','Reader offline'],['#register-line',state.vessels,'Hull roll fitted','Hull roll out']];
@@ -299,7 +302,12 @@ function draw(rerun=false) {
         }
         ledger.append(annotated(log,rows),record);
       };
-      content.append(ledger);
+      const compare=action('Compare readers on this slip',()=>{
+        state.sample=arrivalCopy;experiment='compare';labResult=null;screen='lab';
+        draw(true);$('#heading').focus();
+      });
+      compare.id='compare-slip';
+      content.append(compare,ledger);
     }
   }
   if(screen==='lab') {
@@ -567,6 +575,7 @@ $('#outfitter').addEventListener('close',()=>{
     if(mark){mark.classList.remove('stamp');void mark.offsetWidth;mark.classList.add('stamp');}
   }
 });
+$('#berth-contact').onclick=()=>{screen='ledger';draw();$('#heading').focus();};
 document.querySelectorAll('[data-screen]').forEach(b=>b.onclick=()=>{screen=b.dataset.screen;draw();$('#heading').focus();});
 $('#leave').onclick=()=>{state.away=true;save();draw();$('#land').focus();};
 $('#land').onclick=()=>{state.away=false;screen='log';save();draw();$('#heading').focus();};
