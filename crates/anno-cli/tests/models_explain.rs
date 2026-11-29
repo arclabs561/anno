@@ -532,3 +532,58 @@ fn crf_plan_uses_the_configured_checkpoint_file() {
         false
     );
 }
+
+#[cfg(feature = "candle")]
+#[test]
+fn candle_bert_is_discovered_for_general_extraction_only() {
+    let dir = tempdir().unwrap();
+    let ordinary = ["models", "explain", "extract", "--json"];
+    let online = |args: &[&str]| {
+        let mut cmd = command(dir.path(), args);
+        cmd.env_remove("ANNO_NO_DOWNLOADS")
+            .env_remove("HF_HUB_OFFLINE")
+            .env("HF_ENDPOINT", "http://127.0.0.1:1");
+        read_plan(&mut cmd)
+    };
+    let candle = |plan: Value| {
+        plan["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["model"] == "candle-ner")
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(candle(plan(dir.path(), &ordinary))["eligible"], false);
+    let cold = candle(online(&ordinary));
+    assert_eq!(cold["eligible"], true);
+    assert_eq!(cold["local_assets"], "missing");
+
+    let repo = dir.path().join("hub/models--dslim--bert-base-NER");
+    let snapshot = repo.join("snapshots/fixture");
+    fs::create_dir_all(repo.join("refs")).unwrap();
+    fs::create_dir_all(&snapshot).unwrap();
+    fs::write(repo.join("refs/main"), "fixture").unwrap();
+    for file in ["config.json", "vocab.txt"] {
+        fs::write(snapshot.join(file), "").unwrap();
+    }
+    assert_eq!(candle(plan(dir.path(), &ordinary))["eligible"], false);
+    fs::write(snapshot.join("model.safetensors"), "").unwrap();
+    for prepared in [plan(dir.path(), &ordinary), online(&ordinary)] {
+        assert_eq!(prepared["planned_first_attempt"], "candle-ner");
+        assert_eq!(candle(prepared)["local_assets"], "present");
+    }
+    for request in [
+        vec!["--extract-types", "musician"],
+        vec!["--extract-relations"],
+    ] {
+        let mut args = ordinary.to_vec();
+        args.extend(request);
+        let custom = plan(dir.path(), &args);
+        assert!(!custom["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["model"] == "candle-ner"));
+    }
+}

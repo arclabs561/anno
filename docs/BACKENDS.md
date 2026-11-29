@@ -27,7 +27,7 @@ When preparing a checkpoint inside this checkout, use the ignored top-level `mod
 
 | Request | Automatic selection |
 |---|---|
-| `anno extract`, `anno batch`, or ordinary extraction with an output filter such as `--types PER` | Tries prepared BERT ONNX, NuNER, native GLiNER, Otter Cross, Otter Bi, GLiNEREL, GLiNER2.5, GLiNER Bi and GLiNER Candle, in order. A prepared specialist can serve ordinary extraction on its own. With downloads enabled, BERT precedes native GLiNER for acquisition. |
+| `anno extract`, `anno batch`, or ordinary extraction with an output filter such as `--types PER` | Tries prepared BERT ONNX, NuNER, native GLiNER, Candle BERT, Otter Cross, Otter Bi, GLiNEREL, GLiNER2.5, GLiNER Bi and GLiNER Candle, in order. A prepared specialist can serve ordinary extraction on its own. With downloads enabled, BERT ONNX precedes native GLiNER and Candle BERT. A Candle-only build can prepare the fixed English inventory with `anno models download candle-ner`. |
 | `anno extract --extract-types 'musician,instrument'` | Tries prepared Otter Cross, Otter Bi, GLiNEREL, GLiNER2.5 (with `gliner2-fastino`), native GLiNER, GLiNER Bi and GLiNER Candle in order. Local candidates take precedence over downloads. |
 | `anno extract --extract-relations`, with or without custom entity labels | Requires configured GLiNEREL or a prepared joint GLiNER-RelEx export. If neither loads, the command reports how to prepare a relation model. |
 | `anno privacy` or any `--types` list containing `PERSON` | Uses the trained NER selection for ordinary text plus the structured PII scanner and pattern backend. Without a usable trained checkpoint, the command reports a setup error before writing output. |

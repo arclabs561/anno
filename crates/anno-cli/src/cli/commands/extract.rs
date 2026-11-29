@@ -184,13 +184,13 @@ fn load_extract_model<T>(
         }
     }
     let setup = if relations {
-        "Automatic relation extraction requires a prepared joint model. See 'anno models checkpoints glinerel-72m' or 'anno models checkpoints gliner-relex'."
+        "Automatic relation extraction requires a prepared joint model. See 'anno models checkpoints glinerel-72m' or 'anno models checkpoints gliner-relex'.".into()
     } else if custom_schema {
-        "Custom entity labels require a zero-shot model. Prepare an Otter or GLiNER checkpoint using 'anno models checkpoints', or cache GLiNER with 'anno models download gliner' in an ONNX-enabled build."
+        "Custom entity labels require a zero-shot model. Prepare an Otter or GLiNER checkpoint using 'anno models checkpoints', or cache GLiNER with 'anno models download gliner' in an ONNX-enabled build.".into()
     } else {
-        "Automatic entity extraction requires a trained neural model. In an ONNX-enabled build, run 'anno models download bert-onnx' before running offline, or prepare a checkpoint from 'anno models checkpoints'. For rule-based extraction, explicitly pass '--model heuristic'."
+        format!("Automatic entity extraction requires a trained neural model. {} For rule-based extraction, explicitly pass '--model heuristic'.", super::model_routing::general_model_setup())
     };
-    failures.push(setup.into());
+    failures.push(setup);
     Err(failures.join("\n"))
 }
 

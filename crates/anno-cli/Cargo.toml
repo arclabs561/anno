@@ -72,7 +72,7 @@ onnx = ["onnx-local", "anno-eval/onnx"]
 onnx-local = ["anno/onnx-local", "anno-eval/onnx-local"]
 # Enable the pinned Fastino backend in evaluation commands.
 gliner2-fastino = ["onnx", "anno-eval/gliner2-fastino"]
-candle = ["anno/candle"]
+candle = ["anno/candle", "anno-eval/candle"]
 heuristic-fr = ["anno/heuristic-fr", "anno-eval/heuristic-fr"]
 llm = ["anno/llm", "anno-eval/llm"]
 bundled-crf-weights = ["anno/bundled-crf-weights", "anno-eval/bundled-crf-weights"]

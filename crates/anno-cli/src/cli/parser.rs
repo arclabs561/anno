@@ -634,12 +634,8 @@ impl ModelBackend {
                 Self::CandleNer => anno::backends::candle::CandleNER::from_pretrained(anno::DEFAULT_CANDLE_MODEL)
                     .map(|m| Box::new(m) as Box<dyn anno::Model>)
                     .map_err(|e| format!(
-                        "CandleNER model unavailable: {}\n\n\
-                         The model may lack tokenizer.json or safetensors files.\n\n\
-                         Alternatives:\n\
-                         - Use --model bert-onnx (ONNX version, more compatible)\n\
-                         - Use --model heuristic for pattern-based extraction",
-                        e
+                        "CandleNER model unavailable: {e}\n  Tip: Run 'anno models download candle-ner' before going offline to prepare {}.",
+                        anno::models::CANDLE
                     )),
                 // Note: `Burn` is rejected above.
             }

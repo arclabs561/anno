@@ -890,8 +890,9 @@ pub const DEFAULT_W2NER_MODEL: &str = models::W2NER;
 /// Load a learned model for general named entity recognition.
 ///
 /// With ONNX support, the first choice among cached default checkpoints is BERT,
-/// followed by NuNER and GLiNER. If those fail, try uncached BERT and GLiNER
-/// under the current download policy. Native builds with `candle` then try Candle BERT.
+/// followed by NuNER and GLiNER. Native builds with `candle` also try cached Candle
+/// BERT before acquiring any weights. Uncached defaults are tried in order of
+/// ONNX BERT, GLiNER, then Candle BERT under the current download policy.
 /// Each checkpoint is attempted at most once.
 ///
 /// Returns [`Error::FeatureNotAvailable`] if this build lacks a supported neural
@@ -902,26 +903,33 @@ pub fn auto() -> Result<Box<dyn Model>> {
         feature = "onnx-local",
         all(feature = "candle", not(target_arch = "wasm32"))
     ))]
-    let mut failures = Vec::new();
-
-    #[cfg(feature = "onnx-local")]
     {
+        let mut failures = Vec::new();
         type Loader = fn(&str) -> Result<Box<dyn Model>>;
-        let candidates: [(&str, bool, Loader); 3] = [
+        let candidates: &[(&str, bool, Loader)] = &[
+            #[cfg(feature = "onnx-local")]
             (
                 models::BERT_ONNX,
                 BertNEROnnx::cached_assets_available(models::BERT_ONNX),
                 |id| Ok(Box::new(BertNEROnnx::new(id)?)),
             ),
+            #[cfg(feature = "onnx-local")]
             (
                 models::NUNER,
                 NuNER::cached_assets_available(models::NUNER),
                 |id| Ok(Box::new(NuNER::from_pretrained(id)?)),
             ),
+            #[cfg(feature = "onnx-local")]
             (
                 models::GLINER,
                 GLiNEROnnx::cached_assets_available(models::GLINER),
                 |id| Ok(Box::new(GLiNEROnnx::new(id)?)),
+            ),
+            #[cfg(all(feature = "candle", not(target_arch = "wasm32")))]
+            (
+                models::CANDLE,
+                CandleNER::cached_assets_available(models::CANDLE),
+                |id| Ok(Box::new(CandleNER::from_pretrained(id)?)),
             ),
         ];
         let cached = candidates.iter().filter(|(_, cached, _)| *cached);
@@ -937,17 +945,11 @@ pub fn auto() -> Result<Box<dyn Model>> {
                 }
             }
         }
+        Err(Error::ModelInit(format!(
+            "Could not load a default learned NER model. Populate the Hugging Face cache (HF_HUB_CACHE) with a checkpoint, or enable Hub downloads with the `hub-downloads` feature and unset ANNO_NO_DOWNLOADS. Attempts: {}",
+            failures.join(" | ")
+        )))
     }
-    #[cfg(all(feature = "candle", not(target_arch = "wasm32")))]
-    match CandleNER::from_pretrained(models::CANDLE) {
-        Ok(model) => return Ok(Box::new(model)),
-        Err(error) => failures.push(format!("{}: {error}", models::CANDLE)),
-    }
-    #[cfg(any(feature = "onnx-local", all(feature = "candle", not(target_arch = "wasm32"))))]
-    return Err(Error::ModelInit(format!(
-        "Could not load a default learned NER model. Populate the Hugging Face cache (HF_HUB_CACHE) with a checkpoint, or enable Hub downloads with the `hub-downloads` feature and unset ANNO_NO_DOWNLOADS. Attempts: {}",
-        failures.join(" | ")
-    )));
     #[cfg(not(any(feature = "onnx-local", all(feature = "candle", not(target_arch = "wasm32")))))]
     Err(Error::FeatureNotAvailable(
         "Automatic NER needs a learned backend. Enable the `onnx` feature for Hub downloads, `onnx-local` for cached checkpoints, or `candle` on native targets.".into()

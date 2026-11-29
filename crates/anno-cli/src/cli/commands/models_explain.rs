@@ -2,7 +2,7 @@
 #[cfg(feature = "onnx-local")]
 use crate::cli::commands::model_routing::stacked_layer_preflight;
 use crate::cli::commands::model_routing::{
-    extract_candidates, preflight, privacy_route, specific_backend, Preflight, PrivacyRoute,
+    extract_candidates, general_model_setup, preflight, privacy_route, specific_backend, Preflight, PrivacyRoute,
 };
 use crate::cli::parser::ModelBackend;
 use clap::{Args, Subcommand};
@@ -106,7 +106,7 @@ fn plan(args: &ExplainArgs) -> Plan {
                 notes.push("This explicit backend uses its fixed entity inventory and ignores a custom prompt.");
             }
             if model.is_none() && !*extract_relations && !custom {
-                notes.push("Automatic NER uses trained neural checkpoints. Prepare a model with 'anno models download bert-onnx' or select an explicit rule backend.");
+                notes.push(general_model_setup());
             }
             if types.is_some() {
                 notes.push("--types filters the output after inference.");

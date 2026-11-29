@@ -21,6 +21,10 @@ pub(super) fn extract_candidates(_custom_schema: bool, relations: bool) -> Vec<M
         }
         candidates.push(Gliner);
     }
+    #[cfg(feature = "candle")]
+    if !_custom_schema {
+        candidates.push(CandleNer);
+    }
     candidates.extend([OtterCross, OtterBi, Glinerel72m]);
     #[cfg(feature = "gliner2-fastino")]
     candidates.push(Gliner25);
@@ -37,6 +41,18 @@ pub(super) fn extract_candidates(_custom_schema: bool, relations: bool) -> Vec<M
     candidates
         .sort_by_cached_key(|model| preflight(*model, false, false).local_assets != "present");
     candidates
+}
+
+pub(super) fn general_model_setup() -> &'static str {
+    if cfg!(feature = "onnx") {
+        "Run 'anno models download bert-onnx' before going offline."
+    } else if cfg!(feature = "candle") {
+        "Run 'anno models download candle-ner' before going offline to prepare dslim/bert-base-NER."
+    } else if cfg!(feature = "onnx-local") {
+        "Populate the ONNX cache with 'hf download protectai/bert-base-NER-onnx' before going offline."
+    } else {
+        "Prepare a worker checkpoint from 'anno models checkpoints', or build with 'onnx' or 'candle' for native inference."
+    }
 }
 
 pub(super) enum PrivacyRoute {
@@ -211,6 +227,11 @@ fn check_assets(
         GlinerPoly => local(
             anno::backends::gliner_poly::GLiNERPoly::local_export_available(),
             "The default GLiNER Poly checkpoint requires a prepared export.",
+        ),
+        #[cfg(feature = "candle")]
+        CandleNer => hub(
+            anno::CandleNER::cached_assets_available(anno::models::CANDLE),
+            anno::CandleNER::hub_assets_available(anno::models::CANDLE),
         ),
         #[cfg(feature = "candle")]
         GlinerCandle => {

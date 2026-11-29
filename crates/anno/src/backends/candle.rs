@@ -83,6 +83,18 @@ impl CandleNER {
     const TOKENIZER_FILES: &[&str] = &["tokenizer.json", "vocab.txt"];
     const NATIVE_WEIGHTS: &[&str] = &["model.safetensors"];
 
+    /// Whether the active Hub snapshot contains the config, tokenizer and weights.
+    pub fn cached_assets_available(model: &str) -> bool {
+        use crate::backends::hf_loader;
+        let repo = hf_loader::model_cache_dir(&hf_loader::hub_cache_dir(), model);
+        hf_loader::cached_candle_files(
+            &repo,
+            Self::CONFIG_FILES,
+            Self::TOKENIZER_FILES,
+            Self::NATIVE_WEIGHTS,
+        )
+    }
+
     /// Check prerequisites for this Hub constructor without reading weights.
     pub fn hub_assets_available(model: &str) -> bool {
         crate::backends::hf_loader::candle_files_available(

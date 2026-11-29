@@ -36,6 +36,30 @@ fn cached_defaults_run_in_priority_order_and_skip_bad_weights() {
         snapshot
     };
 
+    #[cfg(all(feature = "candle", not(target_arch = "wasm32")))]
+    {
+        let repo = cache.join("models--dslim--bert-base-NER");
+        let snapshot = repo.join("snapshots/test");
+        fs::create_dir_all(repo.join("refs")).unwrap();
+        fs::create_dir_all(&snapshot).unwrap();
+        fs::write(repo.join("refs/main"), "test").unwrap();
+        for file in ["config.json", "vocab.txt", "model.safetensors"] {
+            fs::write(snapshot.join(file), "invalid fixture").unwrap();
+        }
+        let candle_first = failure();
+        assert!(candle_first.starts_with("Could not load"));
+        assert!(
+            candle_first.find(models::CANDLE).unwrap()
+                < candle_first.find(models::BERT_ONNX).unwrap()
+        );
+        assert_eq!(
+            candle_first
+                .matches(&format!("{}: ", models::CANDLE))
+                .count(),
+            1
+        );
+        fs::remove_dir_all(&repo).unwrap();
+    }
     let gliner = install(
         models::GLINER,
         "hf_home/hub/models--bh7--gliner-span/snapshots/fixture",
