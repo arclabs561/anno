@@ -14816,6 +14816,20 @@
       ]
     },
     {
+      "id": "WojoodPublicSample",
+      "name": "Wojood public test sample",
+      "domain": "mixed-domain Arabic",
+      "measurement": "Tagged-token counts",
+      "coverage_action": "Inspect measured scope",
+      "declared_tasks": [
+        "ner"
+      ],
+      "declared_splits": [
+        "test"
+      ],
+      "records": []
+    },
+    {
       "id": "WoodworkingNER",
       "name": "Woodworking NER",
       "domain": "crafts",

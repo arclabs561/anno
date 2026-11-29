@@ -462,3 +462,4 @@ TelenovelaNER,https://github.com/juand-r/entity-recognition-datasets,2026-11-27,
 TarotNER,https://github.com/juand-r/entity-recognition-datasets,2026-11-27,responded,HEAD,200,github.com,text/html
 BeekeepingNER,https://github.com/juand-r/entity-recognition-datasets,2026-11-27,responded,HEAD,200,github.com,text/html
 MoriscoNER,https://huggingface.co/datasets/AchrafSoltani/morisco-ner/resolve/10d3c3fa35e315984fbdcab0f0702844667177e3/arabizi_gold.jsonl,2026-11-28,responded,HEAD,200,huggingface.co,text/plain
+WojoodPublicSample,https://raw.githubusercontent.com/SinaLab/ArabicNER/ef3a7f4e806a2d909b9107d757c5f65545ae83dc/data/test.txt,2026-11-28,responded,HEAD,200,raw.githubusercontent.com,text/plain

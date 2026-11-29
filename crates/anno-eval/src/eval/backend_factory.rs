@@ -321,7 +321,7 @@ impl BackendFactory {
             "pattern" | "patternner" | "regex" | "regexner" => Ok(Box::new(anno::RegexNER::new())),
             "heuristic" | "heuristicner" => Ok(Box::new(anno::HeuristicNER::new())),
             "stacked" | "stackedner" => Ok(Box::new(anno::StackedNER::default())),
-            "crf" | "crfner" => Ok(Box::new(anno::backends::crf::CrfNER::new())),
+            "crf" | "crfner" => Ok(Box::new(anno::backends::crf::CrfNER::from_env()?)),
             "hmm" | "hmmner" => Ok(Box::new(anno::backends::hmm::HmmNER::new())),
             "ensemble" | "ensemblener" => {
                 use anno::backends::ensemble::EnsembleNER;
