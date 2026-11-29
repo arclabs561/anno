@@ -268,7 +268,7 @@ impl CandleNER {
         }
 
         // Get encoder output with token offsets
-        let (embeddings, seq_len, offsets) = self.encoder.encode_with_offsets(text)?;
+        let (embeddings, seq_len, encoding) = self.encoder.encode_with_tokenization(text)?;
 
         // Reshape to [1, seq_len, hidden]
         let hidden_dim = self.encoder.hidden_dim();
@@ -285,7 +285,13 @@ impl CandleNER {
             .squeeze(0)
             .and_then(|xs| xs.to_vec2::<f32>())
             .map_err(|e| Error::Parse(format!("token classification logits: {e}")))?;
-        Self::decode_with_offsets(text, &scores, &offsets, &self.id2label)
+        Self::decode_with_offsets(
+            text,
+            &scores,
+            &encoding.get_offsets()[..seq_len],
+            encoding.get_word_ids(),
+            &self.id2label,
+        )
     }
 
     /// A span retains its opening token's winning probability, as in BERT ONNX.
@@ -293,130 +299,55 @@ impl CandleNER {
         text: &str,
         scores: &[Vec<f32>],
         offsets: &[(usize, usize)],
+        word_ids: &[Option<u32>],
         labels: &[String],
     ) -> Result<Vec<Entity>> {
         let mut entities = Vec::with_capacity(16);
-        let mut current_entity: Option<(usize, usize, String, f64)> = None;
-        // `tokenizers::Encoding::get_offsets()` are byte offsets. `Entity` expects char offsets.
-        // Build once so conversion is O(1) per entity.
-        let span_converter = crate::offset::SpanConverter::new(text);
-
-        for (row, &(byte_start, byte_end)) in scores.iter().zip(offsets) {
-            // Skip special tokens (offset 0,0)
-            if byte_start == byte_end {
-                // Finalize current entity if any
-                if let Some((start, end, etype, conf)) = current_entity.take() {
-                    if let Some(e) = Self::create_entity_from_offsets(
-                        text,
-                        &span_converter,
-                        start,
-                        end,
-                        &etype,
-                        conf,
-                    ) {
-                        entities.push(e);
-                    }
+        let bounds = super::inference::lexical_piece_bounds(text, offsets, word_ids);
+        let converter = crate::offset::SpanConverter::new(text);
+        let mut current: Option<(usize, usize, &str, f64)> = None;
+        let mut finish = |(start, end, label, confidence)| {
+            super::inference::push_lexical_entity(
+                &mut entities,
+                text,
+                &converter,
+                (start, end),
+                Self::entity_type(label),
+                confidence,
+            );
+        };
+        for (row, (start, end)) in scores.iter().zip(bounds) {
+            let (index, confidence) = super::inference::winning_class(row);
+            let label = labels.get(index).map(String::as_str).unwrap_or("O");
+            if start == end || label == "O" {
+                if let Some(previous) = current.take() {
+                    finish(previous);
                 }
                 continue;
             }
-
-            let (pred, confidence) = super::inference::winning_class(row);
-            let label = labels.get(pred).map(|s| s.as_str()).unwrap_or("O");
-
-            if label == "O" {
-                // Outside label - finalize current entity
-                if let Some((start, end, etype, conf)) = current_entity.take() {
-                    if let Some(e) = Self::create_entity_from_offsets(
-                        text,
-                        &span_converter,
-                        start,
-                        end,
-                        &etype,
-                        conf,
-                    ) {
-                        entities.push(e);
-                    }
-                }
-            } else if label.starts_with("B-") {
-                // Begin new entity - finalize previous if any
-                if let Some((start, end, etype, conf)) = current_entity.take() {
-                    if let Some(e) = Self::create_entity_from_offsets(
-                        text,
-                        &span_converter,
-                        start,
-                        end,
-                        &etype,
-                        conf,
-                    ) {
-                        entities.push(e);
-                    }
-                }
-                let entity_type = label.strip_prefix("B-").unwrap_or("MISC");
-                current_entity = Some((byte_start, byte_end, entity_type.to_string(), confidence));
-            } else if label.starts_with("I-") {
-                // Inside continuation
-                let entity_type = label.strip_prefix("I-").unwrap_or("MISC");
-                if let Some((start, _, ref etype, conf)) = current_entity {
-                    if entity_type == etype {
-                        // Continue entity
-                        current_entity = Some((start, byte_end, etype.clone(), conf));
-                    } else {
-                        // Type mismatch - start new entity
-                        if let Some((s, e, t, c)) = current_entity.take() {
-                            if let Some(ent) =
-                                Self::create_entity_from_offsets(text, &span_converter, s, e, &t, c)
-                            {
-                                entities.push(ent);
-                            }
+            if let Some((tag @ ("B" | "I"), kind)) = label.split_once('-') {
+                if tag == "I" {
+                    if let Some((_, last, previous_kind, _)) = &mut current {
+                        if *previous_kind == kind {
+                            *last = end;
+                            continue;
                         }
-                        current_entity =
-                            Some((byte_start, byte_end, entity_type.to_string(), confidence));
                     }
-                } else {
-                    // No current entity - start new one (treat I- as B-)
-                    current_entity =
-                        Some((byte_start, byte_end, entity_type.to_string(), confidence));
                 }
+                if let Some(previous) = current.take() {
+                    finish(previous);
+                }
+                current = Some((start, end, kind, confidence));
             }
         }
-
-        // Flush final entity
-        if let Some((start, end, etype, conf)) = current_entity.take() {
-            if let Some(e) =
-                Self::create_entity_from_offsets(text, &span_converter, start, end, &etype, conf)
-            {
-                entities.push(e);
-            }
+        if let Some(previous) = current {
+            finish(previous);
         }
-
         Ok(entities)
     }
 
-    /// Create an entity from tokenizer byte offsets, converting to character offsets for `Entity`.
-    fn create_entity_from_offsets(
-        text: &str,
-        span_converter: &crate::offset::SpanConverter,
-        byte_start: usize,
-        byte_end: usize,
-        entity_type: &str,
-        confidence: f64,
-    ) -> Option<Entity> {
-        if byte_start >= byte_end || byte_end > text.len() {
-            return None;
-        }
-
-        // Extract text using byte offsets (tokenizers use byte indices in Rust).
-        let entity_text = text.get(byte_start..byte_end)?;
-
-        // Skip empty or whitespace-only entities
-        if entity_text.trim().is_empty() {
-            return None;
-        }
-
-        let char_start = span_converter.byte_to_char(byte_start);
-        let char_end = span_converter.byte_to_char(byte_end);
-
-        let etype = match entity_type.to_uppercase().as_str() {
+    fn entity_type(entity_type: &str) -> EntityType {
+        match entity_type.to_uppercase().as_str() {
             "PER" | "PERSON" => EntityType::Person,
             "ORG" | "ORGANIZATION" => EntityType::Organization,
             "LOC" | "LOCATION" | "GPE" => EntityType::Location,
@@ -426,15 +357,7 @@ impl CandleNER {
             "PERCENT" => EntityType::Percent,
             "MISC" => EntityType::custom("MISC", EntityCategory::Misc),
             other => EntityType::custom(other, EntityCategory::Misc),
-        };
-
-        Some(Entity::new(
-            entity_text.trim().to_string(),
-            etype,
-            char_start,
-            char_end,
-            confidence,
-        ))
+        }
     }
 
     /// Get model name.
@@ -590,6 +513,7 @@ mod tests {
             "Ada Li met Jo",
             &logits,
             &[(0, 3), (4, 6), (7, 10), (11, 13)],
+            &[],
             &labels,
         )
         .unwrap();
@@ -601,6 +525,33 @@ mod tests {
             let expected = 1.0 / (1.0 + 2.0 * (-margin).exp());
             assert!((entity.confidence.value() - expected).abs() < 1e-6);
         }
+    }
+
+    #[cfg(feature = "candle")]
+    #[test]
+    fn partial_wordpiece_predictions_reopen_the_complete_typed_word() {
+        let labels = ["O", "B-PER", "I-PER"].map(String::from);
+        let text = "🧪 Marie Curie-X";
+        let spans = CandleNER::decode_with_offsets(
+            text,
+            &[
+                vec![0., 3., 0.], // Marie
+                vec![0., 0., 3.], // C
+                vec![0., 0., 2.], // ##uri
+                vec![3., 0., 0.], // ##e
+                vec![3., 0., 0.], // punctuation and next word are outside
+                vec![3., 0., 0.],
+            ],
+            &[(5, 10), (11, 12), (12, 15), (15, 16), (16, 17), (17, 18)],
+            &[Some(1), Some(2), Some(2), Some(2), Some(2), Some(3)],
+            &labels,
+        )
+        .unwrap();
+        assert_eq!(spans.len(), 1);
+        assert_eq!(
+            (spans[0].text.as_str(), spans[0].start(), spans[0].end()),
+            ("Marie Curie", 2, 13)
+        );
     }
 
     #[cfg(feature = "candle")]

@@ -1105,6 +1105,19 @@ pub mod candle_impl {
             &self,
             text: &str,
         ) -> Result<(Vec<f32>, usize, Vec<(usize, usize)>)> {
+            let (embeddings, seq_len, encoding) = self.encode_with_tokenization(text)?;
+            Ok((
+                embeddings,
+                seq_len,
+                encoding.get_offsets()[..seq_len].to_vec(),
+            ))
+        }
+
+        /// Return the source word IDs and offsets for callers that reconstruct words.
+        pub(crate) fn encode_with_tokenization(
+            &self,
+            text: &str,
+        ) -> Result<(Vec<f32>, usize, tokenizers::Encoding)> {
             // Tokenize
             let encoding = self
                 .tokenizer
@@ -1119,14 +1132,6 @@ pub mod candle_impl {
             let tokens = encoding.get_tokens();
             log::trace!("[Encoder] Input IDs: {:?}", input_ids);
             log::trace!("[Encoder] Tokens: {:?}", tokens);
-
-            // Get offsets
-            let offsets: Vec<(usize, usize)> = encoding
-                .get_offsets()
-                .iter()
-                .take(seq_len)
-                .copied()
-                .collect();
 
             // Create tensor
             let input_tensor = Tensor::from_vec(input_ids.to_vec(), (1, seq_len), &self.device)
@@ -1143,7 +1148,7 @@ pub mod candle_impl {
                 .to_vec1::<f32>()
                 .map_err(|e| Error::Parse(format!("To vec: {}", e)))?;
 
-            Ok((embeddings, seq_len, offsets))
+            Ok((embeddings, seq_len, encoding))
         }
     }
 }

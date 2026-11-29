@@ -1208,37 +1208,6 @@ impl BertNEROnnx {
         ))
     }
 
-    /// For each piece, find the enclosing run of adjacent alphanumeric
-    /// pieces with the same tokenizer word ID. Some classifiers predict only
-    /// a later piece or disagree about the class within a single word.
-    fn lexical_piece_bounds(text: &str, encoding: &tokenizers::Encoding) -> Vec<(usize, usize)> {
-        let offsets = encoding.get_offsets();
-        let words = encoding.get_word_ids();
-        let lexical = |piece: &str| !piece.is_empty() && piece.chars().all(char::is_alphanumeric);
-        let surface = |(start, end)| text.get(start..end);
-        let mut bounds = offsets.to_vec();
-        let mut first = 0;
-        for next in 1..=offsets.len() {
-            if next < offsets.len()
-                && words
-                    .get(next)
-                    .copied()
-                    .flatten()
-                    .is_some_and(|id| words[next - 1] == Some(id))
-                && offsets[next - 1].1 == offsets[next].0
-                // Byte-level tokenizers may include the leading space in a
-                // word's first piece. A space on the right starts a new run.
-                && surface(offsets[next - 1]).is_some_and(|piece: &str| lexical(piece.trim_start()))
-                && surface(offsets[next]).is_some_and(lexical)
-            {
-                continue;
-            }
-            bounds[first..next].fill((offsets[first].0, offsets[next - 1].1));
-            first = next;
-        }
-        bounds
-    }
-
     fn decode_native(
         labels: &HashMap<usize, String>,
         types: &HashMap<String, EntityType>,
@@ -1264,39 +1233,21 @@ impl BertNEROnnx {
             logits_data[token_idx * num_labels + label_idx]
         };
 
-        let bounds = Self::lexical_piece_bounds(text, encoding);
+        let bounds = super::inference::lexical_piece_bounds(text, offsets, word_ids);
         let finalize_entity = |first: usize,
                                last: usize,
                                entity_type: EntityType,
                                conf: f64,
                                entities: &mut Vec<Entity>| {
             let (start, end) = (bounds[first].0, bounds[last].1);
-            if let Some(slice) = text.get(start..end) {
-                let trimmed = slice.trim();
-                if trimmed.is_empty() {
-                    return;
-                }
-                let start =
-                    span_converter.byte_to_char(start + slice.len() - slice.trim_start().len());
-                let end =
-                    span_converter.byte_to_char_ceil(end - (slice.len() - slice.trim_end().len()));
-
-                // Several BIO runs within a word can project to the same
-                // source interval. Keep each proposed type once, in decode
-                // order, with the strongest confidence for that type.
-                if let Some(existing) = entities
-                    .iter_mut()
-                    .rev()
-                    .take_while(|e| e.end() == end)
-                    .find(|e| e.start() == start && e.entity_type == entity_type)
-                {
-                    if conf > existing.confidence.value() {
-                        existing.confidence = conf.into();
-                    }
-                } else {
-                    entities.push(Entity::new(trimmed, entity_type, start, end, conf));
-                }
-            }
+            super::inference::push_lexical_entity(
+                entities,
+                text,
+                &span_converter,
+                (start, end),
+                entity_type,
+                conf,
+            );
         };
 
         // Track the word_id of the last token added to the current entity,
@@ -1605,7 +1556,14 @@ mod tests {
             if known {
                 expected[..3].fill((0, 5));
             }
-            assert_eq!(BertNEROnnx::lexical_piece_bounds(text, &encoding), expected);
+            assert_eq!(
+                crate::backends::inference::lexical_piece_bounds(
+                    text,
+                    encoding.get_offsets(),
+                    encoding.get_word_ids()
+                ),
+                expected
+            );
         }
     }
 
@@ -1624,7 +1582,11 @@ mod tests {
             Default::default(),
         );
         assert_eq!(
-            BertNEROnnx::lexical_piece_bounds(text, &encoding),
+            crate::backends::inference::lexical_piece_bounds(
+                text,
+                encoding.get_offsets(),
+                encoding.get_word_ids()
+            ),
             vec![(0, 1), (1, 6), (1, 6)]
         );
     }
@@ -1666,7 +1628,7 @@ mod tests {
                 (text, 0, 7, &EntityType::Person)
             ]
         );
-        let strongest = BertNEROnnx::winning_class(&logits[9..12]).1;
+        let strongest = crate::backends::inference::winning_class(&logits[9..12]).1;
         assert!((entities[0].confidence.value() - strongest).abs() < 1e-6);
     }
 

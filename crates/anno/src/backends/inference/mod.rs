@@ -33,6 +33,77 @@ pub(crate) fn winning_class(row: &[f32]) -> (usize, f64) {
     (id, if sum > 0.0 { (1.0 / sum) as f64 } else { 0.0 })
 }
 
+/// For each piece, find the enclosing run of adjacent alphanumeric
+/// pieces with the same tokenizer word ID. Some classifiers predict only
+/// a later piece or disagree about the class within a single word.
+#[cfg(any(feature = "onnx-local", feature = "candle"))]
+pub(crate) fn lexical_piece_bounds(
+    text: &str,
+    offsets: &[(usize, usize)],
+    words: &[Option<u32>],
+) -> Vec<(usize, usize)> {
+    let lexical = |piece: &str| !piece.is_empty() && piece.chars().all(char::is_alphanumeric);
+    let surface = |(start, end)| text.get(start..end);
+    let mut bounds = offsets.to_vec();
+    let mut first = 0;
+    for next in 1..=offsets.len() {
+        if next < offsets.len()
+            && words
+                .get(next)
+                .copied()
+                .flatten()
+                .is_some_and(|id| words[next - 1] == Some(id))
+            && offsets[next - 1].1 == offsets[next].0
+            // Byte-level tokenizers may include the leading space in a
+            // word's first piece. A space on the right starts a new run.
+            && surface(offsets[next - 1]).is_some_and(|piece: &str| lexical(piece.trim_start()))
+            && surface(offsets[next]).is_some_and(lexical)
+        {
+            continue;
+        }
+        bounds[first..next].fill((offsets[first].0, offsets[next - 1].1));
+        first = next;
+    }
+    bounds
+}
+
+/// Emit a complete source span, keeping the strongest score if multiple BIO runs
+/// in one word projected to the same typed interval.
+#[cfg(any(feature = "onnx-local", feature = "candle"))]
+pub(crate) fn push_lexical_entity(
+    entities: &mut Vec<crate::Entity>,
+    text: &str,
+    converter: &crate::offset::SpanConverter,
+    (start, end): (usize, usize),
+    entity_type: crate::EntityType,
+    conf: f64,
+) {
+    if let Some(slice) = text.get(start..end) {
+        let trimmed = slice.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        let start = converter.byte_to_char(start + slice.len() - slice.trim_start().len());
+        let end = converter.byte_to_char_ceil(end - (slice.len() - slice.trim_end().len()));
+
+        // Several BIO runs within a word can project to the same
+        // source interval. Keep each proposed type once, in decode
+        // order, with the strongest confidence for that type.
+        if let Some(existing) = entities
+            .iter_mut()
+            .rev()
+            .take_while(|e| e.end() == end)
+            .find(|e| e.start() == start && e.entity_type == entity_type)
+        {
+            if conf > existing.confidence.value() {
+                existing.confidence = conf.into();
+            }
+        } else {
+            entities.push(crate::Entity::new(trimmed, entity_type, start, end, conf));
+        }
+    }
+}
+
 pub mod encoder;
 pub use encoder::{EncoderOutput, TextEncoder};
 
