@@ -99,6 +99,7 @@ All selectors return entities with end-exclusive Python string offsets.
 | `crf` | Checkpoint BIO labels and tokenization | Included in the default wheel. Pass a local checkpoint JSON file in `model`, set `ANNO_CRF_MODEL_PATH`, or use the built-in CRF. |
 | `bert` | Fixed checkpoint labels | Build with `onnx`. Pass a Hub ID or local ONNX checkpoint directory in `model`, or set `BERT_ONNX_MODEL_PATH` as for CLI `--model bert-onnx`. |
 | `gliner` | Prompted, defaults to person, organization and location | Build with `onnx`. Pass a Hub ID or a prepared GLiNER v1 ONNX directory, or set `GLINER_MODEL_DIR` to the directory. |
+| `gliner-poly` | Prompted GLiNER Bi, with caller-supplied labels and threshold | Build with `onnx`. Pass the prepared export directory as `model`, or select it with `GLINER_POLY_MODEL_PATH`. [Export instructions](../../docs/BACKENDS.md#selecting-ner-checkpoints) |
 | `otter-cross`, `otter-bi` | Prompted multilingual NER | [Prepare the matching snapshot and worker](../../docs/models/otter.md). Set `OTTER_CROSS_MODEL_DIR` or `OTTER_BI_MODEL_DIR`. |
 | `glinerel-72m` | Prompted English NER | [Install the worker](../../docs/models/glinerel-72m.md). Uses the pinned Hub snapshot or `ANNO_GLINEREL_MODEL_DIR`. |
 | `kniv` | Fixed English BIO labels | [Prepare the checkpoint and worker](../../docs/models/kniv.md). Set `KNIV_MODEL_DIR`. |

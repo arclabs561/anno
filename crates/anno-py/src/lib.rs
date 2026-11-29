@@ -459,12 +459,13 @@ fn onnx_required(backend: &str) -> PyErr {
 
 #[pymethods]
 impl Extractor {
-    /// Select offline, crf, bert, gliner, otter-cross, otter-bi, glinerel-72m,
+    /// Select offline, crf, bert, gliner, gliner-poly, otter-cross, otter-bi, glinerel-72m,
     /// kniv, adaptner, or gliner2-pii. For the named specialists, model selects
     /// a prepared local directory and overrides the backend's environment setting.
     /// For CRF, supply a checkpoint file, set ANNO_CRF_MODEL_PATH, or use the built-in model.
     /// GLiNER accepts a prepared ONNX directory or a Hub ID. Without model,
     /// GLINER_MODEL_DIR selects a local directory before the default Hub ID.
+    /// For gliner-poly, pass the prepared split export directory or set GLINER_POLY_MODEL_PATH.
     /// Prompted models accept labels and threshold. Fixed-label models keep
     /// their checkpoint schema.
     #[new]
@@ -590,10 +591,19 @@ impl Extractor {
                 };
                 Box::new(gliner.map_err(to_py_err)?)
             }
+            #[cfg(feature = "onnx")]
+            "gliner-poly" => {
+                use anno::backends::gliner_poly::GLiNERPoly;
+                let gliner = py.detach(|| match model {
+                    Some(directory) => GLiNERPoly::from_dir(directory),
+                    None => GLiNERPoly::new(anno::DEFAULT_GLINER_POLY_MODEL),
+                });
+                Box::new(gliner.map_err(to_py_err)?)
+            }
             #[cfg(not(feature = "onnx"))]
-            "gliner" => return Err(onnx_required(backend)),
+            "gliner" | "gliner-poly" => return Err(onnx_required(backend)),
             _ => return Err(PyValueError::new_err(
-                "backend must be one of: 'offline', 'crf', 'bert', 'gliner', 'otter-cross', 'otter-bi', 'glinerel-72m', 'kniv', 'adaptner', 'gliner2-pii'",
+                "backend must be one of: 'offline', 'crf', 'bert', 'gliner', 'gliner-poly', 'otter-cross', 'otter-bi', 'glinerel-72m', 'kniv', 'adaptner', 'gliner2-pii'",
             )),
         };
         let threshold = threshold.unwrap_or_else(|| prompted.default_threshold());

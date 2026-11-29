@@ -177,8 +177,8 @@ jobs:
           suite=${tests}::test_local_checkpoint
           env -u LD_LIBRARY_PATH "$RUNNER_TEMP/native-wheel-env/bin/python" -I -m pytest \
             -q --junitxml=native-wheel-tests.xml "${suite}[bert]" "${suite}[gliner2-pii]" \
-            "${tests}::test_local_gliner_v1_directory"
-          python scripts/qa/checkpoint_replay/require_pytest_cases.py native-wheel-tests.xml 3
+            "${tests}::test_local_gliner_v1_directory" "${tests}::test_local_gliner_poly_directory"
+          python scripts/qa/checkpoint_replay/require_pytest_cases.py native-wheel-tests.xml 4
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

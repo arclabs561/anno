@@ -115,7 +115,7 @@ def test_fixed_specialists_reject_schema_overrides_before_loading(backend, optio
         anno_py.Extractor(backend=backend, **option)
 
 
-@pytest.mark.parametrize("backend", ["bert", "gliner", "adaptner"])
+@pytest.mark.parametrize("backend", ["bert", "gliner", "gliner-poly", "adaptner"])
 def test_model_backends_require_onnx_in_offline_wheel(backend):
     if getattr(anno_py, "__onnx_enabled__", False):
         pytest.skip("feature-unavailable assertion applies only to an offline wheel")
