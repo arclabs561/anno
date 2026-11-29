@@ -445,7 +445,7 @@ impl ModelBackend {
                 Self::Pattern => "pattern",
                 Self::Heuristic => "heuristic",
                 Self::Minimal => "heuristic",
-                Self::Auto => "stacked",
+                Self::Auto => return anno::auto().map_err(|e| e.to_string()),
                 Self::Stacked => "stacked",
                 Self::Crf => "crf",
                 Self::Hmm => "hmm",
@@ -501,7 +501,7 @@ impl ModelBackend {
                 Self::Pattern => Ok(Box::new(RegexNER::new())),
                 Self::Heuristic => Ok(Box::new(HeuristicNER::new())),
                 Self::Minimal => Ok(Box::new(HeuristicNER::new())),
-                Self::Auto => Ok(Box::new(StackedNER::default())),
+                Self::Auto => anno::auto().map_err(|e| e.to_string()),
                 Self::Stacked => Ok(Box::new(StackedNER::default())),
                 Self::Crf => anno::backends::crf::CrfNER::from_env()
                     .map(|model| Box::new(model) as Box<dyn anno::Model>)

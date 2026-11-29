@@ -71,6 +71,52 @@ fn auto_preserves_command_and_profile_sources_while_using_the_automatic_plan() {
 }
 
 #[test]
+fn batch_and_single_document_requests_share_the_general_backend() {
+    let dir = tempdir().unwrap();
+    let inputs = dir.path().join("inputs");
+    fs::create_dir(&inputs).unwrap();
+    let text = "Mira plays cello in London.";
+    fs::write(inputs.join("note.txt"), text).unwrap();
+    let inputs = inputs.to_str().unwrap();
+    for selector in [vec![], vec!["--model", "auto"], vec!["--model", "stacked"]] {
+        let run = |mut args: Vec<&str>| {
+            args.extend(["--quiet", "--format", "json"]);
+            args.extend(selector.iter().copied());
+            command(dir.path(), &args)
+                .env("BERT_ONNX_MODEL_PATH", dir.path().join("missing-bert"))
+                .output()
+                .unwrap()
+        };
+        let single = run(vec!["extract", "--text", text]);
+        let batch = run(vec!["batch", "--dir", inputs]);
+        assert_eq!(
+            batch.status.success(),
+            single.status.success(),
+            "{selector:?}"
+        );
+        if !single.status.success() {
+            let single_error = String::from_utf8_lossy(&single.stderr);
+            let batch_error = String::from_utf8_lossy(&batch.stderr);
+            assert!(!single_error.trim().is_empty());
+            assert_eq!(batch_error.trim(), single_error.trim());
+            continue;
+        }
+        let single: Value = serde_json::from_slice(&single.stdout).unwrap();
+        let batch: Value = serde_json::from_slice(&batch.stdout).unwrap();
+        assert_eq!(batch[0]["model"], single["provenance"]["model"]);
+        assert_eq!(
+            batch[0]["runtime_model"],
+            single["provenance"]["runtime_model"]
+        );
+        if selector.contains(&"stacked") {
+            assert_eq!(batch[0]["model"], "stacked");
+        } else {
+            assert_ne!(batch[0]["model"], "auto");
+        }
+    }
+}
+
+#[test]
 fn auto_custom_labels_cannot_silently_emit_heuristic_locations() {
     let dir = tempdir().unwrap();
     fs::write(dir.path().join("saved.toml"), "model = \"auto\"\n").unwrap();

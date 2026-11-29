@@ -34,7 +34,7 @@ pub struct BatchArgs {
     pub stdin: bool,
 
     /// Model backend to use
-    #[arg(short, long, default_value = "stacked")]
+    #[arg(short, long, default_value = "auto")]
     pub model: ModelBackend,
 
     /// Run coreference resolution on each document
@@ -369,7 +369,7 @@ fn read_directory_inputs(
 // Main entry point
 
 /// Execute the batch processing command.
-pub fn run(args: BatchArgs) -> Result<(), String> {
+pub fn run(mut args: BatchArgs) -> Result<(), String> {
     if args.output.is_some() && matches!(args.format, OutputFormat::Human) {
         return Err("batch --output requires json, jsonl, or grounded".into());
     }
@@ -387,6 +387,16 @@ pub fn run(args: BatchArgs) -> Result<(), String> {
     if args.dir.is_some() && args.stdin {
         return Err("Cannot use both --dir and --stdin. Choose one.".to_string());
     }
+
+    // Resolve one concrete backend for the whole batch and use its identity in every result.
+    let (selected, model) = super::extract::load_extract_model(
+        super::model_routing::specific_backend(Some(args.model)),
+        false,
+        false,
+        |candidate| super::model_routing::preflight(candidate, false, false).eligible,
+        ModelBackend::create_model,
+    )?;
+    args.model = selected;
 
     // Resolve the cache root only for runs whose effective extraction identity
     // is fully known to this command. See `cache_ineligibility_reason`.
@@ -414,9 +424,6 @@ pub fn run(args: BatchArgs) -> Result<(), String> {
         (None, None)
     };
 
-    // Build once; extraction below delegates to `Model::extract_batch` so a
-    // backend can use native inference batching.
-    let model = args.model.create_model()?;
     let selected_model_name = args.model.name();
     let model_name = model.runtime_name().to_string();
     let model_version = model.version();
@@ -871,6 +878,15 @@ mod tests {
     fn batch_ranges_preserve_order_and_bound_each_model_call() {
         assert_eq!(super::batch_ranges(65, 32), vec![0..32, 32..64, 64..65]);
         assert!(super::batch_ranges(0, 32).is_empty());
+    }
+
+    #[test]
+    fn batch_defaults_to_auto_and_accepts_explicit_stacked() {
+        let args = super::BatchArgs::try_parse_from(["anno", "--stdin"]).unwrap();
+        assert!(matches!(args.model, super::ModelBackend::Auto));
+        let args =
+            super::BatchArgs::try_parse_from(["anno", "--stdin", "--model", "stacked"]).unwrap();
+        assert!(matches!(args.model, super::ModelBackend::Stacked));
     }
 
     #[test]

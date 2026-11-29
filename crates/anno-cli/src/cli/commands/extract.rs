@@ -156,7 +156,7 @@ pub struct ExtractArgs {
 
 // Construct a candidate once. A partially configured optional worker can fail to
 // initialize even with a complete checkpoint (for example, a missing interpreter).
-fn load_extract_model<T>(
+pub(super) fn load_extract_model<T>(
     requested: Option<ModelBackend>,
     custom_schema: bool,
     relations: bool,
