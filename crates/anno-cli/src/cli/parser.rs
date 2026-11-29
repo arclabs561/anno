@@ -271,9 +271,9 @@ pub enum ModelBackend {
     /// Minimal heuristic (low complexity experiment)
     Minimal,
     /// Follow the command's automatic model selection
-    Auto,
-    /// Default stack combines pattern and heuristic layers with available ONNX models
     #[default]
+    Auto,
+    /// Combine pattern and heuristic layers with available ONNX models
     Stacked,
     /// Trained CRF sequence labeling. Set ANNO_CRF_MODEL_PATH to use a local JSON checkpoint.
     Crf,
@@ -828,8 +828,8 @@ mod tests {
     }
 
     #[test]
-    fn test_model_backend_default_is_stacked() {
-        assert!(matches!(ModelBackend::default(), ModelBackend::Stacked));
+    fn test_model_backend_default_uses_automatic_selection() {
+        assert!(matches!(ModelBackend::default(), ModelBackend::Auto));
     }
 
     /// Verify stacked default uses ML backends when available, not just naive pattern/heuristic.
