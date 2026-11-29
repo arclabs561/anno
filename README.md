@@ -60,7 +60,7 @@ To use the current checkout in a Rust project, run
 Prefetch the general BERT checkpoint with `anno models download bert-onnx`
 to run offline. Put this in `src/main.rs` and run `cargo run`:
 
-```rust
+```rust,no_run
 fn main() -> anno::Result<()> {
     let model = anno::auto()?;
     let text = "Lynn Conway worked at IBM.";

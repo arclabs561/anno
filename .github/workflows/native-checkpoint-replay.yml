@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/native-checkpoint-replay.yml'
+      - 'README.md'
       - 'scripts/qa/checkpoint_replay/**'
       - 'scripts/qa/nuner_fallback_routing.py'
       - 'scripts/qa/wnut_native_replay.py'
@@ -28,6 +29,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/native-checkpoint-replay.yml'
+      - 'README.md'
       - 'scripts/qa/checkpoint_replay/**'
       - 'scripts/qa/nuner_fallback_routing.py'
       - 'scripts/qa/wnut_native_replay.py'
@@ -151,6 +153,8 @@ jobs:
                 echo "::error::Trained model selection or explicit stack verification failed. Replay the pinned fixtures to inspect predictions locally."
                 exit 1
               }
+      - name: Check the Rust README example and its output with pinned BERT
+        run: python scripts/qa/checkpoint_replay/readme_rust.py "$RUNNER_TEMP/anno-stacked-weights"
       - name: Install the ONNX and Fastino wheel into a clean environment
         run: |
           python -m pip install 'maturin==1.16.0' 'patchelf==0.19.3.0'
