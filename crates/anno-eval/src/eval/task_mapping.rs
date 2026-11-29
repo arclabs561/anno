@@ -532,10 +532,7 @@ pub fn get_task_datasets(task: Task) -> Vec<DatasetId> {
         .collect()
 }
 
-/// Get all backends that support a task.
-///
-/// For benchmarking, only returns "stacked" (which combines pattern+heuristic)
-/// and ML backends, since individual pattern/heuristic backends are incomplete.
+/// Default backends for a new benchmark run on this task.
 pub fn get_task_backends(task: Task) -> Vec<&'static str> {
     let mut backends = Vec::new();
     if task == Task::Temporal {
@@ -548,7 +545,6 @@ pub fn get_task_backends(task: Task) -> Vec<&'static str> {
         "hmm",
         "heuristic",
         "ensemble",
-        "heuristic_crf",
         // Pattern is intentionally excluded from NER eval by default (structured-only),
         // but it still advertises NER capability via `backend_tasks` and can be enabled by callers.
         // "pattern",
@@ -583,6 +579,15 @@ pub fn get_task_backends(task: Task) -> Vec<&'static str> {
         }
     }
     backends
+}
+
+/// Include the legacy hand-written CRF for explicitly requested historical runs.
+pub(crate) fn selectable_task_backends(task: Task) -> Vec<&'static str> {
+    let mut choices = get_task_backends(task);
+    if backend_tasks("heuristic_crf").contains(&task) {
+        choices.push("heuristic_crf");
+    }
+    choices
 }
 
 /// Comprehensive task-dataset-backend mapping.
@@ -658,7 +663,7 @@ impl TaskMapping {
 
         // Build task → backends
         for task in Task::all() {
-            let backends: Vec<String> = get_task_backends(*task)
+            let backends: Vec<String> = selectable_task_backends(*task)
                 .iter()
                 .map(|s| s.to_string())
                 .collect();
@@ -697,6 +702,20 @@ impl TaskMapping {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deprecated_heuristic_crf_requires_explicit_selection() {
+        for &task in Task::all() {
+            assert!(!get_task_backends(task).contains(&"heuristic_crf"));
+            assert_eq!(
+                selectable_task_backends(task).contains(&"heuristic_crf"),
+                task == Task::NER,
+            );
+        }
+        assert!(TaskMapping::build()
+            .tasks_for_backend("heuristic_crf")
+            .is_some());
+    }
 
     #[test]
     fn test_task_mapping() {

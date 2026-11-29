@@ -107,7 +107,12 @@ pub fn run(args: ModelsArgs) -> Result<(), String> {
             let compiled = compiled_backends();
             for info in BACKEND_CATALOG {
                 let is_compiled = compiled.get(info.name).copied().unwrap_or(false);
-                println!("  {} {}", build_status(is_compiled), info.name);
+                let marker = if info.deprecation_notice().is_some() {
+                    " (deprecated)"
+                } else {
+                    ""
+                };
+                println!("  {} {}{marker}", build_status(is_compiled), info.name);
             }
             println!();
             println!(
@@ -144,6 +149,9 @@ pub fn run(args: ModelsArgs) -> Result<(), String> {
             println!("  Name: {}", info.name);
             println!("  Build support: {}", build_status(compiled));
             println!("  Implementation: {}", info.status);
+            if let Some(notice) = info.deprecation_notice() {
+                println!("  Deprecation: {notice}");
+            }
             println!("  Runtime readiness: not checked");
             println!("  Description: {}", info.description);
             println!(
@@ -182,7 +190,11 @@ pub fn run(args: ModelsArgs) -> Result<(), String> {
                     "{:<22} {:<16} {:<12} not checked",
                     info.name,
                     build_status(is_compiled),
-                    info.status,
+                    if info.deprecation_notice().is_some() {
+                        "deprecated".to_owned()
+                    } else {
+                        info.status.to_string()
+                    },
                 );
             }
             println!();

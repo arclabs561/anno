@@ -5,11 +5,14 @@ description: Replay a reported Anno regression, interpret a benchmark or matrix 
 
 # Anno QA
 
+Treat Anno’s classical CRF and HMM as teaching toys and inexpensive evaluation baselines. Reserve work on them for reproducibility and correctness, such as a loader error or a wrong span offset. Put model-development time into neural checkpoints, training data and native inference. Keep the deprecated `heuristic-crf` selector for replaying older runs.
+
 Choose the entry point for the question. Run commands and read repository documentation from the root of the Anno checkout under review.
 
 | Task | First action |
 |---|---|
-| Verify a fitted CRF export | Set `ANNO_CRF_MODEL_PATH` to the JSON checkpoint and run `anno extract --model crf --format json --text …`. Record the runtime version. Compare `CrfNER::tag_tokens` with the trainer on identical publisher tokens, then check exact spans on original source text. Count gold spans whose endpoints the checkpoint tokenizer can express. |
+| Improve NER quality | Choose a task-appropriate neural checkpoint, evaluate it through Anno’s Rust inference path, and measure held-out errors by language and entity type. For fine-tuning comparisons, give each trained model the same splits. |
+| Reproduce a classical CRF baseline | Pin the fitted JSON with `ANNO_CRF_MODEL_PATH` and run `anno extract --model crf --format json --text …`. Record the checkpoint digest and runtime version. Compare ordered tags on the trainer’s tokens, then exact spans on the source text. |
 | Inspect a nested-name, competing-antecedent or abstention case | Start with `just qa-coref-corpora list` for rights and pinned input formats. Use the [corpus replay guide](../../../docs/eval/coref-corpus-qa.md) for local checking, blinded inputs and source-bound scoring. |
 | Find or record a completed experiment | Open the [experiment records](../../../docs/eval/README.md) for paired notes, aggregate results and replay commands. Include the observed producer and language, gains and losses, and the decision supported by the run. |
 | Reproduce a named case | Run its fixed replay with the binary from the checkout being tested. For example, use `ANNO_BIN=target/debug/anno just qa-replay typed_spans currency-print-spacing`. |

@@ -26,13 +26,12 @@
       "id": "classical-ner",
       "tasks": ["ner"],
       "datasets": ["CoNLL2003Sample", "WikiGold", "Wnut17"],
-      "backends": ["crf", "hmm", "heuristic_crf"],
+      "backends": ["crf", "hmm"],
       "seeds": [42, 73, 137],
       "max_examples": 100,
       "allowed_incompatibilities": [
         {"task": "NER", "dataset": "Wnut17", "backend": "crf"},
-        {"task": "NER", "dataset": "Wnut17", "backend": "hmm"},
-        {"task": "NER", "dataset": "Wnut17", "backend": "heuristic_crf"}
+        {"task": "NER", "dataset": "Wnut17", "backend": "hmm"}
       ]
     },
     {

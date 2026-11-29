@@ -207,6 +207,7 @@ mod sealed {
     impl Sealed for super::backends::lexicon::LexiconNER {}
 
     impl Sealed for super::backends::hmm::HmmNER {}
+    #[allow(deprecated)]
     impl Sealed for super::backends::heuristic_crf::HeuristicCrfNER {}
 
     #[cfg(feature = "heuristic-fr")]

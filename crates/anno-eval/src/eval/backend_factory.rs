@@ -302,6 +302,7 @@ impl BackendFactory {
                 use anno::backends::ensemble::EnsembleNER;
                 Ok(Box::new(EnsembleNER::default()) as Box<dyn Model>)
             }
+            #[allow(deprecated)] // Historical evaluations must load the original scorer.
             "heuristic_crf" | "heuristic-crf" | "heuristiccrfner" => {
                 use anno::backends::heuristic_crf::HeuristicCrfNER;
                 Ok(Box::new(HeuristicCrfNER::new()) as Box<dyn Model>)
@@ -691,6 +692,7 @@ impl BackendFactory {
     #[cfg(feature = "eval")]
     pub(crate) fn automatic_files_available(name: &str, has_hf_token: bool) -> bool {
         match name {
+            "crf" | "crfner" => anno::CrfNER::weights_available(),
             #[cfg(feature = "onnx-local")]
             "bert_onnx" => anno::BertNEROnnx::model_files_available(anno::DEFAULT_BERT_ONNX_MODEL),
             #[cfg(feature = "onnx-local")]
@@ -759,12 +761,15 @@ impl BackendFactory {
             "pattern",
             "heuristic",
             "stacked",
-            "crf",
             "hmm",
             "ensemble",
             "heuristic_crf",
             "tplinker",
         ];
+
+        if anno::CrfNER::weights_available() {
+            backends.push("crf");
+        }
 
         #[cfg(feature = "llm")]
         {

@@ -1,7 +1,7 @@
 //! Real E2E classical NER evaluation (entity-level F1).
 //!
 //! This is a small, bounded harness intended for validating:
-//! - CRF heuristic vs CRF bundled weights
+//! - CRF with its configured trained checkpoint
 //! - HMM heuristic vs HMM bundled params
 //!
 //! It uses the `anno-eval` dataset loader and the legacy strict/exact/partial/type metrics.
@@ -58,6 +58,7 @@ fn main() -> Result<()> {
         .unwrap_or_else(|| "WikiGold".to_string());
     let id: LoadableDatasetId = dataset.parse()?;
 
+    let crf = CrfNER::from_env()?;
     let loader = DatasetLoader::new()?;
     let ds = loader.load_or_download(id)?;
     let stats = ds.stats();
@@ -86,20 +87,15 @@ fn main() -> Result<()> {
         }
     }
 
-    // Models
-    let crf_heur = CrfNER::new_heuristic();
-    let crf = CrfNER::new();
     let hmm_heur = HmmNER::new_heuristic();
     let hmm = HmmNER::with_config(hmm_config.clone());
 
-    let r_crf_heur = eval_model(&crf_heur, &ds, max_sentences)?;
     let r_crf = eval_model(&crf, &ds, max_sentences)?;
     let r_hmm_heur = eval_model(&hmm_heur, &ds, max_sentences)?;
     let r_hmm = eval_model(&hmm, &ds, max_sentences)?;
 
     println!();
-    print_row("crf (heuristic)", &r_crf_heur);
-    print_row("crf (default)", &r_crf);
+    print_row(&format!("crf ({})", crf.version()), &r_crf);
     print_row("hmm (heuristic)", &r_hmm_heur);
     print_row("hmm (default)", &r_hmm);
 

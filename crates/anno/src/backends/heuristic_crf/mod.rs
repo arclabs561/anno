@@ -1,4 +1,4 @@
-//! CRF sequence labeler with heuristic emission features.
+//! Deprecated CRF with hand-written scores for replaying historical results.
 //!
 //! The `heuristic_crf` backend computes emission scores from gazetteers, word
 //! shape and context. Its Viterbi decoder combines those scores with fixed
@@ -76,6 +76,7 @@
 //! # Usage
 //!
 //! ```rust
+//! # #![allow(deprecated)]
 //! use anno::backends::heuristic_crf::HeuristicCrfNER;
 //! use anno::Model;
 //!
@@ -671,7 +672,7 @@ impl Model for HeuristicCrfNER {
     }
 
     fn description(&self) -> &'static str {
-        "CRF sequence labeling with heuristic emission features (capitalization, word shape, gazetteer)"
+        "Deprecated hand-written CRF for reproducing historical results"
     }
 
     fn extract_entities(&self, text: &str, _language: Option<Language>) -> Result<Vec<Entity>> {

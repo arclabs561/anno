@@ -1,23 +1,47 @@
 use super::*;
 use crate::EntityCategory;
 
+fn english_checkpoint() -> CrfNER {
+    CrfNER::with_weights(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/backends/crf_weights.json"
+    ))
+    .expect("load the tracked WikiANN English checkpoint")
+}
+
 #[cfg(feature = "bundled-crf-weights")]
 #[test]
-fn bundled_weights_are_finite_coefficients() {
-    let weights = CrfNER::shipped_weights().expect("bundled CRF weights must parse");
-    assert!(!weights.is_empty());
-    assert!(weights.values().all(|weight| weight.is_finite()));
+fn bundled_default_matches_the_explicit_trained_checkpoint() {
+    let model = CrfNER::default();
+    let explicit = english_checkpoint();
+    assert_eq!(model.version(), "bundled-v1");
+    assert!(explicit.version().starts_with("sha256:"));
+    assert!(!model.weights.is_empty());
+    assert!(model.weights.values().all(|weight| weight.is_finite()));
+    assert_eq!(model.weights, explicit.weights);
+}
+
+#[cfg(feature = "bundled-crf-weights")]
+proptest::proptest! {
+    #[test]
+    fn default_and_explicit_checkpoints_agree_on_token_sequences(
+        tokens in proptest::collection::vec(proptest::sample::select(vec![
+            "John", "the", "O’Neill", "ÉWE", "北", "٣", ".", "unseen",
+        ]), 0..12)
+    ) {
+        static MODELS: OnceLock<(CrfNER, CrfNER)> = OnceLock::new();
+        let (bundled, explicit) = MODELS.get_or_init(|| (CrfNER::new(), english_checkpoint()));
+        proptest::prop_assert_eq!(bundled.tag_tokens(&tokens), explicit.tag_tokens(&tokens));
+    }
 }
 
 #[test]
 fn test_crf_basic() {
-    let ner = CrfNER::new();
+    let ner = english_checkpoint();
     let entities = ner
         .extract_entities("John Smith works at Google in California", None)
         .unwrap();
 
-    // With our default heuristic weights + gazetteers, we should usually get some entities.
-    // (Trained weights will do better, but defaults should not be totally dead.)
     assert!(!entities.is_empty(), "Expected some entities, got none");
 }
 
@@ -38,14 +62,14 @@ fn test_tokenize() {
 
 #[test]
 fn test_empty_input() {
-    let ner = CrfNER::new();
+    let ner = english_checkpoint();
     let entities = ner.extract_entities("", None).unwrap();
     assert!(entities.is_empty());
 }
 
 #[test]
 fn test_gazetteer_lookup() {
-    let ner = CrfNER::new();
+    let ner = english_checkpoint();
 
     // Gazetteer should contain common entities
     assert!(ner.gazetteers[&EntityType::Person].contains(&"John".to_string()));
@@ -55,7 +79,7 @@ fn test_gazetteer_lookup() {
 
 #[test]
 fn test_viterbi_returns_valid_labels() {
-    let ner = CrfNER::new();
+    let ner = english_checkpoint();
     let tokens = vec!["John", "works", "at", "Google"];
     let labels = ner.viterbi_decode(&tokens);
 
@@ -67,7 +91,7 @@ fn test_viterbi_returns_valid_labels() {
 
 #[test]
 fn test_common_verbs_not_in_entities() {
-    let ner = CrfNER::new();
+    let ner = english_checkpoint();
 
     // Test that common verbs don't get tagged as part of entities
     let entities = ner
@@ -86,47 +110,9 @@ fn test_common_verbs_not_in_entities() {
 }
 
 #[test]
-fn test_weights_for_common_words() {
-    // This test asserts properties of the heuristic weight table, which includes
-    // many `word.lower=...` entries. The bundled trained weights are intentionally
-    // compact and omit token-identity features to keep the shipped file size small.
-    #[cfg(feature = "bundled-crf-weights")]
-    {
-        return;
-    }
-
-    #[allow(unreachable_code)]
-    let ner = CrfNER::new();
-
-    // Check that weights exist for common stop words
-    assert!(
-        ner.weights.contains_key("word.lower=works:O"),
-        "Missing weight for word.lower=works:O"
-    );
-    assert!(
-        ner.weights.contains_key("word.lower=works:I-PER"),
-        "Missing weight for word.lower=works:I-PER"
-    );
-
-    // Check that O weight is positive and I-* weight is negative
-    let o_weight = *ner.weights.get("word.lower=works:O").unwrap();
-    let i_per_weight = *ner.weights.get("word.lower=works:I-PER").unwrap();
-    assert!(
-        o_weight > 0.0,
-        "O weight should be positive, got {}",
-        o_weight
-    );
-    assert!(
-        i_per_weight < 0.0,
-        "I-PER weight should be negative, got {}",
-        i_per_weight
-    );
-}
-
-#[test]
 fn test_unicode_char_offsets() {
     // Test that entity offsets are character-based, not byte-based
-    let ner = CrfNER::new();
+    let ner = english_checkpoint();
 
     // "北京" is 2 chars, 6 bytes. "Beijing" is 7 chars, 7 bytes.
     // Text "北京 Beijing" is 10 chars, 14 bytes.
@@ -171,7 +157,7 @@ fn test_unicode_char_offsets() {
 
 #[test]
 fn test_multilingual_inputs_no_panic_and_valid_spans() {
-    let ner = CrfNER::new();
+    let ner = english_checkpoint();
     let texts = [
         // Latin
         "Marie Curie discovered radium in Paris.",
@@ -245,7 +231,7 @@ fn minimal_crf(weights: HashMap<String, f64>) -> CrfNER {
     CrfNER {
         weights,
         scoring: CrfScoring::Legacy,
-        fitted_version: None,
+        version: "fixture".to_owned(),
         tokenization: CrfTokenization::Whitespace,
         gazetteers: HashMap::new(),
         labels: vec![
@@ -583,44 +569,6 @@ fn test_viterbi_global_optimality() {
     );
 }
 
-/// Default weights include BIO constraint transitions: O -> I-* is penalized at -10.
-#[test]
-fn test_default_weights_bio_constraints() {
-    let w = CrfNER::default_weights();
-
-    // O -> I-* transitions should be strongly negative
-    for tag in ["I-PER", "I-ORG", "I-LOC", "I-MISC"] {
-        let key = format!("trans:O->{}", tag);
-        let val = w.get(&key).copied().unwrap_or(0.0);
-        assert!(
-            val < -5.0,
-            "O -> {} should be heavily penalized, got {}",
-            tag,
-            val
-        );
-    }
-
-    // Same-type B -> I should be positive
-    for (b, i) in [("B-PER", "I-PER"), ("B-ORG", "I-ORG"), ("B-LOC", "I-LOC")] {
-        let key = format!("trans:{}->{}", b, i);
-        let val = w.get(&key).copied().unwrap_or(0.0);
-        assert!(val > 0.0, "{} -> {} should be positive, got {}", b, i, val);
-    }
-
-    // Cross-type B -> I should be strongly negative
-    for (b, i) in [("B-PER", "I-ORG"), ("B-ORG", "I-LOC"), ("B-LOC", "I-PER")] {
-        let key = format!("trans:{}->{}", b, i);
-        let val = w.get(&key).copied().unwrap_or(0.0);
-        assert!(
-            val < -5.0,
-            "{} -> {} should be heavily penalized, got {}",
-            b,
-            i,
-            val
-        );
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Additional algorithm tests
 // ---------------------------------------------------------------------------
@@ -736,7 +684,7 @@ fn test_extract_features_mixed_word_not_digit() {
 /// extract_features with gazetteers: a Person gazetteer match emits a gaz:PER feature.
 #[test]
 fn test_extract_features_gazetteer_match() {
-    let ner = CrfNER::new(); // Full model with gazetteers
+    let ner = english_checkpoint(); // Full model with gazetteers
     let tokens = vec!["John", "works"];
     let feats = ner.extract_features(&tokens, 0);
 
@@ -750,7 +698,7 @@ fn test_extract_features_gazetteer_match() {
 /// extract_features with gazetteers: non-matching word has no gaz feature.
 #[test]
 fn test_extract_features_no_gazetteer_match() {
-    let ner = CrfNER::new();
+    let ner = english_checkpoint();
     let tokens = vec!["works"];
     let feats = ner.extract_features(&tokens, 0);
 
@@ -868,7 +816,7 @@ fn test_word_shape_unicode_letters() {
 /// Viterbi on a longer sequence: labels length matches tokens length.
 #[test]
 fn test_viterbi_longer_sequence_length_invariant() {
-    let ner = CrfNER::new();
+    let ner = english_checkpoint();
     let tokens: Vec<&str> = "The quick brown fox jumps over the lazy dog near London"
         .split_whitespace()
         .collect();
@@ -890,7 +838,7 @@ fn test_viterbi_longer_sequence_length_invariant() {
 /// Viterbi: all-lowercase common words should mostly be labeled O.
 #[test]
 fn test_viterbi_common_words_are_outside() {
-    let ner = CrfNER::new_heuristic();
+    let ner = english_checkpoint();
     let tokens = vec!["the", "quick", "brown", "fox"];
     let labels = ner.viterbi_decode(&tokens);
     for (tok, label) in tokens.iter().zip(labels.iter()) {
@@ -914,29 +862,6 @@ fn test_score_label_both_keys_present() {
     let score = ner.score_label(&features, "O");
     // 3.0 (label-specific) + 2.0 * 0.5 (type-independent) + 0.5 (O bias) = 4.5
     assert!((score - 4.5).abs() < 1e-9, "Expected 4.5, got {}", score);
-}
-
-/// new_heuristic produces a model that does not use shipped/trained weights.
-#[test]
-fn test_new_heuristic_uses_default_weights() {
-    let heuristic = CrfNER::new_heuristic();
-    let default_w = CrfNER::default_weights();
-    // The heuristic model's weights should match the default weights exactly.
-    assert_eq!(
-        heuristic.weights.len(),
-        default_w.len(),
-        "Heuristic model should have same number of weights as default_weights()"
-    );
-    for (key, val) in &default_w {
-        let got = heuristic.weights.get(key).copied().unwrap_or(f64::NAN);
-        assert!(
-            (got - val).abs() < 1e-12,
-            "Weight mismatch for '{}': expected {}, got {}",
-            key,
-            val,
-            got
-        );
-    }
 }
 
 // =========================================================================

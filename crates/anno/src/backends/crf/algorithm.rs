@@ -193,9 +193,19 @@ impl CrfScoring {
 }
 
 impl CrfNER {
-    /// Create a new CRF NER model with default features.
+    /// Use the embedded WikiANN English checkpoint.
+    #[cfg(feature = "bundled-crf-weights")]
     #[must_use]
     pub fn new() -> Self {
+        static WEIGHTS: OnceLock<HashMap<String, f64>> = OnceLock::new();
+        let weights = WEIGHTS.get_or_init(|| {
+            serde_json::from_str(include_str!("../crf_weights.json"))
+                .expect("embedded WikiANN CRF checkpoint must be valid JSON")
+        });
+        Self::from_weight_table(weights.clone(), "bundled-v1".to_owned())
+    }
+
+    fn from_weight_table(weights: HashMap<String, f64>, version: String) -> Self {
         // Default gazetteers (common names, locations, organizations)
         let mut gazetteers = HashMap::new();
 
@@ -355,46 +365,14 @@ impl CrfNER {
             FeatureTemplate::PrevLabel,
         ];
 
-        // Initialize with shipped trained weights when available; fall back to heuristics.
-        let weights = Self::shipped_weights().unwrap_or_else(Self::default_weights);
-
         Self {
             weights,
             tokenization: CrfTokenization::Whitespace,
             scoring: CrfScoring::Legacy,
-            fitted_version: None,
+            version,
             gazetteers,
             labels,
             templates,
-        }
-    }
-
-    /// Create a CRF NER model using only the built-in heuristic weight table.
-    ///
-    /// This is useful for E2E evaluation comparisons (heuristic vs bundled-trained) and for
-    /// builds that want deterministic behavior without any bundled assets.
-    #[must_use]
-    pub fn new_heuristic() -> Self {
-        let mut m = Self::new();
-        m.weights = Self::default_weights();
-        m
-    }
-
-    pub(super) fn shipped_weights() -> Option<HashMap<String, f64>> {
-        #[cfg(feature = "bundled-crf-weights")]
-        {
-            static ONCE: OnceLock<Option<HashMap<String, f64>>> = OnceLock::new();
-            ONCE.get_or_init(|| {
-                // Keep this lightweight and robust:
-                // - parsing failure should not break the backend (fall back to heuristics)
-                let s = include_str!("../crf_weights.json");
-                serde_json::from_str::<HashMap<String, f64>>(s).ok()
-            })
-            .clone()
-        }
-        #[cfg(not(feature = "bundled-crf-weights"))]
-        {
-            None
         }
     }
 
@@ -433,220 +411,51 @@ impl CrfNER {
         Self::from_file(Path::new(path))
     }
 
-    /// Load the checkpoint configured by `ANNO_CRF_MODEL_PATH`, or use the built-in model.
+    /// Whether a local checkpoint file is configured or the build contains the bundled one.
+    /// Construction reads and validates the selected checkpoint.
+    #[must_use]
+    pub fn weights_available() -> bool {
+        match std::env::var_os("ANNO_CRF_MODEL_PATH") {
+            Some(path) => Path::new(&path).is_file(),
+            None => cfg!(feature = "bundled-crf-weights"),
+        }
+    }
+
+    /// Use the checkpoint at `ANNO_CRF_MODEL_PATH`, or the bundled WikiANN checkpoint.
+    /// An explicit unusable path or a build without either source returns an error.
     pub fn from_env() -> Result<Self> {
         match std::env::var_os("ANNO_CRF_MODEL_PATH") {
             Some(path) => Self::from_file(Path::new(&path)),
+            #[cfg(feature = "bundled-crf-weights")]
             None => Ok(Self::new()),
+            #[cfg(not(feature = "bundled-crf-weights"))]
+            None => Err(crate::Error::feature_not_available(
+                "CRF weights are required: set ANNO_CRF_MODEL_PATH to a local checkpoint or enable bundled-crf-weights",
+            )),
         }
     }
 
     fn from_file(path: &Path) -> Result<Self> {
         let content = Self::checkpoint_content(path)?;
         let (weights, tokenization, fitted_labels) = Checkpoint::parse(&content)?.parts();
-        let mut model = Self::new();
-        model.weights = weights;
-        model.tokenization = tokenization;
-        if let Some(labels) = fitted_labels {
-            model.labels = labels;
-            model.scoring = CrfScoring::Fitted;
+        let digest = crate::core::grounded::html_source::source_sha256(&content);
+        let version = if fitted_labels.is_some() {
             let policy = match tokenization {
                 CrfTokenization::Whitespace => "whitespace",
                 CrfTokenization::WordPunct => "word_punct",
                 CrfTokenization::WordPunctHan => "word_punct_han",
             };
-            model.fitted_version = Some(format!(
-                "anno-crf-v2;sha256={};tokenization={policy}",
-                crate::core::grounded::html_source::source_sha256(&content)
-            ));
+            format!("anno-crf-v2;sha256={digest};tokenization={policy}")
+        } else {
+            format!("sha256:{digest}")
+        };
+        let mut model = Self::from_weight_table(weights, version);
+        model.tokenization = tokenization;
+        if let Some(labels) = fitted_labels {
+            model.labels = labels;
+            model.scoring = CrfScoring::Fitted;
         }
         Ok(model)
-    }
-
-    /// Create default heuristic weights for common features.
-    ///
-    /// These weights are hand-tuned heuristics, not learned from data.
-    /// For better accuracy, train weights using scripts/train_crf_weights.py
-    /// and load them with `CrfNER::with_weights("crf_weights.json")`.
-    pub(super) fn default_weights() -> HashMap<String, f64> {
-        let mut w = HashMap::new();
-
-        // Strong bias toward O (outside) by default - entities are rare
-        w.insert("bias:O".to_string(), 3.0);
-
-        // Extra strong bias for lowercase words
-        w.insert("word.shape=x:O".to_string(), 2.5);
-        w.insert("word.shape=x:B-PER".to_string(), -3.0);
-        w.insert("word.shape=x:I-PER".to_string(), -2.0);
-
-        // Gazetteer features are very strong signals for B- tags
-        w.insert("gaz:PER:B-PER".to_string(), 4.0);
-        w.insert("gaz:LOC:B-LOC".to_string(), 4.0);
-        w.insert("gaz:ORG:B-ORG".to_string(), 4.0);
-
-        // Capitalization patterns - only for B- tags
-        w.insert("word.shape=Xx:B-PER".to_string(), 2.0);
-        w.insert("word.shape=Xx:B-LOC".to_string(), 1.5);
-        w.insert("word.shape=Xx:B-ORG".to_string(), 1.5);
-        w.insert("word.shape=Xx:I-PER".to_string(), 1.0); // Continue if already in entity
-        w.insert("word.shape=Xx:I-ORG".to_string(), 1.0);
-        w.insert("word.shape=XX:B-ORG".to_string(), 2.5); // Acronyms like IBM, NASA
-
-        // Lowercase words are unlikely to be entity starts
-        w.insert("word.shape=x:B-PER".to_string(), -2.0);
-        w.insert("word.shape=x:B-ORG".to_string(), -2.0);
-        w.insert("word.shape=x:B-LOC".to_string(), -2.0);
-
-        // Common words that are NOT entities - strongly bias toward O
-        for word in [
-            "the",
-            "a",
-            "an",
-            "of",
-            "in",
-            "at",
-            "to",
-            "and",
-            "or",
-            "is",
-            "was",
-            "were",
-            "be",
-            "been",
-            "being",
-            "have",
-            "has",
-            "had",
-            "do",
-            "does",
-            "did",
-            "will",
-            "would",
-            "could",
-            "should",
-            "may",
-            "might",
-            "must",
-            "can",
-            "won",
-            "works",
-            "worked",
-            "working",
-            "serves",
-            "served",
-            "announced",
-            "said",
-            "made",
-            "that",
-            "this",
-            "which",
-            "for",
-            "with",
-            "as",
-            "by",
-            "on",
-            "from",
-            "into",
-            "through",
-            "during",
-            "before",
-            "after",
-            "above",
-            "below",
-            "between",
-            "under",
-            "again",
-            "further",
-            "then",
-            "once",
-            "here",
-            "there",
-            "when",
-            "where",
-            "why",
-            "how",
-            "all",
-            "each",
-            "few",
-            "more",
-            "most",
-            "other",
-            "some",
-            "such",
-            "no",
-            "not",
-            "only",
-            "own",
-            "same",
-            "so",
-            "than",
-            "too",
-            "very",
-        ] {
-            w.insert(format!("word.lower={}:O", word), 5.0);
-            w.insert(format!("word.lower={}:B-PER", word), -5.0);
-            w.insert(format!("word.lower={}:B-ORG", word), -5.0);
-            w.insert(format!("word.lower={}:B-LOC", word), -5.0);
-            w.insert(format!("word.lower={}:I-PER", word), -4.0);
-            w.insert(format!("word.lower={}:I-ORG", word), -4.0);
-            w.insert(format!("word.lower={}:I-LOC", word), -4.0);
-        }
-
-        // Common suffixes for organizations
-        w.insert("suffix3=inc:B-ORG".to_string(), 3.0);
-        // Note: we intentionally do not add a suffix4 feature here; keep default weights aligned
-        // with `scripts/train_crf_weights.py` (prefix/suffix lengths 2-3).
-        w.insert("suffix3=ltd:B-ORG".to_string(), 3.0);
-        w.insert("suffix3=llc:B-ORG".to_string(), 3.0);
-
-        // Context words that suggest entities
-        w.insert("-1:word.lower=dr:B-PER".to_string(), 2.5);
-        w.insert("-1:word.lower=mr:B-PER".to_string(), 2.5);
-        w.insert("-1:word.lower=mrs:B-PER".to_string(), 2.5);
-        w.insert("-1:word.lower=ms:B-PER".to_string(), 2.5);
-        w.insert("-1:word.lower=prof:B-PER".to_string(), 2.5);
-        w.insert("-1:word.lower=president:B-PER".to_string(), 2.0);
-        w.insert("-1:word.lower=ceo:B-PER".to_string(), 2.0);
-
-        // Location context
-        w.insert("-1:word.lower=in:B-LOC".to_string(), 1.5);
-        w.insert("-1:word.lower=at:B-LOC".to_string(), 1.5);
-        w.insert("-1:word.lower=from:B-LOC".to_string(), 1.5);
-        w.insert("-1:word.lower=of:B-LOC".to_string(), 1.0);
-        w.insert("-1:word.lower=of:B-ORG".to_string(), 1.0);
-
-        // Transition features (BIO constraints) - very important
-        // Valid transitions
-        w.insert("trans:B-PER->I-PER".to_string(), 3.0);
-        w.insert("trans:B-ORG->I-ORG".to_string(), 3.0);
-        w.insert("trans:B-LOC->I-LOC".to_string(), 3.0);
-        w.insert("trans:I-PER->I-PER".to_string(), 2.0);
-        w.insert("trans:I-ORG->I-ORG".to_string(), 2.0);
-        w.insert("trans:I-LOC->I-LOC".to_string(), 2.0);
-
-        // End entity transitions
-        w.insert("trans:B-PER->O".to_string(), 0.0);
-        w.insert("trans:B-ORG->O".to_string(), 0.0);
-        w.insert("trans:B-LOC->O".to_string(), 0.0);
-        w.insert("trans:I-PER->O".to_string(), 0.0);
-        w.insert("trans:I-ORG->O".to_string(), 0.0);
-        w.insert("trans:I-LOC->O".to_string(), 0.0);
-
-        // Invalid transitions (strongly penalize)
-        w.insert("trans:O->I-PER".to_string(), -10.0);
-        w.insert("trans:O->I-ORG".to_string(), -10.0);
-        w.insert("trans:O->I-LOC".to_string(), -10.0);
-        w.insert("trans:O->I-MISC".to_string(), -10.0);
-
-        // Cross-type I- transitions are invalid
-        w.insert("trans:B-PER->I-ORG".to_string(), -10.0);
-        w.insert("trans:B-PER->I-LOC".to_string(), -10.0);
-        w.insert("trans:B-ORG->I-PER".to_string(), -10.0);
-        w.insert("trans:B-ORG->I-LOC".to_string(), -10.0);
-        w.insert("trans:B-LOC->I-PER".to_string(), -10.0);
-        w.insert("trans:B-LOC->I-ORG".to_string(), -10.0);
-
-        w
     }
 
     #[cfg(test)]
