@@ -3,14 +3,24 @@ name: GLiNER Bi Large v2 CPU export and extraction
 on:
   workflow_dispatch:
   push:
-    branches: [release/model-integrations-rc]
+    branches: [main, release/model-integrations-rc]
     paths:
       - '.github/workflows/gliner-bi-large.yml'
       - 'scripts/export_gliner_poly_onnx.py'
       - 'scripts/qa/gliner_bi_large/**'
       - 'scripts/qa/checkpoint_replay/run.py'
       - 'scripts/_prepare_snapshot.py'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/anno/Cargo.toml'
+      - 'crates/anno-cli/Cargo.toml'
+      - 'crates/anno-eval/Cargo.toml'
       - 'crates/anno/src/backends/gliner_poly/**'
+      - 'crates/anno/src/backends/hf_loader.rs'
+      - 'crates/anno/src/backends/hf_loader/**'
+      - 'crates/anno/src/backends/ort_compat.rs'
+      - 'crates/anno/src/backends/inference/traits.rs'
+      - 'crates/anno/src/backends/inference/span.rs'
       - 'crates/anno-cli/src/cli/commands/extract.rs'
       - 'crates/anno-cli/src/cli/parser.rs'
 
