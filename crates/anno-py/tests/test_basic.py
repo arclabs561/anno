@@ -71,6 +71,30 @@ def test_offline_backend_is_explicit_and_rejects_model_options():
     assert error.type is ValueError
 
 
+def test_fitted_crf_checkpoint(monkeypatch, tmp_path):
+    # CRFsuite's fitted model and oracle are shared with the Rust decoder tests.
+    fixture = Path(__file__).resolve().parents[2] / "anno/src/backends/crf/fitted_synthetic.json"
+    checkpoint = tmp_path / "fitted-北京.json"
+    checkpoint.write_text(json.dumps(json.loads(fixture.read_text())["checkpoint"]), encoding="utf-8")
+    missing = tmp_path / "missing-crf.json"
+    monkeypatch.setenv("ANNO_NO_DOWNLOADS", "1")
+    monkeypatch.setenv("ANNO_CRF_MODEL_PATH", str(missing))
+    text = "b\u2003a"
+    explicit = anno_py.Extractor(backend="crf", model=checkpoint)
+    with pytest.raises(ValueError, match="missing-crf"):
+        anno_py.Extractor(backend="crf")
+    monkeypatch.setenv("ANNO_CRF_MODEL_PATH", str(checkpoint))
+    configured = anno_py.Extractor(backend="crf")
+    for model in (explicit, configured):
+        entities = model.extract(text)
+        assert [(e.label, e.text, e.start, e.end) for e in entities] == [("ORG", "a", 2, 3)]
+        assert all(text[e.start : e.end] == e.text for e in entities)
+    with pytest.raises(ValueError, match="missing-crf"):
+        anno_py.Extractor(backend="crf", model=missing)
+    monkeypatch.delenv("ANNO_CRF_MODEL_PATH")
+    assert anno_py.Extractor(backend="crf").extract("") == []
+
+
 def test_invalid_backend_and_gliner_options():
     with pytest.raises(ValueError, match="backend must be one of"):
         anno_py.Extractor(backend="unknown")
@@ -84,7 +108,7 @@ def test_invalid_backend_and_gliner_options():
         anno_py.Extractor(backend="bert", threshold=0.5)
 
 
-@pytest.mark.parametrize("backend", ["adaptner", "kniv"])
+@pytest.mark.parametrize("backend", ["adaptner", "crf", "kniv"])
 @pytest.mark.parametrize("option", [{"labels": ["person"]}, {"threshold": 0.5}])
 def test_fixed_specialists_reject_schema_overrides_before_loading(backend, option):
     with pytest.raises(ValueError, match="does not support zero-shot"):

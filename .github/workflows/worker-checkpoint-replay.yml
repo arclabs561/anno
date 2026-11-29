@@ -8,6 +8,7 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'crates/anno/Cargo.toml'
+      - 'crates/anno/src/backends/crf/**'
       - 'crates/anno/src/backends/glinerel/**'
       - 'crates/anno/src/backends/otter/**'
       - 'crates/anno/src/backends/kniv*'
@@ -31,6 +32,7 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'crates/anno/Cargo.toml'
+      - 'crates/anno/src/backends/crf/**'
       - 'crates/anno/src/backends/glinerel/**'
       - 'crates/anno/src/backends/otter/**'
       - 'crates/anno/src/backends/kniv*'
@@ -112,7 +114,7 @@ jobs:
           (cd crates/anno-py && maturin build --locked --out "$RUNNER_TEMP/wheels")
           python -m venv "$RUNNER_TEMP/installed"
           "$RUNNER_TEMP/installed/bin/pip" install "$RUNNER_TEMP"/wheels/*.whl pytest
-      - name: Verify the four offline worker selectors through the installed wheel and CLI
+      - name: Verify offline worker parity and fitted CRF loading through the installed wheel
         env:
           ANNO_PY_TEST_MODELS: '1'
           ANNO_NO_DOWNLOADS: '1'
@@ -129,5 +131,6 @@ jobs:
         run: |
           suite=crates/anno-py/tests/test_local_checkpoints.py::test_local_checkpoint
           "$RUNNER_TEMP/installed/bin/python" -I -m pytest -q --junitxml="$RUNNER_TEMP/worker-tests.xml" \
-            "${suite}[otter-cross]" "${suite}[otter-bi]" "${suite}[glinerel-72m]" "${suite}[kniv]"
-          python scripts/qa/checkpoint_replay/require_pytest_cases.py "$RUNNER_TEMP/worker-tests.xml" 4
+            "${suite}[otter-cross]" "${suite}[otter-bi]" "${suite}[glinerel-72m]" "${suite}[kniv]" \
+            crates/anno-py/tests/test_basic.py::test_fitted_crf_checkpoint
+          python scripts/qa/checkpoint_replay/require_pytest_cases.py "$RUNNER_TEMP/worker-tests.xml" 5

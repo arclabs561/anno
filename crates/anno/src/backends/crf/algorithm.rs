@@ -441,7 +441,8 @@ impl CrfNER {
         }
     }
 
-    fn from_file(path: &Path) -> Result<Self> {
+    /// Load a fitted checkpoint or legacy weight table from a filesystem path.
+    pub fn from_file(path: &Path) -> Result<Self> {
         let content = Self::checkpoint_content(path)?;
         let (weights, tokenization, fitted_labels) = Checkpoint::parse(&content)?.parts();
         let mut model = Self::new();

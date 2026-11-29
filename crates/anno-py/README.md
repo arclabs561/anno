@@ -96,6 +96,7 @@ All selectors return entities with end-exclusive Python string offsets.
 
 | Backend | Extraction schema | Setup |
 |---|---|---|
+| `crf` | Checkpoint BIO labels and tokenization | Included in the default wheel. Pass a local checkpoint JSON file in `model`, set `ANNO_CRF_MODEL_PATH`, or use the built-in CRF. |
 | `bert` | Fixed checkpoint labels | Build with `onnx`. Pass a Hub ID or local ONNX checkpoint directory in `model`, or set `BERT_ONNX_MODEL_PATH` as for CLI `--model bert-onnx`. |
 | `gliner` | Prompted, defaults to person, organization and location | Build with `onnx`. Pass a Hub ID or a prepared GLiNER v1 ONNX directory, or set `GLINER_MODEL_DIR` to the directory. |
 | `otter-cross`, `otter-bi` | Prompted multilingual NER | [Prepare the matching snapshot and worker](../../docs/models/otter.md). Set `OTTER_CROSS_MODEL_DIR` or `OTTER_BI_MODEL_DIR`. |
@@ -103,6 +104,14 @@ All selectors return entities with end-exclusive Python string offsets.
 | `kniv` | Fixed English BIO labels | [Prepare the checkpoint and worker](../../docs/models/kniv.md). Set `KNIV_MODEL_DIR`. |
 | `adaptner` | Fixed Arabic Wojood labels, including nested spans | Build with `onnx` and [prepare the local export](../../docs/models/adaptner.md). Set `ADAPTNER_MODEL_DIR`. |
 | `gliner2-pii` | Prompted PII extraction, defaults to email and phone | Build with `fastino`. Uses the [pinned Hub export or a local snapshot](../../docs/models/gliner2-pii.md) at `GLINER2_PII_MODEL_DIR`. |
+
+Fitted CRF checkpoints in the `anno-crf-v2` format preserve the trained
+label order and tokenizer. Historical JSON weight tables are also supported.
+Pass a path string or a `pathlib.Path` object. For example,
+`anno_py.Extractor(backend="crf", model="fitted.json")` loads the supplied
+file even when `ANNO_CRF_MODEL_PATH` points elsewhere. The trainer writes
+this format with `--checkpoint-format anno-crf-v2` and a `--tokenization`
+policy matching the training tokens. [Training script](../../scripts/train_crf_weights.py)
 
 For BERT, GLiNER and the six named specialists, an explicit `model` overrides the
 environment setting. Local directories can be strings or `pathlib.Path`

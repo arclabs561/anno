@@ -459,9 +459,10 @@ fn onnx_required(backend: &str) -> PyErr {
 
 #[pymethods]
 impl Extractor {
-    /// Select offline, bert, gliner, otter-cross, otter-bi, glinerel-72m,
+    /// Select offline, crf, bert, gliner, otter-cross, otter-bi, glinerel-72m,
     /// kniv, adaptner, or gliner2-pii. For the named specialists, model selects
     /// a prepared local directory and overrides the backend's environment setting.
+    /// For CRF, supply a checkpoint file, set ANNO_CRF_MODEL_PATH, or use the built-in model.
     /// GLiNER accepts a prepared ONNX directory or a Hub ID. Without model,
     /// GLINER_MODEL_DIR selects a local directory before the default Hub ID.
     /// Prompted models accept labels and threshold. Fixed-label models keep
@@ -487,13 +488,20 @@ impl Extractor {
         }
         let supplied = model_argument(model)?;
         let model = supplied.as_deref();
-        if matches!(backend, "bert" | "kniv" | "adaptner") {
+        if matches!(backend, "crf" | "bert" | "kniv" | "adaptner") {
             if labels.is_some() || threshold.is_some() {
                 return Err(PyValueError::new_err(format!(
                     "backend='{backend}' does not support zero-shot labels or threshold"
                 )));
             }
             let fixed: Box<dyn Model> = match backend {
+                "crf" => {
+                    let crf = py.detach(|| match model {
+                        Some(path) => anno::CrfNER::from_file(path),
+                        None => anno::CrfNER::from_env(),
+                    });
+                    Box::new(crf.map_err(to_py_err)?)
+                }
                 "kniv" => {
                     let path = local_checkpoint(model, "KNIV_MODEL_DIR")?;
                     let python = interpreter(py, "KNIV_PYTHON")?;
@@ -585,7 +593,7 @@ impl Extractor {
             #[cfg(not(feature = "onnx"))]
             "gliner" => return Err(onnx_required(backend)),
             _ => return Err(PyValueError::new_err(
-                "backend must be one of: 'offline', 'bert', 'gliner', 'otter-cross', 'otter-bi', 'glinerel-72m', 'kniv', 'adaptner', 'gliner2-pii'",
+                "backend must be one of: 'offline', 'crf', 'bert', 'gliner', 'otter-cross', 'otter-bi', 'glinerel-72m', 'kniv', 'adaptner', 'gliner2-pii'",
             )),
         };
         let threshold = threshold.unwrap_or_else(|| prompted.default_threshold());
