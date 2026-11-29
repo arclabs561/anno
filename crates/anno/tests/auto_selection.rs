@@ -47,6 +47,17 @@ fn cached_defaults_run_in_priority_order_and_skip_bad_weights() {
     );
     assert_eq!(auto().unwrap().name(), "GLiNER-ONNX");
 
+    // A broken cached GLiNER must be attempted before an uncached BERT.
+    // A final successful selection alone would not reveal that ordering.
+    let gliner_graph = gliner.join("onnx/model_quantized.onnx");
+    let graph_bytes = fs::read(&gliner_graph).unwrap();
+    fs::write(&gliner_graph, "bad graph").unwrap();
+    let gliner_first = failure();
+    assert!(
+        gliner_first.find(models::GLINER).unwrap() < gliner_first.find(models::BERT_ONNX).unwrap()
+    );
+    fs::write(gliner_graph, graph_bytes).unwrap();
+
     let nuner = install(
         models::NUNER,
         "hf_home/hub/models--bh7--nuner-4k/snapshots/fixture",
