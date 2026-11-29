@@ -1,9 +1,7 @@
 //! GLiNER poly-encoder backend for zero-shot NER with inter-label interactions.
 //!
-//! The poly-encoder architecture uses a shared text+entity encoder with attention-based
-//! fusion, rather than the separate bi-encoder heads used by standard GLiNER. This allows
-//! entity type labels to attend to each other and to the text context jointly, which can
-//! improve extraction quality when labels are semantically related.
+//! GLiNER Bi uses separate encoders for source text and entity labels. The
+//! main graph combines their representations to score candidate text spans.
 //!
 //! ## ONNX Model Format
 //!
@@ -26,7 +24,7 @@
 //!
 //! Output:
 //!
-//! - `logits`: `[batch, seq_len, num_spans, num_classes]` (f32) -- span logits
+//! - `logits`: `[batch, num_words, max_width, num_classes]` (f32) -- span logits
 //!
 //! ## Usage
 //!
@@ -91,21 +89,16 @@ use std::sync::Mutex;
 
 /// Poly-Encoder GLiNER backend for zero-shot NER with inter-label interactions.
 ///
-/// Unlike the bi-encoder GLiNER (`GLiNEROnnx`), the poly-encoder fuses text and
-/// entity type representations through cross-attention before scoring spans. This
-/// allows label-to-label and label-to-text interactions during encoding.
-///
-/// Requires the `onnx` feature and a compatible ONNX export.
+/// The native runtime accepts prepared split and fused ONNX graphs.
 #[cfg(feature = "onnx-local")]
 pub struct GLiNERPoly {
     session: Mutex<ort::session::Session>,
     /// The repository exporter emits a separate model producing label embeddings.
     label_encoder: Option<Mutex<SplitLabelEncoder>>,
     source_only_text: bool,
-    /// Text tokenizer (DeBERTa-v3 vocab, ~128k tokens).
+    /// Tokenizer paired with the text encoder.
     tokenizer: std::sync::Arc<tokenizers::Tokenizer>,
-    /// Label tokenizer (BGE vocab, 30522 tokens) -- separate because the bi-encoder
-    /// uses different encoders for text and entity labels.
+    /// Tokenizer paired with the label encoder.
     label_tokenizer: std::sync::Arc<tokenizers::Tokenizer>,
     model_name: String,
     is_quantized: bool,

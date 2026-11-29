@@ -14,10 +14,9 @@
 """
 Export GLiNER poly-encoder model to ONNX format for use in the anno Rust crate.
 
-GLiNER poly-encoder models use a bi-encoder architecture with post-fusion:
-  - Text encoder: DeBERTa-v3 (processes the input text)
-  - Label encoder: BGE-small-en (encodes entity type labels)
-  - Post-fusion: cross-attention between text and label representations
+The GLiNER Bi v2 checkpoints use an Ettin text encoder and a separate label
+encoder. Edge and Small use MiniLM for labels; Base and Large use BGE.
+The main graph scores text spans against the label embeddings.
 
 This creates two ONNX files:
   1. model.onnx         -- main span model (text encoder + fusion + span scorer)
@@ -33,8 +32,10 @@ Usage:
     uv run scripts/export_gliner_poly_onnx.py --quantize
 
 Compatible models (bi-encoder / poly-encoder with label encoder):
-    knowledgator/gliner-bi-large-v2.0       (v2, 61.5% CrossNER zero-shot SOTA)
-    knowledgator/gliner-bi-base-v2.0        (v2, smaller/faster variant)
+    knowledgator/gliner-bi-edge-v2.0
+    knowledgator/gliner-bi-small-v2.0
+    knowledgator/gliner-bi-base-v2.0
+    knowledgator/gliner-bi-large-v2.0       (default)
     knowledgator/gliner-bi-large-v1.0       (DeBERTa-v3-large + BGE-small-en)
     knowledgator/gliner-bi-small-v1.0       (DeBERTa-v3-small + BGE-small-en)
     knowledgator/modern-gliner-bi-large-v1.0 (ModernBERT-large + BGE-base-en)
@@ -871,7 +872,7 @@ def main():
     parser.add_argument(
         "--model",
         default=DEFAULT_MODEL,
-        help=f"HuggingFace model ID (default: {DEFAULT_MODEL})",
+        help=f"Local checkpoint directory or Hugging Face model ID (default: {DEFAULT_MODEL})",
     )
     parser.add_argument(
         "--output",
