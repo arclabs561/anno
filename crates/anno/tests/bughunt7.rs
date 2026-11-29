@@ -147,6 +147,36 @@ mod bert {
             .collect()
     }
 
+    #[test]
+    fn bert_reports_the_types_its_checkpoint_decodes() {
+        if !ort_ready("bert_reports_the_types_its_checkpoint_decodes") {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let source = data("bert_cjk");
+        for filename in ["model.onnx", "tokenizer.json"] {
+            std::fs::copy(source.join(filename), dir.path().join(filename)).unwrap();
+        }
+        // Reuse the fixture's nine-channel graph with a biomedical label inventory.
+        let config = serde_json::json!({"id2label": {
+            "0": "O", "1": "B-Disease", "2": "I-Disease", "3": "B-Chemical",
+            "4": "I-Chemical", "5": "B-Drug", "6": "I-Drug", "7": "B-Gene", "8": "I-Gene"
+        }});
+        std::fs::write(dir.path().join("config.json"), config.to_string()).unwrap();
+        let model = BertNEROnnx::new(dir.path().to_str().unwrap()).unwrap();
+        let supported = anno::Model::supported_types(&model);
+        let labels: BTreeSet<_> = supported.iter().map(|ty| ty.as_label()).collect();
+        assert_eq!(
+            labels,
+            BTreeSet::from(["Chemical", "Disease", "Drug", "Gene"])
+        );
+        assert_eq!(supported.len(), labels.len());
+        let predicted = model.extract_entities("我在北京工作。", None).unwrap();
+        assert_eq!(predicted.len(), 1);
+        assert_eq!(predicted[0].entity_type.as_label(), "Gene");
+        assert!(supported.contains(&predicted[0].entity_type));
+    }
+
     /// An O-tagged token that starts at the previous token's end with an
     /// alphanumeric char counts as a subword continuation (`byte_adjacent`),
     /// so in unspaced CJK text every following ideograph is absorbed:
@@ -178,15 +208,19 @@ mod gliner {
         });
     }
 
-    fn ents(repo: &str, text: &str, types: &[&str]) -> Vec<(String, usize, usize)> {
+    fn model(repo: &str) -> GLiNEROnnx {
         set_hf_env();
         let cfg = GLiNERConfig {
             prefer_quantized: false,
             prompt_cache_size: 0,
             ..Default::default()
         };
-        let m = GLiNEROnnx::with_config(repo, cfg).expect("load gliner fixture");
-        m.extract(text, types, 0.5)
+        GLiNEROnnx::with_config(repo, cfg).expect("load gliner fixture")
+    }
+
+    fn ents(repo: &str, text: &str, types: &[&str]) -> Vec<(String, usize, usize)> {
+        model(repo)
+            .extract(text, types, 0.5)
             .expect("extract")
             .into_iter()
             .map(|e| (e.text.clone(), e.start(), e.end()))
@@ -202,6 +236,59 @@ mod gliner {
         }
         let got = ents("bh7/gliner-span", "Call John Smith now", &["person"]);
         assert_eq!(got, vec![("John Smith".to_string(), 5, 15)]);
+    }
+
+    #[test]
+    fn gliner_company_surface_respects_requested_types() {
+        if !ort_ready("gliner_company_surface_respects_requested_types") {
+            return;
+        }
+        let model = model("bh7/gliner-span");
+        let defaults = anno::Model::supported_types(&model);
+        // The fixture scores the second and third words in its first label channel.
+        for (labels, expected) in [
+            (vec!["product"], "PRODUCT"),
+            (vec!["product", "ORG"], "ORG"),
+        ] {
+            let got = model.extract("Buy Acme Corp today", &labels, 0.5).unwrap();
+            assert_eq!(got.len(), 1);
+            assert_eq!(got[0].text, "Acme Corp");
+            assert_eq!(got[0].entity_type.as_label(), expected);
+            assert!(defaults.contains(&got[0].entity_type));
+        }
+    }
+
+    #[test]
+    fn prepared_quantized_gliner_uses_the_named_classification_output() {
+        if !ort_ready("prepared_quantized_gliner_uses_the_named_classification_output") {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let source = data("hf_home/hub/models--bh7--gliner-span/snapshots/fixture");
+        for name in ["tokenizer.json", "gliner_config.json"] {
+            std::fs::copy(source.join(name), dir.path().join(name)).unwrap();
+        }
+        let graph = dir.path().join("model_int8.onnx");
+        for filename in ["model_int8.onnx", "unique_scores.onnx"] {
+            std::fs::copy(data("gliner_multi_output").join(filename), &graph).unwrap();
+            assert!(GLiNEROnnx::local_assets_available(dir.path()));
+            let model = GLiNEROnnx::from_local(dir.path()).unwrap();
+            assert!(model.is_quantized());
+            let found = model
+                .extract("Call John Smith now", &["person"], 0.5)
+                .unwrap();
+            assert_eq!(found.len(), 1);
+            assert_eq!(
+                (found[0].text.as_str(), found[0].start(), found[0].end()),
+                ("John Smith", 5, 15)
+            );
+        }
+        std::fs::copy(data("gliner_multi_output/ambiguous.onnx"), graph).unwrap();
+        assert!(GLiNEROnnx::from_local(dir.path())
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("logits"));
     }
 
     /// Token-level GLiNER (span_mode "token_level", no span_idx input; the

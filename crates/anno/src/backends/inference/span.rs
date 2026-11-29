@@ -10,6 +10,39 @@ use crate::SpanCandidate;
 // Span Scoring (GLiNER-style Span Heads)
 // =============================================================================
 
+/// Build a GLiNER marker head's inclusive word pairs and padding mask.
+#[cfg(feature = "onnx-local")]
+pub(crate) fn gliner_span_inputs(
+    words: usize,
+    width: usize,
+) -> crate::Result<(Vec<i64>, Vec<bool>)> {
+    let slots = words
+        .checked_mul(width)
+        .ok_or_else(|| crate::Error::InvalidInput("GLiNER span grid overflow".into()))?;
+    let elements = slots
+        .checked_mul(2)
+        .ok_or_else(|| crate::Error::InvalidInput("GLiNER span index overflow".into()))?;
+    let mut indices = Vec::new();
+    let mut mask = Vec::new();
+    indices
+        .try_reserve_exact(elements)
+        .map_err(|e| crate::Error::InvalidInput(format!("GLiNER span grid: {e}")))?;
+    mask.try_reserve_exact(slots)
+        .map_err(|e| crate::Error::InvalidInput(format!("GLiNER span mask: {e}")))?;
+    for start in 0..words {
+        for offset in 0..width {
+            let valid = offset < words - start;
+            indices.extend(if valid {
+                [start as i64, (start + offset) as i64]
+            } else {
+                [0, 0]
+            });
+            mask.push(valid);
+        }
+    }
+    Ok((indices, mask))
+}
+
 /// Match GLiNER's WhitespaceTokenSplitter so that the trained span grid sees
 /// punctuation as separate words and retains internal hyphens.
 #[cfg(feature = "onnx-local")]
@@ -181,8 +214,10 @@ pub(crate) fn decode_token_logits_4d(
     };
 
     let mut spans = Vec::new();
-    for class_idx in 0..num_classes {
-        for start in 0..words {
+    // Reference TokenDecoder enumerates starts, then classes and ends.
+    // The flat decoder retains this order for equal-confidence overlaps.
+    for start in 0..words {
+        for class_idx in 0..num_classes {
             let Some(p_start) = prob(start, class_idx, 0).filter(|&p| p > threshold) else {
                 continue;
             };

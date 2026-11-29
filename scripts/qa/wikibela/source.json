@@ -1,0 +1,10 @@
+[
+  {
+    "id": 14,
+    "language": "en-GB",
+    "text": "📰 In Paris, the French government met.",
+    "entities": [
+      {"id": "city", "type": "LOC", "mentions": [{"start": 5, "end": 10}]}
+    ]
+  }
+]

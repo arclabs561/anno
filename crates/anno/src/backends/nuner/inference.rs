@@ -114,6 +114,16 @@ impl NuNER {
         crate::backends::hf_loader::hub_onnx_files_available(model, false, false)
     }
 
+    /// Check a checkpoint's prepared local files or current Hub cache without loading it.
+    #[cfg(feature = "onnx-local")]
+    pub fn cached_assets_available(model: &str) -> bool {
+        if model == crate::models::NUNER_ZERO_4K || std::path::Path::new(model).is_dir() {
+            Self::model_files_available(model)
+        } else {
+            crate::backends::hf_loader::cached_hub_onnx_files(model, false, false)
+        }
+    }
+
     /// Whether the graph and tokenizer for the local 4k export are installed.
     #[cfg(feature = "onnx-local")]
     #[must_use]
@@ -361,7 +371,10 @@ impl NuNER {
         let outputs = if self.requires_span_tensors {
             let (input_ids_t, attention_mask_t, words_mask_t, text_lengths_t) =
                 make_token_tensors()?;
-            let (span_idx, span_mask) = Self::make_span_tensors(text_words.len(), self.span_width)?;
+            let (span_idx, span_mask) = crate::backends::inference::span::gliner_span_inputs(
+                text_words.len(),
+                self.span_width,
+            )?;
             let num_spans = span_mask.len();
             use ndarray::Array2;
             use ndarray::Array3;
@@ -419,36 +432,6 @@ impl NuNER {
             self.decode_span_output(&outputs, text, &text_words, entity_types, threshold)?;
 
         Ok(entities)
-    }
-
-    /// Generate span tensors for span-based inference (if model requires it).
-    ///
-    /// Matches Python GLiNER's prepare_span_idx function:
-    /// `span_idx = [(i, i + j) for i in range(num_tokens) for j in range(max_width)]`
-    ///
-    #[cfg(feature = "onnx-local")]
-    fn make_span_tensors(words: usize, width: usize) -> Result<(Vec<i64>, Vec<bool>)> {
-        let size = words
-            .checked_mul(width)
-            .ok_or_else(|| Error::InvalidInput("NuNER span grid overflow".into()))?;
-        let mut indices = Vec::with_capacity(
-            size.checked_mul(2)
-                .ok_or_else(|| Error::InvalidInput("NuNER span index overflow".into()))?,
-        );
-        let mut mask = Vec::with_capacity(size);
-        for start in 0..words {
-            for offset in 0..width {
-                let end = start + offset;
-                let valid = end < words;
-                indices.extend(if valid {
-                    [start as i64, end as i64]
-                } else {
-                    [0, 0]
-                });
-                mask.push(valid);
-            }
-        }
-        Ok((indices, mask))
     }
 
     /// Encode prompt for token mode (no span tensors).

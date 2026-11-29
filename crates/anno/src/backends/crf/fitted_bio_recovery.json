@@ -1,0 +1,20 @@
+{
+  "format": "anno-crf-v2",
+  "tokenization": "whitespace",
+  "labels": [
+    "I-LOC",
+    "O",
+    "B-PER"
+  ],
+  "weights": {
+    "word.lower=lima:I-LOC": 2.1243846155624793,
+    "word.lower=sur:I-LOC": 1.8834266983766519,
+    "word.lower=🙂:O": 1.560502766813005,
+    "word.lower=ada:B-PER": 1.5664494149973769,
+    "trans:I-LOC->I-LOC": 0.4525775930376811,
+    "trans:I-LOC->O": 0.4252611883415979,
+    "trans:I-LOC->B-PER": 0.3692404778282891,
+    "trans:O->I-LOC": 0.4492702411635587,
+    "trans:B-PER->I-LOC": 0.48957319147941447
+  }
+}

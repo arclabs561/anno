@@ -4,26 +4,12 @@
 
 use crate::{Error, Result};
 
-/// Returns `true` in a local-only build or when `ANNO_NO_DOWNLOADS` or `HF_HUB_OFFLINE` is truthy.
-///
-/// The flag blocks *new* network fetches; cached models still load via
-/// [`download_model_file`]. Backends constructed from local paths bypass
-/// this layer entirely.
-pub fn no_downloads() -> bool {
-    !cfg!(feature = "hub-downloads")
-        || ["ANNO_NO_DOWNLOADS", "HF_HUB_OFFLINE"]
-            .iter()
-            .any(|key| no_downloads_from(std::env::var(key).ok().as_deref()))
-}
+#[cfg(test)]
+use crate::env::no_downloads_from;
 
-fn no_downloads_from(value: Option<&str>) -> bool {
-    match value {
-        Some(v) => matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "1" | "true" | "yes" | "y" | "on"
-        ),
-        None => false,
-    }
+/// Resolve weights from disk when Hub transport is absent or downloads are disabled.
+pub fn no_downloads() -> bool {
+    !cfg!(feature = "hub-downloads") || crate::env::model_downloads_disabled()
 }
 
 #[cfg(feature = "hub-downloads")]
@@ -37,6 +23,37 @@ pub(crate) use transport::{hub_cache_dir, hub_model, model_source, ModelRepo};
 mod local;
 #[cfg(not(feature = "hub-downloads"))]
 pub(crate) use local::{download_model_file, hub_cache_dir, hub_model, model_source, ModelRepo};
+
+#[cfg(feature = "onnx-local")]
+pub(crate) fn local_model_dir(model_name: &str) -> Result<Option<&std::path::Path>> {
+    use std::{ffi::OsStr, io::ErrorKind, path::Path};
+
+    let path = Path::new(model_name);
+    match path.metadata() {
+        Ok(meta) if meta.is_dir() => Ok(Some(path)),
+        Ok(_) => Err(Error::Retrieval(format!(
+            "Model path is not a directory: {model_name}"
+        ))),
+        Err(error) => {
+            // Only a bare name or owner/name can refer to a Hub repository.
+            // Keep explicit paths local even when their directory is missing.
+            let mut parts = model_name.split('/');
+            let hub_shape = parts.clone().count() <= 2
+                && !model_name.contains(['\\', ':'])
+                && parts.all(|part| Path::new(part).file_name() == Some(OsStr::new(part)));
+            if hub_shape
+                && matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
+                && !path.is_symlink()
+            {
+                Ok(None)
+            } else {
+                Err(Error::Retrieval(format!(
+                    "Cannot open model directory {model_name}: {error}"
+                )))
+            }
+        }
+    }
+}
 
 /// Directory of a model's local exports, named refs and snapshots.
 pub(crate) fn model_cache_dir(cache: &std::path::Path, model: &str) -> std::path::PathBuf {
@@ -95,7 +112,7 @@ pub(crate) fn candle_files_available(
 }
 
 #[cfg(feature = "candle")]
-fn cached_candle_files(
+pub(crate) fn cached_candle_files(
     repo: &std::path::Path,
     config: &[&str],
     tokenizer: &[&str],
@@ -233,11 +250,10 @@ mod tests {
                 let status = std::process::Command::new(std::env::current_exe().unwrap())
                     .args(["--exact", "backends::hf_loader::tests::offline_candidate_lookup_preserves_revision_without_network", "--nocapture"])
                     .env(CHILD, "1")
-                    .env_remove("ANNO_NO_DOWNLOADS").env_remove("HF_HUB_OFFLINE")
-                    .env(flag, "1")
                     .env_remove("HF_HUB_CACHE").env_remove("HUGGINGFACE_HUB_CACHE")
-                    .env("HF_HOME", home.path()).status().unwrap();
-                assert!(status.success(), "{flag}");
+                    .env_remove("ANNO_NO_DOWNLOADS").env_remove("HF_HUB_OFFLINE")
+                    .env(flag, "1").env("HF_HOME", home.path()).status().unwrap();
+                assert!(status.success(), "offline lookup with {flag}");
             }
             return;
         }

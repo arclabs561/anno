@@ -140,6 +140,13 @@ pub(crate) mod hf_loader;
 /// Coreference resolution backends (trait, neural, heuristic).
 pub mod coref;
 
+/// SauerkrautLM-GLiNEREL-72m joint extraction with a persistent CPU worker.
+pub mod glinerel;
+
+pub mod otter;
+
+pub(crate) mod python_worker;
+
 // Always available (zero deps beyond std)
 /// Legacy CRF with fixed emission and transition scores.
 // Mark public builds only. Rust also propagates module deprecation to generated test statics.
@@ -149,6 +156,8 @@ pub mod coref;
 )]
 pub mod heuristic_crf;
 
+#[cfg(feature = "onnx-local")]
+pub mod adaptner;
 pub mod catalog;
 pub mod crf;
 pub mod heuristic;
@@ -461,3 +470,6 @@ pub use chunking::{deduplicate_overlapping, ChunkConfig, OverlapStrategy};
 // Simple rule-based coreference resolvers.
 #[cfg(feature = "analysis")]
 pub use coref::simple::{CorefConfig, SimpleCorefResolver};
+
+/// Local Kniv English extraction using its upstream ONNX runtime.
+pub mod kniv;

@@ -4,9 +4,8 @@
         --with numpy python -I gen_ner.py <bughunt7_data dir>
 
 Every model ignores its inputs and returns constant logits for one fixed sentence.
-GLiNER fixtures are written as a Hugging Face cache (hf_home/hub/models--bh7--*/...)
-because GLiNEROnnx only loads through hf-hub; the tests set HF_HOME to hf_home and
-ANNO_NO_DOWNLOADS=1, so nothing is fetched.
+GLiNER fixtures exercise both direct prepared directories and an offline Hugging
+Face cache. The tests use only the supplied files.
 """
 
 import json
@@ -105,6 +104,49 @@ def gliner_fixture(root, repo, words, logits, span_inputs, class_token_index=4, 
     print(repo, logits.shape)
 
 
+def quantized_gliner_outputs(root, span):
+    """A prepared INT8 classifier with an auxiliary output preceding the true logits."""
+    snapshot = os.path.join(root, "hf_home", "hub", "models--bh7--gliner-span", "snapshots", "fixture")
+    inputs = onnx.load(os.path.join(snapshot, "onnx", "model.onnx")).graph.input
+    out = os.path.join(root, "gliner_multi_output")
+    os.makedirs(out, exist_ok=True)
+    tensors = [
+        numpy_helper.from_array(span.astype(np.int8), "weights"),
+        numpy_helper.from_array(np.array(1.0, np.float32), "scale"),
+        numpy_helper.from_array(np.array(0, np.int8), "zero"),
+    ]
+    for filename, head in [("model_int8.onnx", "logits"), ("ambiguous.onnx", "unnamed_scores")]:
+        nodes = [
+            helper.make_node("DequantizeLinear", ["weights", "scale", "zero"], [head]),
+            helper.make_node("Neg", [head], ["diagnostic"]),
+        ]
+        outputs = [helper.make_tensor_value_info(name, TensorProto.FLOAT, list(span.shape))
+                   for name in ["diagnostic", head]]
+        graph = helper.make_graph(nodes, "int8_classifier", inputs, outputs, tensors)
+        model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 14)])
+        model.ir_version = 8
+        onnx.checker.check_model(model)
+        onnx.save(model, os.path.join(out, filename))
+
+    # Real exporters may expose both pooled diagnostics and integer index grids.
+    # Neither is a compatible classification tensor, despite being an FP32
+    # scalar or having the same dimensions as the float scores respectively.
+    head = "ner_scores"
+    nodes = [
+        helper.make_node("DequantizeLinear", ["weights", "scale", "zero"], [head]),
+        helper.make_node("ReduceMean", [head], ["mean"], keepdims=0),
+        helper.make_node("Cast", [head], ["indices"], to=TensorProto.INT64),
+    ]
+    outputs = [helper.make_tensor_value_info("mean", TensorProto.FLOAT, []),
+               helper.make_tensor_value_info("indices", TensorProto.INT64, list(span.shape)),
+               helper.make_tensor_value_info(head, TensorProto.FLOAT, list(span.shape))]
+    graph = helper.make_graph(nodes, "diagnostic_outputs", inputs, outputs, tensors)
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 14)])
+    model.ir_version = 8
+    onnx.checker.check_model(model)
+    onnx.save(model, os.path.join(out, "unique_scores.onnx"))
+
+
 def main(root):
     # BERT: Chinese text, BertNormalizer splits every CJK ideograph into its own word.
     # "我在北京工作。" -> [CLS] 我 在 北 京 工 作 。 [SEP]; 北京 = B-LOC I-LOC.
@@ -119,6 +161,7 @@ def main(root):
     span[0, 1, 1, 0] = 3.0
     span[0, 1, 0, 0] = 1.0
     gliner_fixture(root, "gliner-span", words, span, span_inputs=True)
+    quantized_gliner_outputs(root, span)
 
     # NuNER Zero-4k's width-one head uses the three default entity labels.
     zero_4k = np.full((1, 4, 1, 3), OFF, np.float32)

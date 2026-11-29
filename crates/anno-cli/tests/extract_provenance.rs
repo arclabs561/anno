@@ -600,6 +600,7 @@ fn crf_checkpoint_drives_raw_extraction_and_reports_its_tokenizer() {
         String::from_utf8_lossy(&output.stderr)
     );
     let result: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(result["provenance"]["checkpoint"], path.to_str().unwrap());
     let entities = result["entities"].as_array().unwrap();
     assert_eq!(entities.len(), 1);
     assert_eq!(entities[0]["text"], "北京");

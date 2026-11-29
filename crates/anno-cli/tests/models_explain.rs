@@ -1,0 +1,267 @@
+//! Exercise model routing preflight with no usable neural weights or interpreters.
+use serde_json::Value;
+use std::{fs, path::Path, process::Command};
+use tempfile::tempdir;
+
+fn command(root: &Path, args: &[&str]) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_anno"));
+    cmd.args(args)
+        .env("HF_HOME", root)
+        .env("HF_HUB_CACHE", root.join("hub"))
+        .env("ANNO_CONFIG_DIR", root)
+        .env("ANNO_NO_DOWNLOADS", "1")
+        .env("HF_HUB_OFFLINE", "1")
+        .env_remove("GLINER_MODEL_DIR")
+        .env("ANNO_GLINEREL_MODEL_DIR", root.join("glinerel"))
+        .env("ANNO_GLINEREL_PYTHON", root.join("missing-python"))
+        .env("OTTER_CROSS_MODEL_DIR", root.join("otter-cross"))
+        .env("OTTER_BI_MODEL_DIR", root.join("otter-bi"))
+        .env("GLINER2_PII_MODEL_DIR", root.join("pii"));
+    cmd
+}
+
+fn plan(root: &Path, args: &[&str]) -> Value {
+    read_plan(&mut command(root, args))
+}
+
+fn read_plan(cmd: &mut Command) -> Value {
+    let result = cmd.output().unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let value: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(value["runtime_checked"], false);
+    value
+}
+
+#[test]
+fn explains_empty_and_prepared_schema_routes_without_starting_workers() {
+    let dir = tempdir().unwrap();
+    let args = [
+        "models",
+        "explain",
+        "extract",
+        "--extract-types",
+        "city",
+        "--json",
+    ];
+    let empty = plan(dir.path(), &args);
+    assert!(empty["planned_first_attempt"].is_null());
+    assert_eq!(empty["candidates"][0]["model"], "otter-cross");
+    let checkpoint = dir.path().join("glinerel");
+    fs::create_dir_all(checkpoint.join("encoder_config")).unwrap();
+    for file in [
+        "config.json",
+        "tokenizer.json",
+        "model.safetensors",
+        "encoder_config/config.json",
+    ] {
+        fs::write(checkpoint.join(file), b"invalid model; preflight only").unwrap();
+    }
+    let prepared = plan(dir.path(), &args);
+    assert_eq!(prepared["planned_first_attempt"], "glinerel-72m");
+    let joint = plan(
+        dir.path(),
+        &[
+            "models",
+            "explain",
+            "extract",
+            "--extract-relations",
+            "--json",
+        ],
+    );
+    assert_eq!(joint["candidates"][0]["model"], "glinerel-72m");
+    let filtered = plan(
+        dir.path(),
+        &["models", "explain", "extract", "--types", "city", "--json"],
+    );
+    assert_eq!(filtered["planned_first_attempt"], "stacked");
+}
+
+#[cfg(feature = "onnx-local")]
+#[test]
+fn native_schema_route_uses_a_provisioned_hub_snapshot_offline() {
+    let dir = tempdir().unwrap();
+    let args = [
+        "models",
+        "explain",
+        "extract",
+        "--extract-types",
+        "city",
+        "--json",
+    ];
+    let empty = plan(dir.path(), &args);
+    let gliner = empty["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["model"] == "gliner")
+        .unwrap();
+    assert_eq!(gliner["eligible"], false);
+    assert_eq!(gliner["local_assets"], "missing");
+
+    let repo = dir.path().join("hub").join(format!(
+        "models--{}",
+        anno::DEFAULT_GLINER_MODEL.replace('/', "--")
+    ));
+    let snapshot = repo.join("snapshots/revision1");
+    fs::create_dir_all(repo.join("refs")).unwrap();
+    fs::create_dir_all(&snapshot).unwrap();
+    fs::write(repo.join("refs/main"), "revision1").unwrap();
+    for name in ["model.onnx", "tokenizer.json"] {
+        fs::write(snapshot.join(name), b"preflight only").unwrap();
+    }
+    let cached = plan(dir.path(), &args);
+    assert_eq!(cached["planned_first_attempt"], "gliner");
+}
+
+#[cfg(feature = "onnx-local")]
+#[test]
+fn local_gliner_directory_routes_schema_requests_independently_of_the_stock_stack() {
+    let root = tempdir().unwrap();
+    let export = root.path().join("local gliner");
+    let args = [
+        "models",
+        "explain",
+        "extract",
+        "--extract-types",
+        "product",
+        "--json",
+    ];
+    let local_plan =
+        |args: &[&str]| read_plan(command(root.path(), args).env("GLINER_MODEL_DIR", &export));
+    let missing = local_plan(&args);
+    let gliner = missing["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["model"] == "gliner")
+        .unwrap();
+    assert_eq!(gliner["eligible"], false);
+    assert_eq!(gliner["checkpoint_override"], export.to_str().unwrap());
+
+    fs::create_dir_all(export.join("onnx")).unwrap();
+    for file in ["onnx/model.onnx", "tokenizer.json", "gliner_config.json"] {
+        fs::write(export.join(file), b"preflight only").unwrap();
+    }
+    assert_eq!(local_plan(&args)["planned_first_attempt"], "gliner");
+    let stack = local_plan(&["models", "explain", "extract", "--json"]);
+    let layer = stack["stacked_layers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["model"] == "gliner")
+        .unwrap();
+    assert_eq!(layer["eligible"], false);
+    assert!(layer.get("checkpoint_override").is_none());
+}
+
+#[test]
+fn explains_contact_rules_and_honors_profile_and_cli_precedence() {
+    let dir = tempdir().unwrap();
+    let contact = plan(
+        dir.path(),
+        &[
+            "models", "explain", "privacy", "--types", "CONTACT", "--json",
+        ],
+    );
+    assert_eq!(contact["planned_first_attempt"], "contact-rules");
+    fs::write(dir.path().join("saved.toml"), "model = \"pattern\"\n").unwrap();
+    let saved = plan(
+        dir.path(),
+        &[
+            "--config", "saved", "models", "explain", "privacy", "--types", "CONTACT", "--json",
+        ],
+    );
+    assert_eq!(saved["planned_first_attempt"], "pattern");
+    assert_eq!(saved["selection_source"], "profile");
+    let explicit = plan(
+        dir.path(),
+        &[
+            "--config",
+            "saved",
+            "models",
+            "explain",
+            "extract",
+            "--model",
+            "otter-cross",
+            "--json",
+        ],
+    );
+    assert_eq!(explicit["selection_source"], "command_line");
+    assert_eq!(explicit["planned_first_attempt"], "otter-cross");
+    assert_eq!(explicit["candidates"][0]["eligible"], false);
+}
+
+#[test]
+fn explicit_hub_models_respect_download_policy_and_local_overrides() {
+    let dir = tempdir().unwrap();
+    let backends = [
+        ("glinerel-72m", "ANNO_GLINEREL_MODEL_DIR"),
+        #[cfg(feature = "gliner2-fastino")]
+        ("gliner2-pii", "GLINER2_PII_MODEL_DIR"),
+    ];
+    for (model, var) in backends {
+        let args = ["models", "explain", "extract", "--model", model, "--json"];
+        for online in [false, true] {
+            let mut cmd = command(dir.path(), &args);
+            cmd.env_remove(var).env("HF_ENDPOINT", "http://127.0.0.1:1");
+            if online {
+                cmd.env_remove("ANNO_NO_DOWNLOADS")
+                    .env_remove("HF_HUB_OFFLINE");
+            }
+            let result = read_plan(&mut cmd);
+            assert_eq!(result["planned_first_attempt"], model);
+            let candidate = &result["candidates"][0];
+            assert_eq!(candidate["local_assets"], "missing");
+            assert_eq!(candidate["eligible"], online, "{model}, online={online}");
+
+            cmd.env(var, dir.path().join("absent-local-export"));
+            let local = read_plan(&mut cmd);
+            assert_eq!(local["planned_first_attempt"], model);
+            assert_eq!(local["candidates"][0]["eligible"], false);
+        }
+    }
+}
+
+#[test]
+fn crf_plan_uses_the_configured_checkpoint_file() {
+    let dir = tempdir().unwrap();
+    let args = ["models", "explain", "extract", "--model", "crf", "--json"];
+    let mut cmd = command(dir.path(), &args);
+    let default = read_plan(cmd.env_remove("ANNO_CRF_MODEL_PATH"));
+    let actual = command(dir.path(), &["extract", "--model", "crf", "--text", "Lima"])
+        .env_remove("ANNO_CRF_MODEL_PATH")
+        .output()
+        .unwrap();
+    let bundled = actual.status.success();
+    let candidate = &default["candidates"][0];
+    assert_eq!(candidate["eligible"], bundled);
+    assert_eq!(
+        candidate["local_assets"],
+        if bundled { "built_in" } else { "missing" }
+    );
+    if !bundled {
+        assert!(String::from_utf8_lossy(&actual.stderr).contains("ANNO_CRF_MODEL_PATH"));
+    }
+
+    let file = dir.path().join("crf model.json");
+    cmd.env("ANNO_CRF_MODEL_PATH", &file);
+    let missing = read_plan(&mut cmd);
+    assert_eq!(missing["planned_first_attempt"], "crf");
+    assert_eq!(
+        missing["candidates"][0]["checkpoint_override"],
+        file.to_str().unwrap()
+    );
+    assert_eq!(missing["candidates"][0]["eligible"], false);
+    fs::write(&file, b"{}").unwrap();
+    let prepared = read_plan(&mut cmd);
+    assert_eq!(prepared["candidates"][0]["eligible"], true);
+    assert_eq!(prepared["candidates"][0]["local_assets"], "present");
+    assert_eq!(
+        read_plan(cmd.env("ANNO_CRF_MODEL_PATH", ""))["candidates"][0]["eligible"],
+        false
+    );
+}

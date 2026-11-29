@@ -30,8 +30,8 @@
 #![allow(clippy::items_after_test_module)] // Large file; keep local tests near helpers
 #![allow(unused_imports)] // EntityType used conditionally
 
+use crate::EntityType;
 use crate::{Entity, Error, Language, Result};
-use crate::{EntityCategory, EntityType};
 #[cfg(feature = "onnx-local")]
 use std::collections::HashMap;
 #[cfg(feature = "onnx-local")]
@@ -43,10 +43,7 @@ const TOKEN_END: u32 = 2;
 const DEFAULT_TOKEN_ENT: u32 = 128002;
 const DEFAULT_TOKEN_SEP: u32 = 128003;
 
-/// Span width requested at inference and used as a fallback when the output
-/// tensor does not reveal the export's width. The decoder reads the actual
-/// width from the output shape, so an export built with a different
-/// `max_width` is decoded faithfully; `1` means single-word spans only.
+/// Default marker-head grid width when an older export omits max_width.
 const MAX_SPAN_WIDTH: usize = 12;
 
 /// Configuration for GLiNER model loading.
@@ -57,6 +54,8 @@ pub use config::*;
 pub struct GLiNEROnnx {
     session: Mutex<ort::session::Session>,
     joint_relex: bool,
+    /// Output used by the ordinary span/token decoder.
+    entity_output: String,
     /// Arc-wrapped tokenizer for cheap cloning across threads.
     tokenizer: std::sync::Arc<tokenizers::Tokenizer>,
     /// HuggingFace model identifier (e.g., "onnx-community/gliner_small-v2.1").
@@ -84,6 +83,10 @@ pub struct GLiNEROnnx {
     /// Token-level classifiers (e.g., gliner-pii-edge) don't have span inputs.
     /// Detected at load time from the ONNX session input names.
     has_span_inputs: bool,
+    /// Trained word-span grid width declared by the export.
+    span_width: usize,
+    /// Uni-encoder with a [batch, words, classes, 3] token scoring head.
+    token_head: bool,
     /// Separate ONNX session for the label encoder (bi-encoder models only).
     ///
     /// Loaded from `label_encoder.onnx` alongside the main `model.onnx`.
@@ -167,10 +170,7 @@ impl crate::Model for GLiNEROnnx {
         // GLiNER supports any type via zero-shot - return the defaults
         DEFAULT_GLINER_LABELS
             .iter()
-            .map(|label| crate::EntityType::Custom {
-                name: (*label).to_string(),
-                category: EntityCategory::Misc,
-            })
+            .map(|label| Self::map_entity_type(label))
             .collect()
     }
 

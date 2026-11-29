@@ -1,0 +1,906 @@
+{
+  "study": {
+    "study": "anno-glidre-grounded-v2",
+    "sample": {
+      "dev": [
+        {
+          "index": 162,
+          "title": "Pete Ham",
+          "input_sha256": "f58cc5d7c51bdbdf8f13a49ae4e02f26afe8bc303458426f292dc8068bce4f3a"
+        },
+        {
+          "index": 498,
+          "title": "Front of Islamic Revolution Stability",
+          "input_sha256": "ef3c03f2463e958b9d60604810b85193ca6f1228254a19afd44dc8a8ac1aed89"
+        },
+        {
+          "index": 319,
+          "title": "Wellywood",
+          "input_sha256": "76cb42fd05316f4503c913f6e7229704f4546eeb393a3e61d6b3d197012bedc6"
+        },
+        {
+          "index": 497,
+          "title": "Will Weng",
+          "input_sha256": "e43db7edd49373b968f7d3c37ad989de93a5951b01261496ee8fb831843a3bc3"
+        },
+        {
+          "index": 436,
+          "title": "Western Ukraine",
+          "input_sha256": "32a16c3a7a2ee7ab57e9b3ab4f580230c6b4d23986abf12b642c8b77954c6c22"
+        },
+        {
+          "index": 226,
+          "title": "Arjuna",
+          "input_sha256": "6c751c60d86ad92dac670aa5c133aa2cfdfa097cd7afd7eb33ec129386287bc0"
+        },
+        {
+          "index": 14,
+          "title": "Foix (river)",
+          "input_sha256": "5e9355cd519b2d50a43da0be8c488d451f238a98ac0ca16b529d6ac58c93e4b9"
+        },
+        {
+          "index": 47,
+          "title": "Velocifero",
+          "input_sha256": "b0b01355b865bcaff0525335e1a9f620b657c8e352ba02e72dee077d63e88032"
+        }
+      ],
+      "test": [
+        {
+          "index": 61,
+          "title": "Uhuru Gardens",
+          "input_sha256": "77c2238878db9022c2047144e31f5f61d3dcb776c6fe6c69ba26deaf665e1240"
+        },
+        {
+          "index": 438,
+          "title": "Howard the Duck (film)",
+          "input_sha256": "26ae1780773e5eae38f6f462a8bffa7e408db31118445a38db923da6eaaa432e"
+        },
+        {
+          "index": 464,
+          "title": "Distant Earth",
+          "input_sha256": "1d7900761987dd535e49476848b6857e5f59a710d12430c449c45a00201c9127"
+        },
+        {
+          "index": 4,
+          "title": "Long Hard Road Out of Hell",
+          "input_sha256": "fb11ef70fc3a38b5e7f8f1e4d6df35216dabd0195216244ef71db6f92a632564"
+        },
+        {
+          "index": 63,
+          "title": "Auguste Dreyfus",
+          "input_sha256": "16728bf8426663493f2ee174d16e3a2288c408e80ce1a0bb8b8560a018c9c1ec"
+        },
+        {
+          "index": 132,
+          "title": "The Merchants of Bollywood",
+          "input_sha256": "4dc71669d04e1686ca3a9c6fe992726ca9c387b37d119d147d3c066bd11d1eba"
+        },
+        {
+          "index": 360,
+          "title": "Burns Verkaufen der Kraftwerk",
+          "input_sha256": "677871e7e246067cee38ab5b7b6a99f0bf2adbbb3f9df855e9b0618f26ebcfef"
+        },
+        {
+          "index": 175,
+          "title": "Yuri Ushakov",
+          "input_sha256": "f3729bdc37002da32da816468c5873c531e1741f2fdd1779f0f02498c34b7592"
+        },
+        {
+          "index": 354,
+          "title": "SS Keno",
+          "input_sha256": "64277196008271e244b7379fcfbbc544b969e8b476358aacd95941825fc53c56"
+        },
+        {
+          "index": 174,
+          "title": "Michael Scanlon",
+          "input_sha256": "9ee60f57bef69d4fbe0228448efb0cb2349b979124edfe02ed8e3d5f5cec29be"
+        },
+        {
+          "index": 41,
+          "title": "Metacomet Ridge",
+          "input_sha256": "08457a0b5a80c6412bd8897919bede82548aa22ec44cf9dd07771bb52fc2bddb"
+        },
+        {
+          "index": 113,
+          "title": "Asus VivoTab",
+          "input_sha256": "e89deb1673ba521ce9cb9d01d1b25d1456c728d4e71cce7ec1fafc5f6a0ef825"
+        },
+        {
+          "index": 238,
+          "title": "Vaanathaippola",
+          "input_sha256": "3219deec6e8455d0aeced4e86bb3c405eaddb0c74be0c8aaf97bb0e74496a991"
+        },
+        {
+          "index": 472,
+          "title": "Volcanoes Stadium",
+          "input_sha256": "b98c8682825433ba13108b83e67d9f5b33e416a180652f97279582438f47e95e"
+        },
+        {
+          "index": 263,
+          "title": "Michel Temer",
+          "input_sha256": "b2fc160edbaf74b757dd1b52c3e7372298c331027dc703fabd377f1bb4370bae"
+        },
+        {
+          "index": 476,
+          "title": "National Integrated Ballistic Information Network",
+          "input_sha256": "94b8637d400139119e1b0decfc6b7a3477465290cbd2c801b40015ebf775a105"
+        }
+      ]
+    },
+    "split_sha256": {
+      "dev": "051ee1d057204a5d08ef5502beacdadf191245b5eaf0e29ec2c607cf002c016f",
+      "test": "ea673b7ef91e16510d7eb88863d3903e47318dc5653ef361266f27ae3b84723c",
+      "schema": "5ecf4e5e55c179fc83a3a3d19baa01efffecb26ba5edc0b4ac5a54ddf61fe3de"
+    },
+    "source_revision": "1a830bb2154fc503c968081e4d583d320fa5c309",
+    "checkpoint_revision": "1881f8126342d47ac4b9b1c7049d4af99424d8f3",
+    "label_count": 96,
+    "prompt_arms": [
+      "uppercase",
+      "official"
+    ],
+    "thresholds": [
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3,
+      0.4,
+      0.5
+    ],
+    "baseline": {
+      "arm": "uppercase",
+      "threshold": 0.3
+    },
+    "selection": "Max dev micro F1, then precision, then baseline wording, then larger threshold",
+    "rejections": "No replacements. Count unseen gold edges as misses in all-enrolled micro scores.",
+    "comparison": "Both arms score every ordered pair, including self-pairs, with all 96 predicates; report predicted count and matched per-document output budget."
+  },
+  "development_selection": {
+    "enrollment_sha256": "90bbe8c96c161e84c5caeac3cccd9c3d55ca2c1666a41d8665b198a64dfac313",
+    "arm": "official",
+    "threshold": 0.15,
+    "dev": {
+      "arm": "official",
+      "threshold": 0.15,
+      "gold": 406,
+      "pred": 440,
+      "tp": 77,
+      "fp": 363,
+      "fn": 329,
+      "precision": 0.175,
+      "recall": 0.1896551724137931,
+      "micro_f1": 0.18203309692671396
+    },
+    "grid": [
+      {
+        "arm": "uppercase",
+        "threshold": 0.05,
+        "gold": 406,
+        "pred": 4481,
+        "tp": 148,
+        "fp": 4333,
+        "fn": 258,
+        "precision": 0.033028341887971435,
+        "recall": 0.3645320197044335,
+        "micro_f1": 0.06056885614896665
+      },
+      {
+        "arm": "uppercase",
+        "threshold": 0.1,
+        "gold": 406,
+        "pred": 1111,
+        "tp": 81,
+        "fp": 1030,
+        "fn": 325,
+        "precision": 0.07290729072907291,
+        "recall": 0.19950738916256158,
+        "micro_f1": 0.10678971654581411
+      },
+      {
+        "arm": "uppercase",
+        "threshold": 0.15,
+        "gold": 406,
+        "pred": 395,
+        "tp": 52,
+        "fp": 343,
+        "fn": 354,
+        "precision": 0.13164556962025317,
+        "recall": 0.12807881773399016,
+        "micro_f1": 0.12983770287141075
+      },
+      {
+        "arm": "uppercase",
+        "threshold": 0.2,
+        "gold": 406,
+        "pred": 164,
+        "tp": 41,
+        "fp": 123,
+        "fn": 365,
+        "precision": 0.25,
+        "recall": 0.10098522167487685,
+        "micro_f1": 0.14385964912280702
+      },
+      {
+        "arm": "uppercase",
+        "threshold": 0.25,
+        "gold": 406,
+        "pred": 71,
+        "tp": 23,
+        "fp": 48,
+        "fn": 383,
+        "precision": 0.323943661971831,
+        "recall": 0.05665024630541872,
+        "micro_f1": 0.09643605870020965
+      },
+      {
+        "arm": "uppercase",
+        "threshold": 0.3,
+        "gold": 406,
+        "pred": 43,
+        "tp": 16,
+        "fp": 27,
+        "fn": 390,
+        "precision": 0.37209302325581395,
+        "recall": 0.03940886699507389,
+        "micro_f1": 0.07126948775055679
+      },
+      {
+        "arm": "uppercase",
+        "threshold": 0.4,
+        "gold": 406,
+        "pred": 21,
+        "tp": 12,
+        "fp": 9,
+        "fn": 394,
+        "precision": 0.5714285714285714,
+        "recall": 0.029556650246305417,
+        "micro_f1": 0.05620608899297424
+      },
+      {
+        "arm": "uppercase",
+        "threshold": 0.5,
+        "gold": 406,
+        "pred": 8,
+        "tp": 7,
+        "fp": 1,
+        "fn": 399,
+        "precision": 0.875,
+        "recall": 0.017241379310344827,
+        "micro_f1": 0.033816425120772944
+      },
+      {
+        "arm": "official",
+        "threshold": 0.05,
+        "gold": 406,
+        "pred": 3605,
+        "tp": 203,
+        "fp": 3402,
+        "fn": 203,
+        "precision": 0.05631067961165048,
+        "recall": 0.5,
+        "micro_f1": 0.1012216404886562
+      },
+      {
+        "arm": "official",
+        "threshold": 0.1,
+        "gold": 406,
+        "pred": 1079,
+        "tp": 112,
+        "fp": 967,
+        "fn": 294,
+        "precision": 0.10379981464318813,
+        "recall": 0.27586206896551724,
+        "micro_f1": 0.15084175084175083
+      },
+      {
+        "arm": "official",
+        "threshold": 0.15,
+        "gold": 406,
+        "pred": 440,
+        "tp": 77,
+        "fp": 363,
+        "fn": 329,
+        "precision": 0.175,
+        "recall": 0.1896551724137931,
+        "micro_f1": 0.18203309692671396
+      },
+      {
+        "arm": "official",
+        "threshold": 0.2,
+        "gold": 406,
+        "pred": 238,
+        "tp": 58,
+        "fp": 180,
+        "fn": 348,
+        "precision": 0.24369747899159663,
+        "recall": 0.14285714285714285,
+        "micro_f1": 0.18012422360248448
+      },
+      {
+        "arm": "official",
+        "threshold": 0.25,
+        "gold": 406,
+        "pred": 125,
+        "tp": 44,
+        "fp": 81,
+        "fn": 362,
+        "precision": 0.352,
+        "recall": 0.10837438423645321,
+        "micro_f1": 0.1657250470809793
+      },
+      {
+        "arm": "official",
+        "threshold": 0.3,
+        "gold": 406,
+        "pred": 75,
+        "tp": 34,
+        "fp": 41,
+        "fn": 372,
+        "precision": 0.4533333333333333,
+        "recall": 0.08374384236453201,
+        "micro_f1": 0.14137214137214138
+      },
+      {
+        "arm": "official",
+        "threshold": 0.4,
+        "gold": 406,
+        "pred": 40,
+        "tp": 26,
+        "fp": 14,
+        "fn": 380,
+        "precision": 0.65,
+        "recall": 0.06403940886699508,
+        "micro_f1": 0.11659192825112108
+      },
+      {
+        "arm": "official",
+        "threshold": 0.5,
+        "gold": 406,
+        "pred": 16,
+        "tp": 12,
+        "fp": 4,
+        "fn": 394,
+        "precision": 0.75,
+        "recall": 0.029556650246305417,
+        "micro_f1": 0.05687203791469194
+      }
+    ]
+  },
+  "holdout": {
+    "frozen_sha256": "95b2881c8c9d0708f2eacd1652375819231b41062c980070a1cbbfda0ed9bd7d",
+    "baseline": {
+      "gold": 486,
+      "pred": 137,
+      "tp": 39,
+      "fp": 98,
+      "fn": 447,
+      "precision": 0.2846715328467153,
+      "recall": 0.08024691358024691,
+      "micro_f1": 0.12520064205457465
+    },
+    "baseline_wording_at_frozen_threshold": {
+      "gold": 486,
+      "pred": 742,
+      "tp": 114,
+      "fp": 628,
+      "fn": 372,
+      "precision": 0.15363881401617252,
+      "recall": 0.2345679012345679,
+      "micro_f1": 0.18566775244299674
+    },
+    "frozen_wording_at_baseline_threshold": {
+      "gold": 486,
+      "pred": 234,
+      "tp": 85,
+      "fp": 149,
+      "fn": 401,
+      "precision": 0.36324786324786323,
+      "recall": 0.1748971193415638,
+      "micro_f1": 0.2361111111111111
+    },
+    "frozen": {
+      "gold": 486,
+      "pred": 890,
+      "tp": 149,
+      "fp": 741,
+      "fn": 337,
+      "precision": 0.16741573033707866,
+      "recall": 0.3065843621399177,
+      "micro_f1": 0.21656976744186046
+    },
+    "independent_anno_scorer": {
+      "baseline": {
+        "documents": 16,
+        "gold_clusters": 306,
+        "exact_clusters": 306,
+        "gold_relations": 486,
+        "predicted_relations": 137,
+        "matched_relations": 39,
+        "micro_f1": 0.12520064205457465
+      },
+      "frozen": {
+        "documents": 16,
+        "gold_clusters": 306,
+        "exact_clusters": 306,
+        "gold_relations": 486,
+        "predicted_relations": 890,
+        "matched_relations": 149,
+        "micro_f1": 0.21656976744186046
+      }
+    },
+    "matched_baseline_output_budget_tp": 56,
+    "rejected_documents": 0,
+    "missed_gold_predicate_rank_among_96_for_its_true_directed_pair": {
+      "highest_scoring_predicate": 89,
+      "rank_2_to_5": 128,
+      "rank_6_or_worse": 120
+    },
+    "gold_edges_by_possible_sentence_cooccurrence": {
+      "same_sentence": {
+        "gold": 224,
+        "baseline_tp": 34,
+        "frozen_tp": 103
+      },
+      "cross_sentence_only": {
+        "gold": 262,
+        "baseline_tp": 5,
+        "frozen_tp": 46
+      }
+    },
+    "most_missed_predicates": [
+      [
+        "P131",
+        75
+      ],
+      [
+        "P17",
+        44
+      ],
+      [
+        "P800",
+        27
+      ],
+      [
+        "P527",
+        20
+      ],
+      [
+        "P1412",
+        16
+      ],
+      [
+        "P179",
+        15
+      ],
+      [
+        "P150",
+        13
+      ],
+      [
+        "P1001",
+        10
+      ],
+      [
+        "P57",
+        6
+      ],
+      [
+        "P162",
+        6
+      ]
+    ],
+    "missed_gold_direction_then_pair_check": {
+      "no_prediction_on_correct_pair_or_reversed_predicate": 270,
+      "reverse_direction_predicate_emitted": 7,
+      "correct_pair_other_predicates_only": 60
+    },
+    "paired_doc_bootstrap_delta_micro_f1_95pct": [
+      0.02097823381071281,
+      0.14715465047077272
+    ],
+    "documents": [
+      {
+        "title": "Uhuru Gardens",
+        "rejection": null,
+        "baseline": {
+          "gold": 13,
+          "pred": 1,
+          "tp": 0,
+          "fp": 1,
+          "fn": 13,
+          "precision": 0.0,
+          "recall": 0.0,
+          "micro_f1": 0.0
+        },
+        "frozen": {
+          "gold": 13,
+          "pred": 17,
+          "tp": 3,
+          "fp": 14,
+          "fn": 10,
+          "precision": 0.17647058823529413,
+          "recall": 0.23076923076923078,
+          "micro_f1": 0.2
+        },
+        "matched_budget_tp": 0
+      },
+      {
+        "title": "Howard the Duck (film)",
+        "rejection": null,
+        "baseline": {
+          "gold": 27,
+          "pred": 20,
+          "tp": 3,
+          "fp": 17,
+          "fn": 24,
+          "precision": 0.15,
+          "recall": 0.1111111111111111,
+          "micro_f1": 0.1276595744680851
+        },
+        "frozen": {
+          "gold": 27,
+          "pred": 50,
+          "tp": 12,
+          "fp": 38,
+          "fn": 15,
+          "precision": 0.24,
+          "recall": 0.4444444444444444,
+          "micro_f1": 0.3116883116883117
+        },
+        "matched_budget_tp": 7
+      },
+      {
+        "title": "Distant Earth",
+        "rejection": null,
+        "baseline": {
+          "gold": 20,
+          "pred": 14,
+          "tp": 2,
+          "fp": 12,
+          "fn": 18,
+          "precision": 0.14285714285714285,
+          "recall": 0.1,
+          "micro_f1": 0.11764705882352941
+        },
+        "frozen": {
+          "gold": 20,
+          "pred": 75,
+          "tp": 13,
+          "fp": 62,
+          "fn": 7,
+          "precision": 0.17333333333333334,
+          "recall": 0.65,
+          "micro_f1": 0.2736842105263158
+        },
+        "matched_budget_tp": 4
+      },
+      {
+        "title": "Long Hard Road Out of Hell",
+        "rejection": null,
+        "baseline": {
+          "gold": 53,
+          "pred": 30,
+          "tp": 8,
+          "fp": 22,
+          "fn": 45,
+          "precision": 0.26666666666666666,
+          "recall": 0.1509433962264151,
+          "micro_f1": 0.1927710843373494
+        },
+        "frozen": {
+          "gold": 53,
+          "pred": 110,
+          "tp": 24,
+          "fp": 86,
+          "fn": 29,
+          "precision": 0.21818181818181817,
+          "recall": 0.4528301886792453,
+          "micro_f1": 0.294478527607362
+        },
+        "matched_budget_tp": 12
+      },
+      {
+        "title": "Auguste Dreyfus",
+        "rejection": null,
+        "baseline": {
+          "gold": 14,
+          "pred": 4,
+          "tp": 2,
+          "fp": 2,
+          "fn": 12,
+          "precision": 0.5,
+          "recall": 0.14285714285714285,
+          "micro_f1": 0.2222222222222222
+        },
+        "frozen": {
+          "gold": 14,
+          "pred": 33,
+          "tp": 4,
+          "fp": 29,
+          "fn": 10,
+          "precision": 0.12121212121212122,
+          "recall": 0.2857142857142857,
+          "micro_f1": 0.1702127659574468
+        },
+        "matched_budget_tp": 3
+      },
+      {
+        "title": "The Merchants of Bollywood",
+        "rejection": null,
+        "baseline": {
+          "gold": 16,
+          "pred": 7,
+          "tp": 3,
+          "fp": 4,
+          "fn": 13,
+          "precision": 0.42857142857142855,
+          "recall": 0.1875,
+          "micro_f1": 0.2608695652173913
+        },
+        "frozen": {
+          "gold": 16,
+          "pred": 67,
+          "tp": 5,
+          "fp": 62,
+          "fn": 11,
+          "precision": 0.07462686567164178,
+          "recall": 0.3125,
+          "micro_f1": 0.12048192771084337
+        },
+        "matched_budget_tp": 2
+      },
+      {
+        "title": "Burns Verkaufen der Kraftwerk",
+        "rejection": null,
+        "baseline": {
+          "gold": 34,
+          "pred": 3,
+          "tp": 1,
+          "fp": 2,
+          "fn": 33,
+          "precision": 0.3333333333333333,
+          "recall": 0.029411764705882353,
+          "micro_f1": 0.05405405405405406
+        },
+        "frozen": {
+          "gold": 34,
+          "pred": 56,
+          "tp": 7,
+          "fp": 49,
+          "fn": 27,
+          "precision": 0.125,
+          "recall": 0.20588235294117646,
+          "micro_f1": 0.15555555555555556
+        },
+        "matched_budget_tp": 1
+      },
+      {
+        "title": "Yuri Ushakov",
+        "rejection": null,
+        "baseline": {
+          "gold": 26,
+          "pred": 4,
+          "tp": 3,
+          "fp": 1,
+          "fn": 23,
+          "precision": 0.75,
+          "recall": 0.11538461538461539,
+          "micro_f1": 0.2
+        },
+        "frozen": {
+          "gold": 26,
+          "pred": 30,
+          "tp": 8,
+          "fp": 22,
+          "fn": 18,
+          "precision": 0.26666666666666666,
+          "recall": 0.3076923076923077,
+          "micro_f1": 0.2857142857142857
+        },
+        "matched_budget_tp": 3
+      },
+      {
+        "title": "SS Keno",
+        "rejection": null,
+        "baseline": {
+          "gold": 50,
+          "pred": 5,
+          "tp": 0,
+          "fp": 5,
+          "fn": 50,
+          "precision": 0.0,
+          "recall": 0.0,
+          "micro_f1": 0.0
+        },
+        "frozen": {
+          "gold": 50,
+          "pred": 53,
+          "tp": 8,
+          "fp": 45,
+          "fn": 42,
+          "precision": 0.1509433962264151,
+          "recall": 0.16,
+          "micro_f1": 0.1553398058252427
+        },
+        "matched_budget_tp": 1
+      },
+      {
+        "title": "Michael Scanlon",
+        "rejection": null,
+        "baseline": {
+          "gold": 17,
+          "pred": 9,
+          "tp": 8,
+          "fp": 1,
+          "fn": 9,
+          "precision": 0.8888888888888888,
+          "recall": 0.47058823529411764,
+          "micro_f1": 0.6153846153846154
+        },
+        "frozen": {
+          "gold": 17,
+          "pred": 56,
+          "tp": 8,
+          "fp": 48,
+          "fn": 9,
+          "precision": 0.14285714285714285,
+          "recall": 0.47058823529411764,
+          "micro_f1": 0.2191780821917808
+        },
+        "matched_budget_tp": 8
+      },
+      {
+        "title": "Metacomet Ridge",
+        "rejection": null,
+        "baseline": {
+          "gold": 25,
+          "pred": 3,
+          "tp": 0,
+          "fp": 3,
+          "fn": 25,
+          "precision": 0.0,
+          "recall": 0.0,
+          "micro_f1": 0.0
+        },
+        "frozen": {
+          "gold": 25,
+          "pred": 18,
+          "tp": 1,
+          "fp": 17,
+          "fn": 24,
+          "precision": 0.05555555555555555,
+          "recall": 0.04,
+          "micro_f1": 0.046511627906976744
+        },
+        "matched_budget_tp": 0
+      },
+      {
+        "title": "Asus VivoTab",
+        "rejection": null,
+        "baseline": {
+          "gold": 59,
+          "pred": 11,
+          "tp": 3,
+          "fp": 8,
+          "fn": 56,
+          "precision": 0.2727272727272727,
+          "recall": 0.05084745762711865,
+          "micro_f1": 0.08571428571428572
+        },
+        "frozen": {
+          "gold": 59,
+          "pred": 105,
+          "tp": 15,
+          "fp": 90,
+          "fn": 44,
+          "precision": 0.14285714285714285,
+          "recall": 0.2542372881355932,
+          "micro_f1": 0.18292682926829268
+        },
+        "matched_budget_tp": 3
+      },
+      {
+        "title": "Vaanathaippola",
+        "rejection": null,
+        "baseline": {
+          "gold": 64,
+          "pred": 20,
+          "tp": 5,
+          "fp": 15,
+          "fn": 59,
+          "precision": 0.25,
+          "recall": 0.078125,
+          "micro_f1": 0.11904761904761904
+        },
+        "frozen": {
+          "gold": 64,
+          "pred": 142,
+          "tp": 35,
+          "fp": 107,
+          "fn": 29,
+          "precision": 0.24647887323943662,
+          "recall": 0.546875,
+          "micro_f1": 0.33980582524271846
+        },
+        "matched_budget_tp": 9
+      },
+      {
+        "title": "Volcanoes Stadium",
+        "rejection": null,
+        "baseline": {
+          "gold": 41,
+          "pred": 3,
+          "tp": 0,
+          "fp": 3,
+          "fn": 41,
+          "precision": 0.0,
+          "recall": 0.0,
+          "micro_f1": 0.0
+        },
+        "frozen": {
+          "gold": 41,
+          "pred": 47,
+          "tp": 1,
+          "fp": 46,
+          "fn": 40,
+          "precision": 0.02127659574468085,
+          "recall": 0.024390243902439025,
+          "micro_f1": 0.022727272727272728
+        },
+        "matched_budget_tp": 1
+      },
+      {
+        "title": "Michel Temer",
+        "rejection": null,
+        "baseline": {
+          "gold": 22,
+          "pred": 3,
+          "tp": 1,
+          "fp": 2,
+          "fn": 21,
+          "precision": 0.3333333333333333,
+          "recall": 0.045454545454545456,
+          "micro_f1": 0.08
+        },
+        "frozen": {
+          "gold": 22,
+          "pred": 25,
+          "tp": 3,
+          "fp": 22,
+          "fn": 19,
+          "precision": 0.12,
+          "recall": 0.13636363636363635,
+          "micro_f1": 0.1276595744680851
+        },
+        "matched_budget_tp": 2
+      },
+      {
+        "title": "National Integrated Ballistic Information Network",
+        "rejection": null,
+        "baseline": {
+          "gold": 5,
+          "pred": 0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 5,
+          "precision": 0,
+          "recall": 0.0,
+          "micro_f1": 0.0
+        },
+        "frozen": {
+          "gold": 5,
+          "pred": 6,
+          "tp": 2,
+          "fp": 4,
+          "fn": 3,
+          "precision": 0.3333333333333333,
+          "recall": 0.4,
+          "micro_f1": 0.36363636363636365
+        },
+        "matched_budget_tp": 0
+      }
+    ]
+  }
+}

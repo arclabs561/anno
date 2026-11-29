@@ -308,7 +308,9 @@ impl Model for CrfNER {
     fn supported_types(&self) -> Vec<EntityType> {
         let mut types = Vec::new();
         for label in &self.labels {
-            if label.starts_with("B-") {
+            if label.starts_with("B-")
+                || (self.scoring == CrfScoring::Fitted && label.starts_with("I-"))
+            {
                 let kind = EntityType::from_label(label);
                 if !types.contains(&kind) {
                     types.push(kind);

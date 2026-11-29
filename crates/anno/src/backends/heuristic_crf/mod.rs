@@ -27,7 +27,8 @@
 //! A beginning tag starts a mention. An inside tag continues it. The fixed
 //! transition table rewards a same-type continuation and penalizes an inside
 //! tag after another type or after `O`. Viterbi selects the highest-scoring
-//! full path across the token and transition scores.
+//! full path across the token and transition scores. A strong token score can
+//! outweigh the finite transition penalty. At the first token, only emissions count.
 //!
 //! # Architecture (this implementation)
 //!

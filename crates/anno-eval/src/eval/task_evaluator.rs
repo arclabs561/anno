@@ -471,7 +471,7 @@ pub struct TaskEvaluator {
 
 // The task registry lists one canonical entry per backend so that an automatic
 // evaluation runs it once. Explicit coreference requests may use factory aliases.
-fn canonical_coref_name(task: Task, name: &str) -> &str {
+fn canonical_task_backend_name(task: Task, name: &str) -> &str {
     if matches!(task, Task::IntraDocCoref | Task::AbstractAnaphora) {
         match name.to_ascii_lowercase().as_str() {
             "fcoref" | "f-coref" | "fastcoref" => return "fcoref",
@@ -480,7 +480,16 @@ fn canonical_coref_name(task: Task, name: &str) -> &str {
             _ => {}
         }
     }
-    name
+    BackendName::try_parse(name)
+        .map(|name| name.as_str())
+        .unwrap_or(name)
+}
+
+fn uses_runtime_ner_schema(name: &str) -> bool {
+    matches!(
+        name,
+        "otter_cross" | "otter_bi" | "glinerel_72m" | "gliner2_pii"
+    )
 }
 
 impl TaskEvaluator {
@@ -1051,6 +1060,14 @@ impl TaskEvaluator {
         ) {
             return NerInferenceProvenance::default();
         }
+        if task == Task::NER && uses_runtime_ner_schema(backend_name) {
+            return NerInferenceProvenance {
+                threshold: InferenceSettingProvenance::Known {
+                    value: serde_json::json!(if backend_name == "otter_bi" { 0.2 } else { 0.5 }),
+                },
+                ..Default::default()
+            };
+        }
         let uses_evaluator_threshold = matches!(
             backend_name,
             "nuner"
@@ -1127,7 +1144,7 @@ impl TaskEvaluator {
                 let allowed = get_task_backends(*task);
                 let selectable = super::task_mapping::selectable_task_backends(*task);
                 let supports_task =
-                    |name: &str| selectable.contains(&canonical_coref_name(*task, name));
+                    |name: &str| selectable.contains(&canonical_task_backend_name(*task, name));
                 let backends: Vec<String> = if config.backends.is_empty() {
                     allowed.iter().map(|s| s.to_string()).collect()
                 } else {
@@ -1446,7 +1463,7 @@ impl TaskEvaluator {
 
         // Validate task-backend compatibility
         if !super::task_mapping::selectable_task_backends(task)
-            .contains(&canonical_coref_name(task, backend_name))
+            .contains(&canonical_task_backend_name(task, backend_name))
         {
             return Err(crate::Error::InvalidInput(format!(
                 "Backend '{}' does not support task {:?}",
@@ -1684,6 +1701,25 @@ impl TaskEvaluator {
                 | "universal_ner"
         );
 
+        let use_runtime_schema = uses_runtime_ner_schema(backend_name) && !mapped_labels.is_empty();
+        let label_refs: Vec<&str> = mapped_labels.iter().map(String::as_str).collect();
+        let extract_with_loaded_model = |text: &str| {
+            let model = backend.ok_or_else(|| {
+                crate::Error::InvalidInput(format!(
+                    "Zero-shot backend '{backend_name}' requires dataset labels"
+                ))
+            })?;
+            if use_runtime_schema {
+                let ner = model.as_zero_shot().ok_or_else(|| {
+                    crate::Error::InvalidInput(format!(
+                        "Backend '{backend_name}' does not implement requested-schema extraction"
+                    ))
+                })?;
+                return ner.extract_with_types(text, &label_refs, ner.default_threshold());
+            }
+            model.extract_entities(text, None)
+        };
+
         // Process sentences (parallel if rayon is available, sequential otherwise)
         let total_sentences = dataset_data.sentences.len();
         let mut zero_shot_construction_receipt = BackendConstructionReceipt::default();
@@ -1701,15 +1737,20 @@ impl TaskEvaluator {
             // This avoids the need to share state across threads while still caching per thread
             // Using CachedBackend enum instead of Box<dyn Any> to avoid downcast issues
             thread_local! {
-                // Store (normalized_name, backend_name_used_for_creation, backend, receipt).
+                // Store the backend name and local checkpoint so a new evaluation can select a different export.
                 // Hashes belong to construction, so warm cache hits clone this receipt.
                 // Using enum instead of Box<dyn Any> for type safety
-                static THREAD_CACHED_BACKEND: RefCell<Option<(String, String, CachedBackend, BackendConstructionReceipt)>> = const { RefCell::new(None) };
+                static THREAD_CACHED_BACKEND: RefCell<Option<(String, Option<std::ffi::OsString>, CachedBackend, BackendConstructionReceipt)>> = const { RefCell::new(None) };
             }
 
             // Normalize backend name to lowercase for consistent caching
             let backend_name_normalized = backend_name.to_lowercase();
             let backend_name_arc = Arc::new(backend_name_normalized);
+            let gliner_model_dir = if backend_name_arc.as_str() == "gliner_onnx" {
+                std::env::var_os("GLINER_MODEL_DIR")
+            } else {
+                None
+            };
             let mapped_labels_arc = Arc::new(mapped_labels.clone());
             let is_zero_shot_flag = is_zero_shot;
             let observed_construction_receipts = Arc::new(Mutex::new(Vec::new()));
@@ -1747,8 +1788,8 @@ impl TaskEvaluator {
                             let mut cached = cache.borrow_mut();
                             // Check if we have a cached backend for this backend_name (case-insensitive)
                             let backend_name_lower = backend_name_arc.as_str().to_lowercase();
-                            if let Some((ref cached_name, ref _creation_name, ref backend, ref receipt)) = *cached {
-                                if cached_name.to_lowercase() == backend_name_lower {
+                            if let Some((ref cached_name, ref cached_dir, ref backend, ref receipt)) = *cached {
+                                if cached_name.to_lowercase() == backend_name_lower && *cached_dir == gliner_model_dir {
                                     observe_construction_receipt(
                                         &observed_construction_receipts,
                                         receipt,
@@ -1762,7 +1803,6 @@ impl TaskEvaluator {
                                 }
                             }
                             // Create and cache new backend for this thread
-                            let creation_name = backend_name_arc.as_str().to_string();
                             match Self::create_zero_shot_backend(backend_name_arc.as_str()) {
                                 Ok(new_backend) => {
                                     let receipt = Self::cached_backend_construction_receipt(&new_backend);
@@ -1775,21 +1815,14 @@ impl TaskEvaluator {
                                         &text,
                                         &mapped_labels_arc,
                                     );
-                                    // Store normalized (lowercase) name for matching, and creation name for reference
-                                    *cached = Some((backend_name_lower, creation_name, new_backend, receipt));
+                                    *cached = Some((backend_name_lower, gliner_model_dir.clone(), new_backend, receipt));
                                     result
                                 }
                                 Err(e) => Err(e),
                             }
                         })
                     } else {
-                        backend
-                            .map(|backend| backend.extract_entities(&text, None))
-                            .unwrap_or_else(|| {
-                                Err(crate::Error::InvalidInput(format!(
-                                    "Zero-shot backend '{backend_name}' requires dataset labels"
-                                )))
-                            })
+                        extract_with_loaded_model(&text)
                     };
 
                     // Update progress with time estimates
@@ -1974,13 +2007,7 @@ impl TaskEvaluator {
                             &mapped_labels,
                         )
                     } else {
-                        backend
-                            .ok_or_else(|| {
-                                crate::Error::InvalidInput(format!(
-                                    "Zero-shot backend '{backend_name}' requires dataset labels"
-                                ))
-                            })?
-                            .extract_entities(&text, None)
+                        extract_with_loaded_model(&text)
                     };
                     let _ = inference_start; // reserved for future profiling
                     result
@@ -2154,7 +2181,7 @@ impl TaskEvaluator {
 
         Ok(NerEvaluationReceipt {
             metrics,
-            configured_labels: is_zero_shot.then_some(mapped_labels),
+            configured_labels: (is_zero_shot || use_runtime_schema).then_some(mapped_labels),
             label_policy: NerLabelPolicyReport {
                 primary_policy:
                     "strict span-and-type micro score over all emitted entities; no label filtering"
@@ -2183,6 +2210,13 @@ impl TaskEvaluator {
     /// Public for testing purposes.
     pub fn map_dataset_labels_to_model(dataset_labels: &[&str], backend_name: &str) -> Vec<String> {
         let backend_lower = backend_name.to_lowercase();
+
+        if uses_runtime_ner_schema(&backend_lower) {
+            return dataset_labels
+                .iter()
+                .map(|label| label.to_string())
+                .collect();
+        }
 
         // NuNER has a limitation - it fails with GatherElements errors when using more than
         // its default 3 labels. Always use the exact default labels in the exact order.
@@ -2339,9 +2373,7 @@ impl TaskEvaluator {
             )),
             #[cfg(feature = "onnx-local")]
             "gliner_onnx" | "gliner" => {
-                use crate::DEFAULT_GLINER_MODEL;
-                use anno::backends::gliner_onnx::GLiNEROnnx;
-                let gliner = GLiNEROnnx::new(DEFAULT_GLINER_MODEL)?;
+                let gliner = BackendFactory::load_gliner_onnx()?;
                 Ok(CachedBackend::GLiNEROnnx(gliner))
             }
             #[cfg(not(feature = "onnx-local"))]
@@ -2427,9 +2459,7 @@ impl TaskEvaluator {
             "gliner_onnx" | "gliner" => {
                 #[cfg(feature = "onnx-local")]
                 {
-                    use crate::DEFAULT_GLINER_MODEL;
-                    use anno::backends::gliner_onnx::GLiNEROnnx;
-                    let gliner = GLiNEROnnx::new(DEFAULT_GLINER_MODEL)?;
+                    let gliner = BackendFactory::load_gliner_onnx()?;
                     let construction_receipt = Self::gliner_onnx_construction_receipt(&gliner);
                     Ok(CachedBackendAny {
                         backend: Box::new(gliner),
@@ -2898,7 +2928,7 @@ impl TaskEvaluator {
             Text(Box<dyn anno::CorefBackend>),
             Entities(std::sync::Arc<dyn crate::eval::coref_resolver::CoreferenceResolver>),
         }
-        let name = canonical_coref_name(task, backend_name);
+        let name = canonical_task_backend_name(task, backend_name);
         let supplement_pronouns =
             config.coref_predicted_mentions == CorefPredictedMentions::NerWithEnglishPronouns;
         if supplement_pronouns && config.coref_use_gold_mentions {
@@ -5835,6 +5865,78 @@ mod tests {
             .threshold,
             InferenceSettingProvenance::Unknown { .. }
         ));
+    }
+
+    #[test]
+    fn optional_checkpoint_routes_preserve_schemas_and_thresholds() {
+        for (backend, threshold) in [
+            ("otter-cross", 0.5),
+            ("otter-bi", 0.2),
+            ("glinerel-72m", 0.5),
+            ("gliner2-pii", 0.5),
+        ] {
+            let canonical = backend.replace('-', "_");
+            assert!(get_task_backends(Task::NER).contains(&canonical.as_str()));
+            assert_eq!(
+                TaskEvaluator::map_dataset_labels_to_model(&["Actor", "Director"], &canonical),
+                ["Actor", "Director"]
+            );
+            assert!(
+                matches!(TaskEvaluator::ner_inference_provenance(Task::NER, &canonical).threshold,
+                InferenceSettingProvenance::Known { value } if value == serde_json::json!(threshold))
+            );
+        }
+        for backend in ["kniv", "glinerel-72m"] {
+            let canonical = canonical_task_backend_name(Task::RelationExtraction, backend);
+            assert!(get_task_backends(Task::RelationExtraction).contains(&canonical));
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the pinned Otter Bi snapshot and Python runtime"]
+    fn pinned_otter_evaluator_uses_dataset_schema() {
+        use crate::eval::loader::{
+            AnnotatedSentence, AnnotatedToken, DataSource, DatasetMetadata, LoadedDataset,
+        };
+        let id = DatasetId::MitMovie;
+        let fixture = LoadedDataset {
+            id,
+            sentences: vec![AnnotatedSentence::from_tokens(
+                id,
+                [
+                    ("movies", "O"),
+                    ("directed", "O"),
+                    ("by", "O"),
+                    ("Steven", "B-Director"),
+                    ("Spielberg", "I-Director"),
+                ]
+                .into_iter()
+                .map(|(text, tag)| AnnotatedToken {
+                    text: text.into(),
+                    ner_tag: tag.into(),
+                })
+                .collect(),
+            )],
+            loaded_at: "test".into(),
+            source_url: "fixture".into(),
+            data_source: DataSource::Embedded,
+            temporal_metadata: None,
+            metadata: DatasetMetadata::default(),
+        };
+        let canonical = canonical_task_backend_name(Task::NER, "otter-bi");
+        let receipt = TaskEvaluator::new()
+            .unwrap()
+            .try_evaluate_backend(
+                Task::NER,
+                id,
+                canonical,
+                &fixture,
+                &TaskEvalConfig::default(),
+            )
+            .unwrap();
+        assert_eq!(receipt.configured_labels.unwrap(), id.entity_types());
+        assert!(receipt.metrics["num_predicted"] >= 1.0);
+        assert_eq!(receipt.metrics["recall"], 1.0);
     }
 
     #[test]

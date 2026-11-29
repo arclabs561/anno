@@ -1,0 +1,25 @@
+{
+  "upstream": "sntcristian/MHEL-LLAMO@b262dfb77285ea00993af8d453387fd7bf81228b",
+  "published_candidates": "results/HIPE_FR/candidates_test_top50_fr.json",
+  "candidates_sha256": "dbce129f545bccc15b8e7937cfe8569f5fdb54ac81aae51cad0325d393ca0156",
+  "selection": "lowest SHA-256 of compact JSON [doc_id,start,end] within strata: 8 known then 2 NIL",
+  "chat_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "chat_revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "seed": 42,
+  "threshold": 0,
+  "top_k": 5,
+  "mentions": 10,
+  "source_occurrences_sha256": "c5dd69d4dfd4c8347829335fd236ce7cd1dc48f874531236abf59e162c243f9a",
+  "counts": {
+    "known": 8,
+    "reference_nil": 2,
+    "top1_correct_known": 6,
+    "top5_contains_known": 7,
+    "reranked_correct_known": 2,
+    "reranked_nil_on_known": 5,
+    "correct_nil": 1,
+    "kept_correct_top1": 2,
+    "lost_correct_top1": 4,
+    "recovered_lower_rank": 0
+  }
+}

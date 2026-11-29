@@ -14,28 +14,36 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from nuner_fallback_routing import BERT_CHECKPOINT, BERT_FILES, CHECKPOINT, FILES, text_sha
 
 
+def stacked_assets(bert=True):
+    checkpoints = [(CHECKPOINT, FILES)]
+    if bert:
+        checkpoints.append((BERT_CHECKPOINT, BERT_FILES))
+    for checkpoint, hashes in checkpoints:
+        repo, revision = checkpoint.split("@")
+        yield repo.split("/")[-1], {
+            "repo": repo, "revision": revision,
+            "files": {name: {"remote": name, "sha256": sha} for name, sha in hashes.items()},
+        }
+
+
 @contextmanager
 def offline_stack(models, *, bert, fetch=False):
     """Give StackedNER::default a fresh Hub cache, including only verified bytes."""
-    assets = [(CHECKPOINT, FILES)]
-    if bert:
-        assets.append((BERT_CHECKPOINT, BERT_FILES))
     with TemporaryDirectory(prefix="anno-stacked-hub-") as home:
-        for checkpoint, hashes in assets:
-            repo, revision = checkpoint.split("@")
-            directory = models / repo.split("/")[-1]
-            verify_assets(directory, {
-                "repo": repo, "revision": revision,
-                "files": {name: {"remote": name, "sha256": sha} for name, sha in hashes.items()},
-            }, fetch)
+        for name, spec in stacked_assets(bert):
+            repo, revision = spec["repo"], spec["revision"]
+            directory = models / name
+            verify_assets(directory, spec, fetch)
             root = Path(home) / "hub" / ("models--" + repo.replace("/", "--"))
             snapshot = root / "snapshots" / revision
             snapshot.mkdir(parents=True)
             (root / "refs").mkdir()
             (root / "refs/main").write_text(revision)
-            for name in hashes:
+            for name in spec["files"]:
                 (snapshot / name).symlink_to((directory / name).resolve())
-        yield {**os.environ, "HF_HOME": home, "ANNO_NO_DOWNLOADS": "1",
+        hub = str(Path(home) / "hub")
+        yield {**os.environ, "HF_HOME": home, "HF_HUB_CACHE": hub, "ANNO_CONFIG_DIR": home,
+               "HUGGINGFACE_HUB_CACHE": hub, "ANNO_NO_DOWNLOADS": "1",
                "HF_HUB_OFFLINE": "1", "TOKENIZERS_PARALLELISM": "false"}
 
 
@@ -61,6 +69,28 @@ def observe(worker, texts, bert, env, timeout=180, *, fallback=False):
     return rows
 
 
+def extract_with_explained_stack(cli, text, env, expected_layers):
+    """Compare offline preflight, actual provenance, and independently expected layers."""
+    plan = json.loads(subprocess.check_output(
+        [cli.resolve(), "models", "explain", "extract", "--json"],
+        env=env, text=True, timeout=30))
+    if plan["planned_first_attempt"] != "stacked":
+        raise ValueError(f"Expected ordinary extraction to select stacked: {plan}")
+    planned = [layer["model"] for layer in plan["stacked_layers"] if layer["eligible"]]
+    # The CLI selector for the regex backend is named pattern.
+    layers = ["regex" if name == "pattern" else name for name in planned]
+    if layers != expected_layers:
+        raise ValueError(f"Preflight proposed {layers}, expected {expected_layers}")
+
+    record = json.loads(subprocess.check_output(
+        [cli.resolve(), "extract", "--quiet", "--format", "json", "--text", text],
+        env=env, text=True, timeout=180))
+    runtime = record["provenance"]["runtime_model"]
+    if runtime != "stacked(" + "+".join(layers) + ")":
+        raise ValueError(f"Default CLI selected {runtime}, preflight proposed {layers}")
+    return record
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--worker", type=Path, required=True)
@@ -78,33 +108,44 @@ def main():
         ["git", "-C", Path(__file__).parent, "rev-parse", "HEAD"], text=True).strip(),
         "worker_sha256": digest(args.worker), "cli_sha256": digest(args.cli), "ort_sha256": ORT_SHA256,
         "nuner": CHECKPOINT, "bert": BERT_CHECKPOINT, "runs": {}}
+    with TemporaryDirectory(prefix="anno-empty-stack-") as home:
+        hub = str(Path(home) / "hub")
+        env = {**os.environ, "HF_HOME": home, "HF_HUB_CACHE": hub, "HUGGINGFACE_HUB_CACHE": hub,
+               "ANNO_CONFIG_DIR": home, "ANNO_NO_DOWNLOADS": "1", "HF_HUB_OFFLINE": "1"}
+        extract_with_explained_stack(args.cli, cases[0]["text"], env, ["regex", "heuristic"])
     for bert in (False, True):
         name = "with_bert" if bert else "without_bert"
         with offline_stack(args.models, bert=bert, fetch=args.fetch) as env:
             rows = observe(args.worker, [c["text"] for c in cases], bert, env)
-            for case, row in zip(cases, rows, strict=True):
-                if row["ran"] != case["nuner_ran"] or sorted(row["spans"]) != sorted(case["spans"]):
-                    raise ValueError(f"Default stack differs for {name}: {row}")
             fallback_rows = observe(args.worker, [c["text"] for c in cases], bert, env, fallback=True)
-            for row, opt_in in zip(rows, fallback_rows, strict=True):
-                if opt_in["ran"] != (row["ran"] or not bert):
+            for case, row, opt_in in zip(cases, rows, fallback_rows, strict=True):
+                stock_spans = case["spans"] if bert else case.get("without_bert_stock_spans", case["spans"])
+                if row["ran"] != case["nuner_ran"] or sorted(row["spans"]) != sorted(stock_spans):
+                    raise ValueError(f"Default stack differs for {name}: {row}")
+                if opt_in["ran"] != (case["nuner_ran"] or not bert):
                     raise ValueError(f"Unexpected NuNER fallback decision for {name}: {opt_in}")
-                if opt_in["ran"] == row["ran"] and opt_in["spans"] != row["spans"]:
-                    raise ValueError(f"NuNER fallback changed an identically routed input: {opt_in}")
+                if sorted(opt_in["spans"]) != sorted(case["spans"]):
+                    raise ValueError(f"Unexpected NuNER fallback spans for {name}: {opt_in}")
             # Exercise the ordinary CLI entry point as well as the detailed layer observer.
             case = cases[0]
-            command = [args.cli.resolve(), "extract", "--quiet", "--format", "json", "--text", case["text"]]
-            record = json.loads(subprocess.check_output(command, env=env, text=True, timeout=180))
-            runtime = "stacked(" + "+".join(layer for layer, _ in rows[0]["layers"]) + ")"
-            if record["provenance"]["runtime_model"] != runtime:
-                raise ValueError(f"Default CLI runtime differs from the layer observer: {runtime}")
+            record = extract_with_explained_stack(
+                args.cli, case["text"], env, [layer for layer, _ in rows[0]["layers"]])
+            runtime = record["provenance"]["runtime_model"]
+            if not bert:
+                # NuNER works in this cache, but an explicit BERT request must fail.
+                explicit = subprocess.run(
+                    [args.cli.resolve(), "extract", "--model", "bert-onnx", "--format", "json",
+                     "--text", case["text"]], env={**env, "BERT_ONNX_MODEL_PATH": BERT_CHECKPOINT.split("@")[0]},
+                    capture_output=True, text=True, timeout=180)
+                if explicit.returncode == 0 or BERT_CHECKPOINT.split("@")[0] not in explicit.stderr:
+                    raise ValueError("Missing explicit BERT checkpoint silently fell back or lacked a diagnosis")
             spans = []
             for entity in record["entities"]:
                 start, end = entity["start"], entity["end"]
                 if not 0 <= start < end <= len(case["text"]) or case["text"][start:end] != entity["text"]:
                     raise ValueError(f"CLI surface and character offsets disagree: {entity}")
                 spans.append([start, end, entity["type"]])
-            if sorted(spans) != sorted(case["spans"]):
+            if sorted(spans) != sorted(rows[0]["spans"]):
                 raise ValueError(f"Default CLI spans differ for {name}: {spans}")
 
         if args.aggregate:

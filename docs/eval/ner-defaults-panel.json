@@ -1,0 +1,342 @@
+{
+  "checkpoints": {
+    "otter-cross": "whoisjones/otter-cross-mmbert@8729188e4f5fc7948d0e9dfd7d7e6d36c2e7270d",
+    "otter-bi": "whoisjones/otter-bi-mmbert@53e10a09bc71a2e45980a7a257233a28305a5777",
+    "glinerel-72m": "VAGOsolutions/SauerkrautLM-GLiNEREL-72m@34c024bb2ea85326526f6c5d150b9afe8bbe4808",
+    "gliner": "onnx-community/gliner_small-v2.1@8142fb00740ccea973e64b1272949ff48653df5e",
+    "bert-onnx": "protectai/bert-base-NER-onnx@84d28ab2bc28401b4353b26033eb043c8c8a0739",
+    "nuner": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9"
+  },
+  "enrollment": {
+    "music": {
+      "documents": 20,
+      "gold": 141,
+      "ordered_text_sha256": "eb6df4115c1da1c144fa6e728393d2d70ca0706864028ce56f46b23a565bba05",
+      "source_sha256": "c66e345f959ac65593f76c6b1bd8c6d75f2a6f0bc197389b2e6700d101fd094c"
+    },
+    "politics": {
+      "documents": 20,
+      "gold": 137,
+      "ordered_text_sha256": "e1a220f45309a8549fac6f381c14d88649eb8a6c8e9b2070b1ff5e9eaebb16fe",
+      "source_sha256": "05cadc5e129d394f7f92b4a052cf4b6ea4c60878d32a833e500cf046c297455f"
+    },
+    "en": {
+      "documents": 20,
+      "gold": 36,
+      "ordered_text_sha256": "486bdca269cc2518dda2064298e0782a5246ec6102bc558cff0b8b53150bc4c5",
+      "source_sha256": "f89c5544643ec7223ca80c02ac4b50bdc3dab980f2e50d77ca8cae93d86e3428"
+    },
+    "ru": {
+      "documents": 20,
+      "gold": 26,
+      "ordered_text_sha256": "c3b3cd23c5c6d5b55684a8b5df88808565d35eabff8230dea9282d8465c3860a",
+      "source_sha256": "5beb14bfb0b53ef50a644e9879001ecf936a07b54309920eefefaaadbc715257"
+    },
+    "news": {
+      "documents": 128,
+      "gold": 189,
+      "ordered_text_sha256": "b7c5992b4c6860dcc1fb477133f543db84a6ccab29831c63b7faf5ba39553549",
+      "source_sha256": "18d9d738defc506ebc5d6748cb580245327ef5c4357b026d7d9ba7c6e55fe841"
+    }
+  },
+  "arms": {
+    "otter-cross": {
+      "layers": [
+        "otter-cross"
+      ],
+      "prompt_threshold": 0.5,
+      "layer_outcomes": {},
+      "out_of_schema_predictions": {},
+      "performance": {
+        "cold_ready_s": 18.134,
+        "cold_first_result_s": 18.872,
+        "warm_median_ms": 480.45,
+        "warm_p95_ms": 933.03,
+        "peak_tree_rss_mib": 1245.8
+      },
+      "cells": {
+        "music": {
+          "tp": 81,
+          "fp": 15,
+          "fn": 60,
+          "f1": 0.6835443037974683
+        },
+        "politics": {
+          "tp": 92,
+          "fp": 18,
+          "fn": 45,
+          "f1": 0.7449392712550608
+        },
+        "en": {
+          "tp": 30,
+          "fp": 14,
+          "fn": 6,
+          "f1": 0.75
+        },
+        "ru": {
+          "tp": 9,
+          "fp": 7,
+          "fn": 17,
+          "f1": 0.42857142857142855
+        }
+      },
+      "overall": {
+        "tp": 212,
+        "fp": 54,
+        "fn": 128,
+        "f1": 0.6996699669966997
+      },
+      "outside_person_organization_location": {
+        "tp": 124,
+        "fp": 29,
+        "fn": 107,
+        "f1": 0.6458333333333334
+      }
+    },
+    "glinerel-72m": {
+      "layers": [
+        "glinerel-72m"
+      ],
+      "prompt_threshold": 0.5,
+      "layer_outcomes": {},
+      "out_of_schema_predictions": {},
+      "performance": {
+        "cold_ready_s": 4.554,
+        "cold_first_result_s": 4.665,
+        "warm_median_ms": 137.96,
+        "warm_p95_ms": 363.28,
+        "peak_tree_rss_mib": 695.1
+      },
+      "cells": {
+        "music": {
+          "tp": 62,
+          "fp": 38,
+          "fn": 79,
+          "f1": 0.5145228215767634
+        },
+        "politics": {
+          "tp": 89,
+          "fp": 24,
+          "fn": 48,
+          "f1": 0.712
+        },
+        "en": {
+          "tp": 25,
+          "fp": 21,
+          "fn": 11,
+          "f1": 0.6097560975609756
+        },
+        "ru": {
+          "tp": 3,
+          "fp": 8,
+          "fn": 23,
+          "f1": 0.16216216216216217
+        }
+      },
+      "overall": {
+        "tp": 179,
+        "fp": 91,
+        "fn": 161,
+        "f1": 0.5868852459016394
+      },
+      "outside_person_organization_location": {
+        "tp": 96,
+        "fp": 52,
+        "fn": 135,
+        "f1": 0.5065963060686016
+      }
+    },
+    "otter-bi": {
+      "layers": [
+        "otter-bi"
+      ],
+      "prompt_threshold": 0.2,
+      "layer_outcomes": {},
+      "out_of_schema_predictions": {},
+      "performance": {
+        "cold_ready_s": 21.19,
+        "cold_first_result_s": 21.751,
+        "warm_median_ms": 368.92,
+        "warm_p95_ms": 842.96,
+        "peak_tree_rss_mib": 1615.2
+      },
+      "cells": {
+        "music": {
+          "tp": 88,
+          "fp": 29,
+          "fn": 53,
+          "f1": 0.6821705426356589
+        },
+        "politics": {
+          "tp": 71,
+          "fp": 23,
+          "fn": 66,
+          "f1": 0.6147186147186147
+        },
+        "en": {
+          "tp": 19,
+          "fp": 15,
+          "fn": 17,
+          "f1": 0.5428571428571428
+        },
+        "ru": {
+          "tp": 13,
+          "fp": 11,
+          "fn": 13,
+          "f1": 0.52
+        }
+      },
+      "overall": {
+        "tp": 191,
+        "fp": 78,
+        "fn": 149,
+        "f1": 0.6272577996715928
+      },
+      "outside_person_organization_location": {
+        "tp": 136,
+        "fp": 60,
+        "fn": 95,
+        "f1": 0.6370023419203747
+      }
+    },
+    "gliner": {
+      "layers": [
+        "gliner"
+      ],
+      "prompt_threshold": 0.5,
+      "layer_outcomes": {},
+      "out_of_schema_predictions": {},
+      "performance": {
+        "cold_ready_s": 2.08,
+        "cold_first_result_s": 2.234,
+        "warm_median_ms": 266.41,
+        "warm_p95_ms": 365.08,
+        "peak_tree_rss_mib": 992.8
+      },
+      "cells": {
+        "music": {
+          "tp": 91,
+          "fp": 42,
+          "fn": 50,
+          "f1": 0.6642335766423357
+        },
+        "politics": {
+          "tp": 87,
+          "fp": 45,
+          "fn": 50,
+          "f1": 0.6468401486988847
+        },
+        "en": {
+          "tp": 30,
+          "fp": 28,
+          "fn": 6,
+          "f1": 0.6382978723404256
+        },
+        "ru": {
+          "tp": 8,
+          "fp": 23,
+          "fn": 18,
+          "f1": 0.2807017543859649
+        }
+      },
+      "overall": {
+        "tp": 216,
+        "fp": 138,
+        "fn": 124,
+        "f1": 0.622478386167147
+      },
+      "outside_person_organization_location": {
+        "tp": 128,
+        "fp": 96,
+        "fn": 103,
+        "f1": 0.5626373626373626
+      }
+    },
+    "stacked": {
+      "layers": [
+        "bert-onnx",
+        "nuner",
+        "regex",
+        "heuristic"
+      ],
+      "prompt_threshold": null,
+      "layer_outcomes": {
+        "bert-onnx:ran": 128,
+        "nuner:ran": 90,
+        "regex:ran": 128,
+        "heuristic:ran": 128,
+        "nuner:skipped": 38
+      },
+      "performance": {
+        "cold_ready_s": 8.053,
+        "cold_first_result_s": 9.07,
+        "warm_median_ms": 1116.59,
+        "warm_p95_ms": 1801.0,
+        "peak_tree_rss_mib": 3612.2
+      },
+      "cells": {
+        "news": {
+          "tp": 171,
+          "fp": 65,
+          "fn": 18,
+          "f1": 0.8047058823529412
+        }
+      },
+      "overall": {
+        "tp": 171,
+        "fp": 65,
+        "fn": 18,
+        "f1": 0.8047058823529412
+      }
+    },
+    "bert-onnx": {
+      "layers": [
+        "bert-onnx"
+      ],
+      "prompt_threshold": null,
+      "layer_outcomes": {},
+      "performance": {
+        "cold_ready_s": 1.833,
+        "cold_first_result_s": 1.98,
+        "warm_median_ms": 173.15,
+        "warm_p95_ms": 816.74,
+        "peak_tree_rss_mib": 569.9
+      },
+      "cells": {
+        "news": {
+          "tp": 174,
+          "fp": 32,
+          "fn": 15,
+          "f1": 0.8810126582278481
+        }
+      },
+      "overall": {
+        "tp": 174,
+        "fp": 32,
+        "fn": 15,
+        "f1": 0.8810126582278481
+      }
+    }
+  },
+  "cpu_affinity": [
+    0
+  ],
+  "paired_f1_difference_95pct": {
+    "otter-cross minus glinerel-72m": [
+      0.05821,
+      0.17398
+    ],
+    "otter-cross minus otter-bi": [
+      -0.00348,
+      0.15803
+    ],
+    "otter-cross minus gliner": [
+      0.00568,
+      0.14401
+    ],
+    "stacked minus bert-onnx": [
+      -0.12199,
+      -0.04071
+    ]
+  }
+}

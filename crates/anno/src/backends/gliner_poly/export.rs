@@ -15,11 +15,21 @@ enum LabelInput {
 #[derive(Deserialize)]
 pub(super) struct Export {
     schema_version: u32,
+    #[serde(default)]
+    pub(super) quantized: bool,
     label_input: LabelInput,
     external_data: Vec<String>,
 }
 
 impl Export {
+    pub(super) fn graphs(quantized: bool) -> (&'static str, &'static str) {
+        if quantized {
+            ("model_quantized.onnx", "label_encoder_quantized.onnx")
+        } else {
+            ("model.onnx", "label_encoder.onnx")
+        }
+    }
+
     pub(super) fn split(&self) -> bool {
         matches!(self.label_input, LabelInput::Embeddings)
     }
@@ -41,12 +51,16 @@ impl Export {
         }
         let export: Self = serde_json::from_slice(&bytes)
             .map_err(|e| Error::Retrieval(format!("Invalid {FILE}: {e}")))?;
-        if export.schema_version != 1 {
+        if !matches!(
+            (export.schema_version, export.quantized),
+            (1, false) | (2, true)
+        ) {
             return Err(Error::Retrieval(format!("Unknown {FILE} schema version")));
         }
-        let mut required = vec!["model.onnx", "tokenizer.json", "label_tokenizer.json"];
+        let (model, encoder) = Self::graphs(export.quantized);
+        let mut required = vec![model, "tokenizer.json", "label_tokenizer.json"];
         if export.split() {
-            required.push("label_encoder.onnx");
+            required.push(encoder);
         }
         required.extend(export.external_data.iter().map(String::as_str));
         for name in required {
@@ -144,6 +158,43 @@ mod tests {
                 .text,
             "John   Smith"
         );
+    }
+
+    #[test]
+    fn quantized_inventory_requires_and_loads_both_selected_graphs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/bughunt7_data");
+        let assets = fixtures.join("gliner_poly_split");
+        let tokenizer =
+            fixtures.join("hf_home/hub/models--bh7--gliner-span/snapshots/fixture/tokenizer.json");
+        for file in ["tokenizer.json", "label_tokenizer.json"] {
+            fs::copy(&tokenizer, dir.join(file)).unwrap();
+        }
+        for file in ["model.onnx", "label_encoder.onnx"] {
+            fs::write(dir.join(file), b"other precision").unwrap();
+        }
+        fs::write(dir.join(FILE), r#"{"schema_version":2,"quantized":true,"label_input":"embeddings","external_data":[]}"#).unwrap();
+        fs::copy(assets.join("model.onnx"), dir.join("model_quantized.onnx")).unwrap();
+        assert!(!Export::ready(dir));
+        fs::copy(
+            assets.join("label_encoder.onnx"),
+            dir.join("label_encoder_quantized.onnx"),
+        )
+        .unwrap();
+        assert!(GLiNERPoly::from_dir(dir).unwrap().is_quantized);
+
+        // Re-publishing FP32 must ignore leftover INT8 sidecars.
+        fs::write(
+            dir.join(FILE),
+            r#"{"schema_version":1,"label_input":"embeddings","external_data":[]}"#,
+        )
+        .unwrap();
+        assert!(GLiNERPoly::from_dir(dir).is_err());
+        for file in ["model.onnx", "label_encoder.onnx"] {
+            fs::copy(assets.join(file), dir.join(file)).unwrap();
+        }
+        assert!(!GLiNERPoly::from_dir(dir).unwrap().is_quantized);
     }
 
     #[test]

@@ -218,35 +218,7 @@ fn continues_bio_entity(
 }
 
 #[cfg(feature = "onnx-local")]
-fn local_model_dir(model_name: &str) -> Result<Option<&std::path::Path>> {
-    use std::{ffi::OsStr, io::ErrorKind, path::Path};
-
-    let path = Path::new(model_name);
-    match path.metadata() {
-        Ok(meta) if meta.is_dir() => Ok(Some(path)),
-        Ok(_) => Err(Error::Retrieval(format!(
-            "Model path is not a directory: {model_name}"
-        ))),
-        Err(error) => {
-            // Only a bare name or owner/name can refer to a Hub repository.
-            // Keep explicit paths local even when their directory is missing.
-            let mut parts = model_name.split('/');
-            let hub_shape = parts.clone().count() <= 2
-                && !model_name.contains(['\\', ':'])
-                && parts.all(|part| Path::new(part).file_name() == Some(OsStr::new(part)));
-            if hub_shape
-                && matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
-                && !path.is_symlink()
-            {
-                Ok(None)
-            } else {
-                Err(Error::Retrieval(format!(
-                    "Cannot open model directory {model_name}: {error}"
-                )))
-            }
-        }
-    }
-}
+use crate::backends::hf_loader::local_model_dir;
 
 #[cfg(feature = "onnx-local")]
 impl BertNEROnnx {
@@ -255,9 +227,11 @@ impl BertNEROnnx {
     /// local exports support the built-in CoNLL label map when it is absent.
     pub fn model_files_available(model_name: &str) -> bool {
         use crate::backends::hf_loader;
-        if !hf_loader::no_downloads() {
-            return true;
-        }
+        !hf_loader::no_downloads() || Self::cached_assets_available(model_name)
+    }
+
+    /// Check the local export or cache without loading weights or allowing a download.
+    pub fn cached_assets_available(model_name: &str) -> bool {
         let quantized = BertNERConfig::default().prefer_quantized;
         match local_model_dir(model_name) {
             Ok(Some(dir)) => {
@@ -265,7 +239,9 @@ impl BertNEROnnx {
                     && (dir.join("model.onnx").is_file()
                         || quantized && dir.join("model_quantized.onnx").is_file())
             }
-            Ok(None) => hf_loader::hub_onnx_files_available(model_name, quantized, true),
+            Ok(None) => {
+                crate::backends::hf_loader::cached_hub_onnx_files(model_name, quantized, true)
+            }
             Err(_) => false,
         }
     }
@@ -629,6 +605,21 @@ impl BertNEROnnx {
             EntityType::custom("misc", EntityCategory::Misc),
         );
         map
+    }
+
+    /// Resolve a checkpoint tag using the same type and spelling for inference and discovery.
+    fn decode_tag(&self, label: &str) -> (&'static str, EntityType) {
+        let (bio, name) = if let Some(name) = label.strip_prefix("I-") {
+            ("I", name)
+        } else {
+            ("B", label.strip_prefix("B-").unwrap_or(label))
+        };
+        let ty = self
+            .label_to_entity_type
+            .get(label)
+            .cloned()
+            .unwrap_or_else(|| EntityType::custom(name, EntityCategory::Misc));
+        (bio, ty)
     }
 
     /// Extract entities from text using BERT NER.
@@ -1443,21 +1434,7 @@ impl BertNEROnnx {
                 continue;
             }
 
-            // Parse BIO tag
-            let (bio, entity_label) = if label.starts_with("B-") {
-                ("B", label[2..].to_string())
-            } else if label.starts_with("I-") {
-                ("I", label[2..].to_string())
-            } else {
-                ("B", label.clone())
-            };
-
-            let entity_type = self
-                .label_to_entity_type
-                .get(&format!("B-{}", entity_label))
-                .or_else(|| self.label_to_entity_type.get(&entity_label))
-                .cloned()
-                .unwrap_or_else(|| EntityType::custom(entity_label.clone(), EntityCategory::Misc));
+            let (bio, entity_type) = self.decode_tag(&label);
 
             match bio {
                 "B" => {
@@ -1535,12 +1512,18 @@ impl crate::Model for BertNEROnnx {
     }
 
     fn supported_types(&self) -> Vec<EntityType> {
-        vec![
-            EntityType::Person,
-            EntityType::Organization,
-            EntityType::Location,
-            EntityType::custom("MISC", EntityCategory::Misc),
-        ]
+        let mut tags: Vec<_> = self.id_to_label.iter().collect();
+        tags.sort_unstable_by_key(|(id, _)| *id);
+        let mut types = Vec::new();
+        for (_, tag) in tags {
+            if tag != "O" {
+                let (_, ty) = self.decode_tag(tag);
+                if !types.contains(&ty) {
+                    types.push(ty);
+                }
+            }
+        }
+        types
     }
 
     fn is_available(&self) -> bool {
@@ -1552,7 +1535,7 @@ impl crate::Model for BertNEROnnx {
     }
 
     fn description(&self) -> &'static str {
-        "BERT-based NER using ONNX Runtime (PER/ORG/LOC/MISC)"
+        "BERT token classification using ONNX Runtime and the checkpoint’s labels"
     }
 
     fn version(&self) -> String {
