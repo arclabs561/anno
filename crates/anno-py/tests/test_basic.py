@@ -242,19 +242,30 @@ def test_cached_model_extractors_are_repeatable(monkeypatch, backend, kwargs):
     ]
 
 
-def test_cached_auto_matches_both_python_defaults(monkeypatch):
+def test_cached_auto_matches_both_python_defaults(monkeypatch, tmp_path):
     if not anno_py.__onnx_enabled__ or os.environ.get("ANNO_PY_TEST_MODELS") != "1":
         pytest.skip("requires an ONNX wheel and cached general NER weights")
     monkeypatch.setenv("ANNO_NO_DOWNLOADS", "1")
+    bert_dir = os.environ.get("ANNO_PY_TEST_BERT_DIR")
+    if bert_dir:
+        # Expose the existing replay download in the layout used by Rust's auto selector.
+        repo = tmp_path / "models--protectai--bert-base-NER-onnx"
+        (repo / "refs").mkdir(parents=True)
+        (repo / "refs" / "main").write_text("replay")
+        (repo / "snapshots").mkdir()
+        (repo / "snapshots" / "replay").symlink_to(Path(bert_dir).resolve(strict=True), target_is_directory=True)
+        monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path))
     text = "🌍 Barack Obama visited Paris."
 
     def spans(extract):
         entities = extract(text)
         assert entities
         assert all(text[e.start:e.end] == e.text for e in entities)
-        return [(e.start, e.end, e.label, e.source) for e in entities]
+        return [(e.start, e.end, e.label, e.confidence, e.source) for e in entities]
 
     expected = spans(anno_py.Extractor(backend="auto").extract)
+    if bert_dir:
+        assert expected == spans(anno_py.Extractor(backend="bert", model=Path(bert_dir)).extract)
     assert spans(anno_py.Extractor().extract) == expected
     assert spans(anno_py.extract) == spans(anno_py.extract) == expected
 
