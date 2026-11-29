@@ -19,7 +19,7 @@ def metrics(tp, fp, fn):
     }
 
 
-def extract(binary, export, labels, text):
+def extract(binary, export, precision, labels, text):
     result = subprocess.run(
         [binary, "extract", "--model", "gliner-poly", "--format", "json",
          "--extract-types", ",".join(labels), "--threshold", "0.5", "--text", text],
@@ -31,6 +31,9 @@ def extract(binary, export, labels, text):
     provenance = row["provenance"]
     if provenance["runtime_model"] != "gliner_poly" or provenance["checkpoint"] != str(export):
         raise ValueError("Unexpected GLiNER Bi producer or checkpoint")
+    version = f"gliner-poly-{export}-" + ("q" if precision == "int8" else "fp32")
+    if provenance.get("runtime_model_version") != version:
+        raise ValueError(f"Loaded model version differs from {version}")
     if row["source_map"]["analyzed_sha256"] != hashlib.sha256(text.encode()).hexdigest():
         raise ValueError("Predictions belong to a different input")
     predictions = set()
@@ -48,19 +51,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("binary", "export", "data-dir", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--precision", choices=("fp32", "int8"), default="fp32")
     parser.add_argument("--fetch", action="store_true", help="retrieve missing pinned test files")
     args = parser.parse_args()
     args.data_dir.mkdir(parents=True, exist_ok=True)
     export = args.export.resolve(strict=True)
     inventory = json.loads((export / "anno_poly_export.json").read_text())
     config = json.loads((export / "gliner_config.json").read_text())
-    if (inventory.get("quantized") or inventory["label_input"] != "embeddings"
+    int8 = args.precision == "int8"
+    if (inventory.get("quantized", False) is not int8 or inventory["schema_version"] != (2 if int8 else 1)
+            or inventory["label_input"] != "embeddings"
             or config["max_width"] != 12):
-        raise ValueError("Expected a width-12 FP32 split export")
-    files = ("gliner_config.json", "anno_poly_export.json", "model.onnx", "label_encoder.onnx",
+        raise ValueError(f"Expected a width-12 {args.precision} split export")
+    suffix = "_quantized.onnx" if int8 else ".onnx"
+    files = ("gliner_config.json", "anno_poly_export.json", "model" + suffix, "label_encoder" + suffix,
              "tokenizer.json", "label_tokenizer.json", *inventory["external_data"])
     report = {
-        "dataset": "CrossNER", "dataset_revision": CROSS_REV, "threshold": 0.5,
+        "precision": args.precision, "dataset": "CrossNER", "dataset_revision": CROSS_REV, "threshold": 0.5,
         "binary_sha256": file_sha(args.binary), "export_sha256": {f: file_sha(export / f) for f in files},
         "panels": {},
     }
@@ -71,7 +78,7 @@ def main():
         counts = [0, 0, 0]
         for _, index, text, gold in panel:
             signature.update(json.dumps([index, text, sorted(gold)], separators=(",", ":")).encode() + b"\n")
-            predicted = extract(args.binary.resolve(), export, LABELS[cell], text)
+            predicted = extract(args.binary.resolve(), export, args.precision, LABELS[cell], text)
             for i, spans in enumerate((gold & predicted, predicted - gold, gold - predicted)):
                 counts[i] += len(spans)
         report["panels"][cell] = {
