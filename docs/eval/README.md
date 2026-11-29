@@ -25,6 +25,7 @@ For the next CrossRE change, prioritize predicate scoring. Even a perfect select
 
 | If you are investigating | Read the notes | Inspect the recorded result |
 |---|---|---|
+| Which split-encoder GLiNER Bi checkpoint and precision to use | [Eight configurations on the same 40 CrossNER inputs](ner-defaults-panel.md#split-encoder-gliner-bi-on-crossner) · [Edge on 100 WikiGold sentences](ner-defaults-panel.md#edge-on-wikigold) | [Counts and model fingerprints](gliner-bi-crossner.json) · [WikiGold receipt](gliner-edge-wikigold.json) |
 | Entity recognition across languages and text lengths | [NER panels and replay](ner-language-length.md) | [Counts by model and panel](ner-language-length.json) |
 | Whether an Anno release recovers unfamiliar names | [Native WNUT-17 release comparison](../DOMAIN_QA.md#compare-native-anno-on-unfamiliar-names) | [Heuristic counts](wnut-native-comparison.json) · [Offline default-stack counts](wnut-stacked-comparison.json) |
 | When the default stack should pay for a skipped NuNER call | [Exact names, extra predictions and latency with BERT present or absent](nuner-fallback-routing.md) | [Paired native routing counts and timings](nuner-fallback-routing.json) |

@@ -174,7 +174,9 @@ For a change to a partially passing backend, add `--baseline-predictions old.jso
 
 ## What runs in GitHub Actions
 
-The native checkpoint replay runs BERT-large, ModernBERT, NuNER Zero-span INT8, and GLiNER2.5 through `anno extract` using hashed artifacts. Seven CPU cases check source offsets and labels. Four also compare GLiNER2.5 scores with upstream probabilities. The receipt records the actual binary and runtime hashes. [Reproduction instructions](../scripts/qa/checkpoint_replay/README.md)
+The native checkpoint replay runs six checkpoints through `anno extract` using verified local assets. Eleven CPU cases check source offsets and labels, including three French MasqueNER cases and one multilingual GLiNER2-PII checkpoint case. Four GLiNER2.5 cases also compare scores with upstream probabilities. The receipt records the actual binary and runtime hashes. [Case manifest](../scripts/qa/checkpoint_replay/models.json) · [Reproduction instructions](../scripts/qa/checkpoint_replay/README.md)
+
+The separate GLiNER Bi workflow checks native split-graph inference in FP32 and INT8, then scores each precision against the same 40 CrossNER sentences. Its smoke and labeled artifacts contain JSON receipts. The checked-in evaluation preserves the results for all eight measured model/precision configurations, including the local Edge run. [Workflow](../.github/workflows/gliner-bi-large.yml) · [Exact-match results and replay](eval/ner-defaults-panel.md#split-encoder-gliner-bi-on-crossner)
 
 The required Ubuntu CLI integration job runs against local fixtures, including public-source excerpts. The additional eval-feature job exercises the loopback HTTP cases. The Python QA job tests the harness itself with fixed inputs. A separate path-filtered benchmark fetches checksum-pinned WikiGold and records corpus scores. The full 457-date NASA replay is an explicit command. Fuzzing is available locally, and a maintainer can launch the bounded mutation job from a matching branch. [CI workflow](../.github/workflows/ci.yml) · [WikiGold benchmark](../.github/workflows/bench-extraction.yml) · [Fuzz target](../fuzz/README.md)
 
