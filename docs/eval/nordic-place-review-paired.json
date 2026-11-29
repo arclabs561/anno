@@ -1,9 +1,54 @@
 {
   "schema": "anno.paired/v1",
-  "title": "Which MASSIVE place matches change within 200 reviews?",
+  "title": "MASSIVE place matches within 200 reviews",
   "unit": "requests",
   "baseline": "NuNER by confidence",
-  "candidate": "Mix chosen on Norwegian validation · target 50 reviews of unfamiliar spellings",
+  "candidate": "Mix chosen on Norwegian validation · target 50 reviews for spellings absent from marked training places",
+  "overview": {
+    "title": "Held-out tests · 2,974 shared prompts",
+    "columns": [
+      "All marked places",
+      "Unfamiliar places"
+    ],
+    "rows": [
+      {
+        "label": "Danish",
+        "cells": [
+          {
+            "cohorts": [
+              "Danish · unfamiliar spellings",
+              "Danish · familiar spellings"
+            ],
+            "reference": 282
+          },
+          {
+            "cohorts": [
+              "Danish · unfamiliar spellings"
+            ],
+            "reference": 73
+          }
+        ]
+      },
+      {
+        "label": "Swedish",
+        "cells": [
+          {
+            "cohorts": [
+              "Swedish · unfamiliar spellings",
+              "Swedish · familiar spellings"
+            ],
+            "reference": 280
+          },
+          {
+            "cohorts": [
+              "Swedish · unfamiliar spellings"
+            ],
+            "reference": 83
+          }
+        ]
+      }
+    ]
+  },
   "rows": [
     {
       "label": "Danish · unfamiliar spellings",

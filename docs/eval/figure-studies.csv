@@ -15,6 +15,7 @@ norne-test-errors,NorNE,docs/eval/norne-source-replay.md,
 norwegian-lowercase-tradeoff,MASSIVE,docs/eval/norwegian-lowercase-places.md,
 norwegian-routing-paired,MASSIVE|NorSynthClinical-PHI,docs/eval/norwegian-lowercase-places.md#should-a-dictionary-match-skip-the-neural-call,
 nuner-misc-prompt-paired,WikiGold|Wnut17,docs/eval/wikigold-nuner-routing.md#does-a-fourth-prompt-recover-misc,
+place-boundary-review-paired,MitRestaurant|ATISFlightBooking|MASSIVE,docs/eval/place-boundary-review.md,
 vira-majority-paired,ViraDialogActsLive,docs/EVALUATION_SAMPLING.md#classify-vira-dialog-acts,
 wikigold-entity-errors,WikiGold,docs/eval/wikigold-nuner-routing.md#which-types-benefit,f099f63943359674cef9a42a86d28ebe21506747da47622212a1f317e7b608a3
 wikigold-routing-paired,WikiGold|Wnut17,docs/eval/wikigold-nuner-routing.md,

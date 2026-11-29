@@ -1,4 +1,4 @@
-use super::{Paired, PairedRow};
+use super::{overview::Table, Paired, PairedRow};
 use crate::viz::{escape, integer, lines, wrap};
 use std::fmt::Write;
 
@@ -210,6 +210,10 @@ impl Paired {
     /// Render a narrow, directly labeled vector chart. Counts stay on the
     /// original cohort scale and every row has an accessible text description.
     pub fn render_svg(&self) -> Result<String, String> {
+        self.svg_with_overview(None)
+    }
+
+    pub(super) fn svg_with_overview(&self, overview: Option<&Table<'_>>) -> Result<String, String> {
         self.validate()?;
         let bound = self.bound();
         let mut body = String::new();
@@ -226,6 +230,15 @@ impl Paired {
             20,
             "scope",
         );
+        let mut description = format!(
+            "Baseline {} compared with candidate {} on the same inputs. Total suggestions include exact and unmatched predictions.",
+            self.baseline, self.candidate
+        );
+        if let Some(overview) = overview {
+            y += 8;
+            overview.svg(&mut body, &mut description, &mut y);
+            y += 10;
+        }
         let limit = decimal(bound);
         paragraph(
             &mut body,
@@ -252,10 +265,6 @@ impl Paired {
                 "scope",
             );
         }
-        let mut description = format!(
-            "Baseline {} compared with candidate {} on the same inputs. Total suggestions include exact and unmatched predictions.",
-            self.baseline, self.candidate
-        );
         for row in &self.rows {
             writeln!(body, r##"<path d="M18 {y}H502" stroke="#bdcec9"/>"##).unwrap();
             y += 25;
@@ -358,9 +367,19 @@ impl Paired {
     /// Render a standalone HTML comparison with semantic tables and text that
     /// reflows on narrow screens. No scripts, network or web fonts are required.
     pub fn render_html(&self) -> Result<String, String> {
+        self.html_with_overview(None)
+    }
+
+    pub(super) fn html_with_overview(
+        &self,
+        overview: Option<&Table<'_>>,
+    ) -> Result<String, String> {
         self.validate()?;
         let bound = self.bound();
         let mut cards = String::new();
+        if let Some(overview) = overview {
+            overview.html(&mut cards);
+        }
         for row in &self.rows {
             write!(
                 cards,

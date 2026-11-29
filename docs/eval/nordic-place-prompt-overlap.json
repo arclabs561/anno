@@ -38,7 +38,25 @@
       },
       "full_panel_decision_sha256": "3efaffb2ea4fcc0637c0b7eec4764b440c811d3aee5161a4ae7c29502c27a220",
       "gained_unfamiliar_slots": 5,
-      "prompts_with_a_gain": 5
+      "prompts_with_a_gain": 5,
+      "unfamiliar_spelling_yield": {
+        "distinct_marked_spellings": 71,
+        "gained_occurrences_with_baseline_spelling": 0,
+        "locked_mix": {
+          "correct_occurrences": 26,
+          "distinct_spellings": 26,
+          "spellings_matched_more_than_once": 0
+        },
+        "marked_occurrences": 73,
+        "pure_neural": {
+          "correct_occurrences": 21,
+          "distinct_spellings": 21,
+          "spellings_matched_more_than_once": 0
+        },
+        "spellings_gained": 5,
+        "spellings_lost": 0,
+        "spellings_retained": 21
+      }
     },
     "sv-SE": {
       "arms": {
@@ -77,7 +95,25 @@
       },
       "full_panel_decision_sha256": "74800d3557cf38e142059c49b19caf825c6ba933c3859a29cbef7d5772ec21ab",
       "gained_unfamiliar_slots": 5,
-      "prompts_with_a_gain": 5
+      "prompts_with_a_gain": 5,
+      "unfamiliar_spelling_yield": {
+        "distinct_marked_spellings": 82,
+        "gained_occurrences_with_baseline_spelling": 0,
+        "locked_mix": {
+          "correct_occurrences": 28,
+          "distinct_spellings": 27,
+          "spellings_matched_more_than_once": 1
+        },
+        "marked_occurrences": 83,
+        "pure_neural": {
+          "correct_occurrences": 23,
+          "distinct_spellings": 22,
+          "spellings_matched_more_than_once": 1
+        },
+        "spellings_gained": 5,
+        "spellings_lost": 0,
+        "spellings_retained": 22
+      }
     }
   },
   "ordered_test_publisher_ids_sha256": "9dd3750bfc40f41d6ee1bd9abc813ab5e4255561916eff1044aaae538923624b",
@@ -89,6 +125,7 @@
   "prompts_gaining_only_in_swedish": 5,
   "schema": "anno.nordic-place-gained-prompts/v1",
   "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+  "spelling_unit": "One lowercase place spelling absent from that locale's marked training places. A queue counts it once across all prompts with an exact place_name match.",
   "test_prompts": 2974,
   "unit": "One publisher test prompt with at least one additional exact unfamiliar place in that locale"
 }

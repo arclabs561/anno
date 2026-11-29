@@ -90,6 +90,23 @@ class NordicReviewFigureTests(unittest.TestCase):
         self.assertIn("25", result["candidate"])
         self.assertEqual(result["rows"][0]["gained"], 1)
 
+    def test_overview_links_only_the_two_held_out_locales_to_the_measured_lanes(self):
+        result = paired(study())
+        overview = result["overview"]
+        self.assertEqual(overview["title"], "Held-out tests · 2,974 shared prompts")
+        self.assertEqual(overview["columns"], ["All marked places", "Unfamiliar places"])
+        self.assertEqual([r["label"] for r in overview["rows"]], ["Danish", "Swedish"])
+        for row in overview["rows"]:
+            unfamiliar = f"{row['label']} · unfamiliar spellings"
+            familiar = f"{row['label']} · familiar spellings"
+            self.assertEqual(
+                row["cells"],
+                [
+                    {"cohorts": [unfamiliar, familiar], "reference": 9},
+                    {"cohorts": [unfamiliar], "reference": 4},
+                ],
+            )
+
     def test_candidate_must_be_the_same_frozen_policy_in_every_locale(self):
         for field in ("selected", "diagnostic"):
             with self.subTest(field=field):

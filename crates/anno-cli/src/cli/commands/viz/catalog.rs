@@ -2,7 +2,8 @@ use super::{distinct_output, errors, open_report, overlap, ReportPaths, VizForma
 use crate::cli::commands::figure_catalog::{Catalog, Study};
 use anno::viz::errors::ERRORS_SCHEMA;
 use anno::viz::overlap::OVERLAP_SCHEMA;
-use anno::viz::{Paired, Tradeoff, PAIRED_SCHEMA, TRADEOFF_SCHEMA};
+use anno::viz::paired::PairedFigure;
+use anno::viz::{Tradeoff, PAIRED_SCHEMA, TRADEOFF_SCHEMA};
 use clap::Args;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -211,7 +212,7 @@ fn render(bytes: &[u8], format: VizFormat) -> Result<String, String> {
         Some(ERRORS_SCHEMA) => errors::render(bytes, format, None),
         Some(OVERLAP_SCHEMA) => overlap::render(bytes, format, None),
         Some(PAIRED_SCHEMA) => {
-            let report = Paired::from_json(bytes)?;
+            let report = PairedFigure::from_json(bytes)?;
             match format {
                 VizFormat::Svg => report.render_svg(),
                 VizFormat::Html => report.render_html(),

@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 
 import nordic_place_sources as source
@@ -194,6 +195,7 @@ def check_norwegian(raw, rows, split, path, fitted, historical, native_stream):
 
 
 def measure(cache, stream_dir, panel, locale, split, *, inspect_ranked=None):
+    """Replay one split. An optional observer receives its source rows, fit, queues, IDs and gold."""
     train = source.load_split(cache, locale, "train")
     fitted = fit_training(train)
     rows = train if split == "train" else source.load_split(cache, locale, split)
@@ -210,7 +212,9 @@ def measure(cache, stream_dir, panel, locale, split, *, inspect_ranked=None):
         streams.read_records(rows, path),
         streams.dictionary_rows(panel, rows, fitted.majority),
         fitted,
-        inspect_ranked=inspect_ranked,
+        inspect_ranked=partial(inspect_ranked, rows, fitted)
+        if inspect_ranked is not None
+        else None,
     )
     for field, observed in (
         ("rows", native_stream.rows),

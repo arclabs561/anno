@@ -2,14 +2,18 @@
 
 import argparse
 import csv
+import json
+import sys
 from collections import Counter, defaultdict
 from html import escape
-import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from dataset_file_survey import registry_rows
 from plot_density_ranges import is_archive
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "qa"))
+from place_boundary_review import validate as validate_boundary_review
 
 REPO = "https://github.com/arclabs561/anno/blob/main/"
 FIELDS = (
@@ -50,27 +54,92 @@ def receipt(evidence, name):
     return json.loads((evidence / name).read_text(encoding="utf-8"))
 
 
+def score(ident, task, backend, split, scope, count, unit, source, digest="", **extra):
+    if type(count) is not int or count <= 0:
+        raise ValueError(f"Expected a positive scored sample in {source}")
+    return dict(
+        id=ident,
+        task=task,
+        backend=backend,
+        split=split,
+        scope=scope,
+        status="Scored",
+        examples=count,
+        unit=unit,
+        source=source,
+        source_digest=digest,
+        **extra,
+    )
+
+
+def boundary_review_outcomes(evidence):
+    """Index the two registered query corpora after reconciling their independent file counts."""
+    name = "place-boundary-review.json"
+    study = receipt(evidence, name)
+    validate_boundary_review(study)
+    files = {
+        (r["id"], r["source"], r["sha256"], int(r["bytes"]), int(r["records"]))
+        for r in csv_rows(evidence / "dataset-direct-files.csv")
+        if r["id"] == "MitRestaurant" and r["split_or_subset"] == "English test"
+    }
+    files.update(
+        (r["id"], r["source_url"], r["sha256"], int(r["bytes"]), int(r["value"]))
+        for r in csv_rows(evidence / "dataset-github-sources.csv")
+        if r["id"] == "ATISFlightBooking"
+        and r["split"] == "test"
+        and r["unit"] == "utterances"
+    )
+    for key, scope in (
+        (
+            "confirmation",
+            "Primary test · MIT SLS Location slots, including proximity phrases",
+        ),
+        ("secondary", "Secondary test · JointSLU city, state and country name slots"),
+    ):
+        panel = study[key]
+        native = panel["native_evidence"]
+        source, backend = native["source"], native["backend"]
+        ident = source["dataset"]
+        if (
+            ident,
+            source["url"],
+            source["sha256"],
+            source["bytes"],
+            panel["rows"],
+        ) not in files:
+            raise ValueError(
+                f"{ident} boundary review differs from the surveyed test file"
+            )
+        paid = panel["paid"]
+        for arm, policy in (
+            ("baseline", "stock confidence"),
+            ("candidate", "stock confidence with joined spans"),
+        ):
+            observed = paid[arm]
+            yield score(
+                ident,
+                "place review",
+                backend["requested"],
+                "test",
+                f"{scope} · {policy}",
+                panel["rows"],
+                "query rows",
+                name,
+                source["sha256"],
+                reported_backend=backend["observed"],
+                panel_digest=panel["ordered_source_sha256"],
+                read_source="checksum-verified local test file",
+                metric="exact marked slots in the paid queue",
+                metric_value=observed["correct"],
+                detail=f"{observed['suggestions']} distinct spans reviewed at a cap of {panel['budget']}, "
+                f"{panel['marked_places']} marked slots across the complete test split",
+                record=f"{key}.paid.{arm}",
+            )
+
+
 def study_outcomes(evidence):
     """A row is one explicitly identified backend/setting and scoring population."""
-
-    def score(
-        ident, task, backend, split, scope, count, unit, source, digest="", **extra
-    ):
-        if type(count) is not int or count <= 0:
-            raise ValueError(f"Expected a positive scored sample in {source}")
-        return dict(
-            id=ident,
-            task=task,
-            backend=backend,
-            split=split,
-            scope=scope,
-            status="Scored",
-            examples=count,
-            unit=unit,
-            source=source,
-            source_digest=digest,
-            **extra,
-        )
+    yield from boundary_review_outcomes(evidence)
 
     source = "english-ner-source-replay.json"
     study = receipt(evidence, source)

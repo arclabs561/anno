@@ -7,7 +7,7 @@
   "eligible_snapshot_positions": {
     "current": 11
   },
-  "listing_started_utc": "2026-11-27T03:45:06.772737+00:00",
+  "listing_started_utc": "2026-11-29T04:02:11.016605+00:00",
   "objects_by_kind": {
     "legacy": 60,
     "manifest": 11,
@@ -25,15 +25,15 @@
     "requires_separate_source_access": 4,
     "shared_read_exclusion": 5
   },
-  "publisher_digests_compared": 2161,
+  "publisher_digests_compared": 2163,
   "read_pointer_outcomes": {
     "read": 11
   },
-  "registry_entries": 462,
+  "registry_entries": 464,
   "registry_ids_by_eligibility": {
     "eligible": {
       "with_payload": 48,
-      "without_payload": 141
+      "without_payload": 143
     },
     "no_independent_corpus_measurement": {
       "with_payload": 2,
@@ -53,9 +53,9 @@
     }
   },
   "registry_ids_with_any_publisher_match": 24,
-  "registry_ids_with_measured_publisher_digests": 164,
+  "registry_ids_with_measured_publisher_digests": 166,
   "registry_ids_with_own_publisher_match": 24,
   "registry_ids_with_payload": 60,
-  "repository_commit": "3d2667cf3a2e028ca3004d2ee8c91ba3a6c0d2e2",
-  "workflow_run_id": "45935952288"
+  "repository_commit": "6efb93b5b7dd5e293a7eb3310ca850877f7617c8",
+  "workflow_run_id": "46222850672"
 }

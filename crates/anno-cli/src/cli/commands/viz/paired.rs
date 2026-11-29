@@ -1,5 +1,5 @@
 use super::{distinct_output, RenderArgs, VizFormat};
-use anno::viz::paired::{Paired, PairedRow, PAIRED_SCHEMA};
+use anno::viz::paired::{Paired, PairedFigure, PairedRow, PAIRED_SCHEMA};
 use clap::Args;
 use std::fs::File;
 use std::io::{self, BufReader, Read};
@@ -69,11 +69,12 @@ pub(super) fn run(args: PairedArgs) -> Result<(), String> {
                 candidate: args.candidate_name.unwrap_or_else(|| "Candidate".into()),
                 rows: vec![row],
             }
+            .into()
         } else {
-            Paired::from_json(input)?
+            PairedFigure::from_json(input)?
         };
         if let Some(title) = title {
-            report.title = title.to_string();
+            report.comparison.title = title.to_string();
         }
         match format {
             VizFormat::Svg => report.render_svg(),
