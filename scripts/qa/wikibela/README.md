@@ -1,6 +1,6 @@
 # Full WikiBELA candidate lookup
 
-The smoke test runs `anno mhel retrieve --documents` on a short English source containing an emoji and the name Paris. The source uses `en-GB` to exercise regional-tag handling in retrieval and reranking. It verifies five scored Wikidata candidates and preserves the caller’s document ID, entity ID, surface and Unicode character range. The receipt includes the actual candidates so that their order and IDs can be inspected. Its assertion covers candidate retrieval and source alignment; a specific top-ranked Wikidata ID requires a labeled evaluation.
+The smoke test runs `anno mhel retrieve --documents` on a short English source containing an emoji and the name Paris. The source uses `en-GB` to exercise regional-tag handling in retrieval and reranking. It verifies five scored Wikidata candidates and preserves the caller’s document ID, entity ID, surface and Unicode character range. For this mention the full-index lookup ranks Paris (Q90) first, and the chat reranker selects Q90 from the five candidates. Both stage receipts preserve the source coordinates. Measuring retrieval recall across mentions requires a labeled collection. [Lookup receipt](../../../docs/eval/wikibela-full-lookup.json) · [Reranking receipt](../../../docs/eval/wikibela-rerank.json)
 
 | Publisher asset | Bytes | Runtime use |
 |---|---:|---|

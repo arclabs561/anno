@@ -2,16 +2,23 @@
 
 The Linux CPU job reads immutable revisions and SHA-256 hashes from [models.json](models.json). It loads BERT-large, ModernBERT, MasqueNER v5 INT8, NuNER Zero-span INT8, GLiNER2.5 FP32 and multilingual GLiNER2-PII FP32 through `anno extract`. The cases check the runtime identity, entity type, occurrence IDs, and half-open character and UTF-8 byte offsets into the source. The GLiNER2.5 cases also compare probabilities with the upstream Python output (absolute tolerance 0.001), including repeated names, Unicode, missing terminal punctuation and an empty prediction.
 
-To prepare one checkpoint from the repository root, use its catalog ID. For example, these commands download and verify ModernBERT, then run it on local text:
+## Prepare one native checkpoint
+
+Run the preparer from the repository root with Python 3.11 or later. Its individual catalog IDs are `bert-large`, `modernbert`, `masquener`, `nuner-span`, `gliner25` and `gliner2-pii`. It creates a directory named for the ID inside the path supplied to `--models`. Use `--fetch` to acquire missing or incorrect files, then omit it to verify every local file against the manifest offline. The catalog prints the runtime selector and configuration variable for each checkpoint. For example, an ONNX-enabled CLI can run the French MasqueNER checkpoint as follows.
 
 ```sh
-python3 scripts/qa/checkpoint_replay/prepare.py modernbert --models .generated/models --fetch
-BERT_ONNX_MODEL_PATH=.generated/models/modernbert anno extract --model bert-onnx --text "Marie Curie worked in Paris."
+python3 scripts/qa/checkpoint_replay/prepare.py masquener --models .generated/models --fetch
+python3 scripts/qa/checkpoint_replay/prepare.py masquener --models .generated/models
+anno models checkpoints masquener
+BERT_ONNX_MODEL_PATH=.generated/models/masquener anno extract --model bert-onnx \
+  --text 'Monsieur YAO Exemple, domicilié à Koumassi, est convoqué à Sinfra.'
 ```
 
-The same preparer accepts `bert-large`, `nuner-span`, `gliner25` and `gliner2-pii`. Run `anno models checkpoints ID` for the matching extraction command. Omitting `--fetch` verifies the files offline. Preparation requires Python 3.11 or later.
+The expected mentions are “YAO Exemple” (PER), “Koumassi” (LOC) and “Sinfra” (LOC). For a prepared split-encoder GLiNER Bi checkpoint, see its separate [export and cache verification guide](../gliner_bi_large/README.md).
 
 The MasqueNER replay covers three short French inputs, including repeated place names, accented text and an input with no entities. Anno and the publisher’s Python decoder produced identical types and character spans on all three. Both labeled the city Bouaké as an organization in the second input. The fixture preserves this observed model error. Confidence scores differed between the two runtimes, so the replay checks spans for this checkpoint. [Publisher’s model card](https://huggingface.co/JPMSA1212/distilbert-ner-masquener/blob/e04859d750a458787b5ddcf9e5668928cf25a8fb/README.md) · [Publisher’s decoder](https://github.com/jpsangare/MasqueNER/blob/e8ad8638570fee152e2dd7a762e3f0cb55252bdf/masquener/onnx_ner.py)
+
+## Replay the native and default checkpoints
 
 On pull requests and pushes to main that change the replay or extraction code, CI restores two GitHub Actions caches, one for explicit checkpoints and one for the default stack. Each key includes the source repositories, immutable revisions, filenames and SHA-256 hashes. A cold run downloads the files and saves them after verification. Inference verifies every file again, including on a cache hit, and both Anno and Hugging Face run offline. If GitHub evicts a cache, the next run downloads its pinned files again. A missing or damaged file in a restored entry fails the replay. Delete the affected Actions cache to rebuild it on the next run.
 
@@ -33,3 +40,5 @@ python3 scripts/qa/checkpoint_replay/stacked.py --fetch --cli target/debug/anno 
   --worker target/debug/examples/stacked_nuner_routing --models /path/to/model-cache \
   --receipt stacked-receipt.json
 ```
+
+The hosted job also installs a freshly built ONNX/Fastino Python wheel into a clean environment. It requires four pytest cases to pass. Three exercise local BERT, GLiNER v1 and GLiNER2-PII weights, and one uses a checked-in split-graph fixture to exercise the GLiNER Bi binding. The `native-checkpoint-receipt` artifact contains `checkpoint-receipt.json`, `stacked-receipt.json` and the wheel test results in `native-wheel-tests.xml`.
