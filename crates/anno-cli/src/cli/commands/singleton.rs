@@ -24,8 +24,8 @@ pub struct SingletonArgs {
     #[arg(short, long)]
     pub text: Option<String>,
 
-    /// Model backend
-    #[arg(short, long, default_value = "stacked")]
+    /// Entity extraction backend. Coreference uses the local heuristic resolver.
+    #[arg(short, long, default_value = "auto")]
     pub model: ModelBackend,
 
     /// Output format (human, json, tsv)
@@ -111,7 +111,7 @@ pub fn run(args: SingletonArgs) -> Result<(), String> {
     };
 
     // Create model and extract entities
-    let model = args.model.create_model()?;
+    let (_, model) = super::extract::load_general_model(args.model)?;
     let entities = model
         .extract_entities(&text, None)
         .map_err(|e| format!("Extraction failed: {}", e))?;
@@ -133,8 +133,7 @@ pub fn run(args: SingletonArgs) -> Result<(), String> {
 
 /// Build singleton-analysis memberships with the local rule-based resolver.
 ///
-/// This command intentionally clusters only the extracted entities. It does not
-/// acquire a neural model or synthesize additional mention signals. Existing
+/// This clustering step uses only the extracted entities and the local resolver. Existing
 /// canonical IDs are cleared because this is a fresh, command-local heuristic
 /// clustering pass; otherwise the resolver skips those entities.
 fn singleton_document(text: &str, entities: &[anno::Entity]) -> anno::GroundedDocument {

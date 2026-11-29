@@ -127,6 +127,9 @@ fn general_workflows_require_a_learned_model_for_raw_text_only() {
     let destination = dir.path().join("exported");
     for args in [
         vec!["pipeline", text],
+        vec!["singleton", "--text", text],
+        #[cfg(feature = "eval")]
+        vec!["cross-doc", input.to_str().unwrap()],
         vec![
             "watch",
             "--directory",

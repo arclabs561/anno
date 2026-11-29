@@ -139,7 +139,7 @@ EOF
 
 echo "5a. Cross-document entity resolution"
 if $ANNO --help | grep -q "^  cross-doc"; then
-  $ANNO cross-doc "$TESTDIR/" --threshold 0.5 --format summary
+  $ANNO cross-doc "$TESTDIR/" --model heuristic --threshold 0.5 --format summary
 else
   echo "(skipped) cross-doc requires eval build. Rebuild with: cargo build -p anno-cli --features eval --bin anno"
 fi
@@ -150,7 +150,7 @@ echo "=== 6. DEBUGGING & INTROSPECTION ==="
 # ==========================================================================
 
 echo "6a. Explain entity decisions"
-$ANNO explain -t 'Dr. Sarah Chen at MIT studied BRCA1 mutations.' --show-all
+$ANNO explain --model heuristic -t 'Dr. Sarah Chen at MIT studied BRCA1 mutations.' --show-all
 echo ""
 
 echo "6b. Domain detection"
@@ -158,7 +158,7 @@ $ANNO domain -t 'Patient presented with acute myocardial infarction.'
 echo ""
 
 echo "6c. Singleton cluster analysis"
-$ANNO singleton -t 'Obama spoke at the White House. The president addressed the nation.'
+$ANNO singleton --model heuristic -t 'Obama spoke at the White House. The president addressed the nation.'
 echo ""
 
 # ==========================================================================
@@ -203,7 +203,7 @@ echo "=== 10. EXPORT/IMPORT WORKFLOW ==="
 
 echo "10a. Export to brat format"
 echo 'Marie Curie won the Nobel Prize.' > "$TESTDIR/to_export.txt"
-$ANNO dataset export --input "$TESTDIR/to_export.txt" --format brat --output "$TESTDIR/export_test" --overwrite
+$ANNO dataset export --model heuristic --input "$TESTDIR/to_export.txt" --format brat --output "$TESTDIR/export_test" --overwrite
 echo "Exported to $TESTDIR/export_test"
 ls -la "$TESTDIR/export_test"* 2>/dev/null || echo "(export directory created)"
 echo ""
