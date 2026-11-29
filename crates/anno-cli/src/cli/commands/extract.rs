@@ -1449,7 +1449,9 @@ mod tests {
         {
             let ready = |b| matches!(b, Gliner25 | Gliner);
             assert_eq!(
-                load_extract_model(None, true, false, ready, load).unwrap().1,
+                load_extract_model(None, true, false, ready, load)
+                    .unwrap()
+                    .1,
                 "gliner25"
             );
             assert_eq!(
