@@ -18,6 +18,29 @@ fn fitted(labels: Value, weights: Value) -> Value {
 }
 
 #[test]
+fn extraction_preserves_a_decoded_initial_across_tokenizers() {
+    // Force a continuous name so that only the source-based boundary guard
+    // can change its endpoints. The second name starts across a real stop.
+    for tokenizer in ["whitespace", "word_punct", "word_punct_han"] {
+        let mut checkpoint = fitted(json!(["I-PER"]), json!({"bias:I-PER": 1.0}));
+        checkpoint["tokenization"] = json!(tokenizer);
+        let model = load(&checkpoint).unwrap();
+        let text = "Mira A. Noor. Next";
+        let entities = model.extract_entities(text, None).unwrap();
+        assert_eq!(entities.len(), 1, "{tokenizer}");
+        assert_eq!(
+            (
+                entities[0].text.as_str(),
+                entities[0].start(),
+                entities[0].end()
+            ),
+            ("Mira A. Noor", 0, 12),
+            "{tokenizer}"
+        );
+    }
+}
+
+#[test]
 fn fitted_projection_recovers_unpaired_inside_tags_without_retagging() {
     // CRFsuite L-BFGS fit on this sequence with word.lower features, c1=0, c2=0.1.
     // These raw labels are also the reference tagger's predictions.

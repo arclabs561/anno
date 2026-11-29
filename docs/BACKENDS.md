@@ -632,6 +632,8 @@ The exported `anno-crf-v2` JSON contains the fitted weights, ordered BIO labels 
 
 The fitter writes `.generated/crf_checkpoint.json` and its native training model, `.generated/crf_model.crfsuite`, outside version control. The tracked file `crates/anno/src/backends/crf/fitted_synthetic.json` pairs a tiny checkpoint with reference tag sequences for decoder tests. The test suite keeps its reference table outside the published crate. Running the trainer without the format and tokenization options writes `.generated/classical/crf_weights.json`.
 
+CRF extraction keeps same-line initials in names such as `Mira A. Noor`. A period after an initial can also end a sentence, as in `They met in D.C. Alice left.` If mentions must stay within supplied sentence boundaries, call `extract_entities` on each original sentence slice. Add its starting character offset to each returned endpoint to locate the mention in the document. Sentence-at-a-time decoding changes the context available to the model and can lower exact-span F1.
+
 If you train on English CoNLL-2003, obtain the Reuters source corpus separately. The project distributes the annotations. [CoNLL-2003 shared task](https://www.clips.uantwerpen.be/conll2003/ner/)
 
 ### Classical reader comparison

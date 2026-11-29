@@ -229,29 +229,52 @@ pub enum FeatureTemplate {
 
 mod algorithm;
 
-/// Find sentence boundary character offsets in text.
-///
-/// A sentence boundary is `. `, `! `, or `? ` followed by an uppercase letter.
-/// Returns the character offset of the punctuation mark (the split point).
-fn sentence_boundary_offsets(text: &str) -> Vec<usize> {
-    let chars: Vec<char> = text.chars().collect();
-    let mut boundaries = Vec::new();
-    for i in 0..chars.len().saturating_sub(2) {
-        if matches!(chars[i], '.' | '!' | '?')
-            && chars[i + 1].is_whitespace()
-            && chars.get(i + 2).is_some_and(|c| c.is_uppercase())
-        {
-            boundaries.push(i);
-        }
-    }
-    boundaries
+/// A period after a single uppercase letter can be part of a name or a dotted
+/// initialism. Inspect the source rather than the model's tokenizer: publisher
+/// tokens can split off the final period in forms such as `U.S .`.
+fn follows_initial(prefix: &str) -> bool {
+    static INITIAL: OnceLock<regex::Regex> = OnceLock::new();
+    let initial = INITIAL.get_or_init(|| {
+        regex::Regex::new(r"(?:^|[^\p{L}\p{M}\p{N}_])[\p{Lu}\p{Lt}]\p{M}*$")
+            .expect("valid initial pattern")
+    });
+    let prefix = prefix.trim_end_matches(|c: char| c.is_whitespace() && !is_line_break(c));
+    initial.is_match(prefix.rsplit(char::is_whitespace).next().unwrap_or(""))
 }
 
-/// Clip entities that cross sentence boundaries.
-///
-/// If an entity span contains a sentence boundary (`.` + whitespace + uppercase),
-/// truncate the entity to end before the boundary. Removes entities that become
-/// empty after clipping.
+fn is_line_break(c: char) -> bool {
+    matches!(
+        c,
+        '\r' | '\n' | '\u{000B}' | '\u{000C}' | '\u{0085}' | '\u{2028}' | '\u{2029}'
+    )
+}
+
+/// Return character offsets of likely sentence-ending punctuation. Within a
+/// line, an initial's period alone is insufficient evidence to cut a decoded
+/// span. A line break supplies independent evidence for the boundary.
+fn sentence_boundary_offsets(text: &str) -> Vec<usize> {
+    text.char_indices()
+        .enumerate()
+        .filter_map(|(offset, (byte, mark))| {
+            if !matches!(mark, '.' | '!' | '?') {
+                return None;
+            }
+            let after = &text[byte + 1..];
+            let rest = after.trim_start();
+            let whitespace = &after[..after.len() - rest.len()];
+            if whitespace.is_empty() || !rest.starts_with(char::is_uppercase) {
+                return None;
+            }
+            if mark == '.' && !whitespace.contains(is_line_break) && follows_initial(&text[..byte])
+            {
+                return None;
+            }
+            Some(offset)
+        })
+        .collect()
+}
+
+/// Clip an entity at its first inferred sentence boundary using source offsets.
 fn clip_entities_at_sentence_boundaries(text: &str, entities: &mut Vec<Entity>) {
     let boundaries = sentence_boundary_offsets(text);
     if boundaries.is_empty() {
@@ -290,9 +313,6 @@ impl Model for CrfNER {
         let labels = self.tag_tokens(&tokens);
         let mut entities = self.labels_to_entities(text, &tokens, &labels);
 
-        // Post-process: truncate entities that cross sentence boundaries.
-        // Sentence boundaries are detected as ". " followed by an uppercase letter,
-        // or "! " / "? " followed by an uppercase letter.
         clip_entities_at_sentence_boundaries(text, &mut entities);
 
         Ok(entities)
