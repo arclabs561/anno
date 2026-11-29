@@ -58,7 +58,7 @@ To review label definitions offline, use the authors' DiZiNER disagreement analy
 
 | You have | You need | Route to try | What controls the result |
 |---|---|---|---|
-| Text containing emails, dates, URLs or amounts | Typed occurrences, without model weights | `anno extract --model pattern` | Fixed rules determine coverage. `heuristic` adds capitalization/context-based names. `crf` and `hmm` provide classical sequence baselines. [Classical models](#classical-no-feature-gate) |
+| Text containing emails, dates, URLs or amounts | Typed occurrences, without model weights | `anno extract --model pattern` | Each field has a supported set of formats. Check exact typed spans against examples from the application. [Patterns and heuristics](#patterns-heuristics-and-composed-defaults) |
 | Text and a fixed tag inventory matching a trained model | Conventional named entities | `anno extract --model bert-onnx` with a pinned checkpoint | The checkpoint’s BIO mapping defines the available labels. [Checkpoint selection](#selecting-ner-checkpoints) |
 | Text and entity labels supplied at runtime | Typed mention spans | `anno extract --model gliner --extract-types person,organization` or `--model nuner` | GLiNER v1 scores prompted spans. NuNER Zero and Zero-4k score words and merge adjacent same-label words. NuNER Zero-span scores trained multiword candidates directly. Verify the actual checkpoint and language on your data. [Span export details](#span-width-exports-max_width) · [Native checkpoint replays](../scripts/qa/checkpoint_replay/README.md) |
 | Text and custom labels in the GLiNER2.5 schema budget | A flat set of labeled spans | `anno extract --model gliner25` with `GLINER25_MODEL_DIR` | The native boundary export uses a shared 512-token prompt/text window and rejects oversized input. The separate `anno joint` entry point accepts a relation schema. [GLiNER2.5](#fastino-gliner25) |
@@ -638,6 +638,10 @@ Pointers (for “what good looks like” in classical NER):
 | `stacked` (default) | Pattern + heuristic, plus available ML layers with `onnx` | PER, ORG, LOC, DATE, MONEY, etc. |
 | `pattern` | Regex | DATE, MONEY, EMAIL, URL, PHONE |
 | `heuristic` | Capitalization + context | PER, ORG, LOC |
+
+Use `pattern` in production for fields whose syntax determines the span, such as an email address or a URL. Check lookalikes and boundary cases against labeled examples for the field. A date in a URL path and a date beside that URL exercise different boundaries. [Regex property tests](../crates/anno/src/backends/regex/proptests.rs)
+
+The standalone `heuristic` name finder supplies a cheap teaching and offline evaluation baseline. The stack can also use it when neural inference is unavailable. Direct general-purpose person, organization and location extraction work toward trained neural backends.
 
 ## GLiNER entity type limit
 
