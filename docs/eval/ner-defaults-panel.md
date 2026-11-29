@@ -28,6 +28,23 @@ On ordinary English news, BERT produced 174 exact matches, 32 false positives an
 
 The four prompted backends processed the same 80 inputs. Stacked and BERT processed the same 128 news inputs. Compare latency within each group. [Counts, timing and paired intervals](ner-defaults-panel.json)
 
+## Split-encoder GLiNER Bi on CrossNER
+
+The FP32 Edge v2 checkpoint scored **51.71% strict typed-span micro F1** across the same 40 English music and politics sentences. The native CLI used both width-12 export graphs, each domain’s complete prompt list and a fixed 0.5 threshold. The scorer reopens every predicted Unicode character range before matching. Checkpoint exposure to these sentences is unknown. [Edge source revision](https://huggingface.co/knowledgator/gliner-bi-edge-v2.0/tree/3a401e4902d93df04971c795fb1f42f37801aced) · [Input and artifact fingerprints](gliner-bi-edge-crossner.json)
+
+| Panel | Gold | Predictions | Exact matches | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Music | 141 | 159 | 84 | 52.83% | 59.57% | 56.00% |
+| Politics | 137 | 178 | 75 | 42.13% | 54.74% | 47.62% |
+| Combined | 278 | 337 | 159 | 47.18% | 57.19% | 51.71% |
+
+Run the scorer on an exported Edge or Large checkpoint. The first run can fetch the two checksum-pinned test files. Omit `--fetch` for an offline replay. The ordered gold hashes in the receipts must agree for a paired comparison. [Export instructions](../BACKENDS.md#selecting-ner-checkpoints) · [Scorer](../../scripts/qa/gliner_bi_labeled.py)
+
+```sh
+python scripts/qa/gliner_bi_labeled.py --binary /path/to/anno --export /path/to/export \
+  --data-dir /tmp/crossner-bi --fetch --output /tmp/gliner-bi-crossner.json
+```
+
 ## Evaluation design
 
 The custom-schema panel has 80 test sentences. Each model saw the full fixed label inventory for each source, with 13 prompts for CrossNER music, nine for CrossNER politics and 15 for MultiNERD. The four groups contain 20 sentences each. The CrossNER inventories came from the training split. The English and Russian MultiNERD records use all 15 published BIO label pairs. Their texts are disjoint from the earlier Anno language-and-length panels. The ordinary news panel has 128 sentences from the CoNLL-2003 copy in CrossNER, evaluated on the 189 person, organization and location mentions. Other predicted labels are outside that panel's scope. [CrossNER](https://github.com/zliucr/CrossNER/tree/2e7ba2a7798c961e3f29fbc51252c5a8d40224bf/ner_data) · [MultiNERD tag inventory](https://huggingface.co/datasets/Babelscape/multinerd/blob/2814b78e7af4b5a1f1886fe7ad49632de4d9dd25/README.md) · [Earlier panel](ner-language-length.md)
