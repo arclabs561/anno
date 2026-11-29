@@ -49,6 +49,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import traceback
 from pathlib import Path
 
@@ -134,7 +135,7 @@ def verify_with_onnxruntime(onnx_path: str | Path, input_dict: dict) -> list:
     return sess.run(None, feed)
 
 
-def export_inventory(directory: Path) -> dict:
+def export_inventory(directory: Path, quantized: bool = False) -> dict:
     """Describe the two supported label interfaces and every referenced weight file."""
     import onnx
 
@@ -147,12 +148,13 @@ def export_inventory(directory: Path) -> dict:
                 for child in [value] if hasattr(value, "ListFields") else value:
                     yield from tensors(child)
 
-    main = onnx.load(str(directory / "model.onnx"), load_external_data=False)
+    suffix = "_quantized.onnx" if quantized else ".onnx"
+    main = onnx.load(str(directory / f"model{suffix}"), load_external_data=False)
     inputs = {value.name for value in main.graph.input}
     graphs = [main]
     if "labels_embeddings" in inputs:
         label_input = "embeddings"
-        encoder = onnx.load(str(directory / "label_encoder.onnx"), load_external_data=False)
+        encoder = onnx.load(str(directory / f"label_encoder{suffix}"), load_external_data=False)
         if "labels_embeddings" not in {v.name for v in encoder.graph.output}:
             raise ValueError("Label graph has no labels_embeddings output")
         graphs.append(encoder)
@@ -172,12 +174,15 @@ def export_inventory(directory: Path) -> dict:
     for file in [*external, "tokenizer.json", "label_tokenizer.json"]:
         if not (directory / file).is_file():
             raise ValueError(f"Missing GLiNER bi-encoder export asset: {file}")
-    return {"schema_version": 1, "label_input": label_input, "external_data": sorted(external)}
+    inventory = {"schema_version": 1, "label_input": label_input, "external_data": sorted(external)}
+    if quantized:
+        # Older consumers reject v2 instead of silently opening FP32 graphs.
+        inventory.update(schema_version=2, quantized=True)
+    return inventory
 
 
-def write_export_inventory(directory: Path) -> None:
-    import tempfile
-    inventory = export_inventory(directory)
+def write_export_inventory(directory: Path, quantized: bool = False) -> None:
+    inventory = export_inventory(directory, quantized)
     with tempfile.NamedTemporaryFile("w", dir=directory, delete=False) as out:
         json.dump(inventory, out)
     Path(out.name).replace(directory / "anno_poly_export.json")
@@ -186,24 +191,21 @@ def write_export_inventory(directory: Path) -> None:
 def quantize_model(onnx_path: Path, output_path: Path) -> None:
     """Apply INT8 dynamic quantization to an ONNX model."""
     log(f"Quantizing {onnx_path.name}...")
-    try:
-        from onnxruntime.quantization import QuantType, quantize_dynamic
+    from onnxruntime.quantization import QuantType, quantize_dynamic
 
-        quantize_dynamic(
-            str(onnx_path),
-            str(output_path),
-            weight_type=QuantType.QUInt8,
-        )
-        log(f"Quantized model saved to {output_path}")
+    quantize_dynamic(
+        str(onnx_path),
+        str(output_path),
+        weight_type=QuantType.QUInt8,
+    )
+    log(f"Quantized model saved to {output_path}")
 
-        orig_size = onnx_path.stat().st_size / (1024 * 1024)
-        quant_size = output_path.stat().st_size / (1024 * 1024)
-        log(
-            f"  Original: {orig_size:.1f} MB, Quantized: {quant_size:.1f} MB "
-            f"({quant_size / orig_size * 100:.0f}%)"
-        )
-    except Exception as e:
-        log(f"Quantization failed (non-fatal): {e}")
+    orig_size = onnx_path.stat().st_size / (1024 * 1024)
+    quant_size = output_path.stat().st_size / (1024 * 1024)
+    log(
+        f"  Original: {orig_size:.1f} MB, Quantized: {quant_size:.1f} MB "
+        f"({quant_size / orig_size * 100:.0f}%)"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -226,7 +228,7 @@ def try_library_export(model_id: str, output_dir: Path, quantize: bool) -> bool:
             save_dir=str(output_dir),
             onnx_filename="model.onnx",
             quantized_filename="model_quantized.onnx",
-            quantize=quantize,
+            quantize=False,
             opset=17,
         )
 
@@ -236,7 +238,11 @@ def try_library_export(model_id: str, output_dir: Path, quantize: bool) -> bool:
             check_onnx_model(onnx_path)
             save_tokenizer(model, output_dir)
             get_label_tokenizer(model).backend_tokenizer.save(str(output_dir / "label_tokenizer.json"))
-            export_inventory(output_dir)
+            layout = export_inventory(output_dir)
+            if quantize:
+                quantize_model(onnx_path, output_dir / "model_quantized.onnx")
+                if layout["label_input"] == "embeddings":
+                    quantize_model(output_dir / "label_encoder.onnx", output_dir / "label_encoder_quantized.onnx")
             return True
         else:
             log(f"Strategy 1: export_to_onnx returned {result} but model.onnx not found.")
@@ -662,6 +668,7 @@ def save_metadata(
     entity_types: list[str],
     label_embed_shape: tuple,
     max_width: int = 12,
+    quantized: bool = False,
 ) -> None:
     """Save model metadata to gliner_config.json."""
     log("Saving model metadata...")
@@ -673,8 +680,8 @@ def save_metadata(
         "label_embed_dim": int(label_embed_shape[-1]) if len(label_embed_shape) > 1 else None,
         "default_entity_types": entity_types,
         "onnx_files": {
-            "main_model": "model.onnx",
-            "label_encoder": "label_encoder.onnx",
+            "main_model": "model_quantized.onnx" if quantized else "model.onnx",
+            "label_encoder": "label_encoder_quantized.onnx" if quantized else "label_encoder.onnx",
         },
         "inputs": {
             "main_model": [
@@ -814,11 +821,6 @@ def try_manual_export(
     # 5. Save tokenizer.json
     save_tokenizer(model, output_dir)
 
-    # 6. Save model metadata
-    save_metadata(
-        model, model_id, output_dir, entity_types, labels_embeddings.shape, max_width
-    )
-
     # Exercise the same handoff as Rust: use the exported label graph's output
     # as the main graph's input. A numerically wrong label projection invalidates
     # a transfer even when both graphs accept the tensors independently.
@@ -844,7 +846,15 @@ def try_manual_export(
     if quantize:
         quantize_model(main_onnx, output_dir / "model_quantized.onnx")
         quantize_model(label_onnx, output_dir / "label_encoder_quantized.onnx")
+        q_embeddings = verify_with_onnxruntime(output_dir / "label_encoder_quantized.onnx", label_inputs)[0]
+        q_logits = verify_with_onnxruntime(
+            output_dir / "model_quantized.onnx", {**main_inputs, "labels_embeddings": q_embeddings}
+        )[0]
+        _check_runtime_span_width(q_logits, dummy_inputs, max_width)
+        if not np.isfinite(q_logits).all():
+            raise RuntimeError("Non-finite logits from the quantized graph pair")
 
+    save_metadata(model, model_id, output_dir, entity_types, labels_embeddings.shape, max_width, quantize)
     return True
 
 
@@ -870,8 +880,8 @@ def main():
     )
     parser.add_argument(
         "--quantize",
-        action="store_true",
-        help="Apply INT8 dynamic quantization",
+        action=argparse.BooleanOptionalAction,
+        help="Create and select dynamically quantized INT8 graphs in the offline export inventory.",
     )
     parser.add_argument(
         "--opset",
@@ -912,9 +922,41 @@ def main():
     output_dir = Path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
     if args.inventory_only:
-        write_export_inventory(output_dir)
+        existing = output_dir / "anno_poly_export.json"
+        quantized = args.quantize
+        if quantized is None and existing.exists():
+            quantized = json.loads(existing.read_text()).get("quantized", False)
+        write_export_inventory(output_dir, bool(quantized))
         return
-    (output_dir / "anno_poly_export.json").unlink(missing_ok=True)
+    # Keep a previously published export intact if conversion, verification or
+    # quantization fails; temporary graphs share a filesystem with the output.
+    with tempfile.TemporaryDirectory(dir=output_dir) as temporary:
+        stage = Path(temporary)
+        convert(args, stage)
+        receipt = stage / "anno_poly_export.json"
+        for asset in sorted(stage.rglob("*")):
+            if asset.is_file() and asset != receipt:
+                target = output_dir / asset.relative_to(stage)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                asset.replace(target)
+        receipt.replace(output_dir / receipt.name)
+
+    print("\n" + "=" * 60)
+    print("Export complete.")
+    print(f"Output directory: {output_dir}")
+    print("\nFiles:")
+    for f in sorted(output_dir.iterdir()):
+        if f.is_file():
+            size_mb = f.stat().st_size / (1024 * 1024)
+            print(f"  {f.name:40s} {size_mb:8.1f} MB")
+        else:
+            print(f"  {f.name}/")
+    print("\nUsage with anno:")
+    print(f"  GLINER_POLY_MODEL_PATH={output_dir} anno extract --model gliner-poly --text 'Your text'")
+    print("=" * 60)
+
+
+def convert(args, output_dir: Path) -> None:
 
     if args.max_width < 12:
         log(
@@ -954,22 +996,7 @@ def main():
         except RuntimeError as error:
             print(f"\nExport rejected: {error}", file=sys.stderr)
             sys.exit(1)
-        print("\n" + "=" * 60)
-        write_export_inventory(output_dir)
-        print("Export complete.")
-        print(f"Output directory: {output_dir}")
-        print()
-        print("Files:")
-        for f in sorted(output_dir.iterdir()):
-            if f.is_file():
-                size_mb = f.stat().st_size / (1024 * 1024)
-                print(f"  {f.name:40s} {size_mb:8.1f} MB")
-            else:
-                print(f"  {f.name}/")
-        print()
-        print("Usage with anno:")
-        print(f"  GLINER_POLY_MODEL_PATH={output_dir} anno extract --model gliner-poly --text 'Your text'")
-        print("=" * 60)
+        write_export_inventory(output_dir, args.quantize)
     else:
         print("\nExport failed. See errors above.", file=sys.stderr)
         print("\nKnown issues:", file=sys.stderr)

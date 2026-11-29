@@ -318,6 +318,12 @@ HF_HUB_OFFLINE=1 uv run --with 'gliner==0.2.30' scripts/export_gliner_poly_onnx.
     --strategy manual --max-width 12 --quantize
 ```
 
+With `--quantize`, the export inventory selects `model_quantized.onnx` and
+`label_encoder_quantized.onnx` for local inference. Anno reports the loaded
+precision in the model version. Export again without the flag to select FP32 in
+the same directory. Refreshing an existing inventory with `--inventory-only`
+preserves its precision. Both modes use `GLINER_POLY_MODEL_PATH` to select the export.
+
 `--strategy manual` is required for a specific width: the GLiNER library's
 `export_to_onnx` path takes no width override. The script now rejects an
 export whose `gliner_config.json` records a width below the requested
