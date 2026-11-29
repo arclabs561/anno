@@ -57,13 +57,27 @@ fn gated_command_shapes_fail_and_prose_still_extracts() {
     let invalid_color = anno(&["--color", "purple", "history", "stats"]);
     assert_eq!(invalid_color.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&invalid_color.stderr).contains("purple"));
+    // Text shorthand gets its model from the profile. Select patterns so
+    // this parser test can recognize the date in a model-free build.
+    let profiles = tempfile::tempdir().unwrap();
+    std::fs::write(profiles.path().join("dates.toml"), "model = 'pattern'\n").unwrap();
     for args in [
         &["history", "of", "navigation", "in", "2026-11-25"][..],
         &["history stats in 2026-11-25"],
         &["--", "cross-doc", "--help", "2026-11-25"],
     ] {
-        let output = anno(args);
-        assert!(output.status.success(), "{args:?}");
+        let output = Command::new(env!("CARGO_BIN_EXE_anno"))
+            .args(["--config", "dates"])
+            .args(args)
+            .env("ANNO_CONFIG_DIR", profiles.path())
+            .env("ANNO_NO_DOWNLOADS", "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         assert!(
             String::from_utf8_lossy(&output.stdout).contains("2026-11-25"),
             "{args:?}"
