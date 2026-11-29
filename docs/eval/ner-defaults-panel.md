@@ -30,20 +30,24 @@ The four prompted backends processed the same 80 inputs. Stacked and BERT proces
 
 ## Split-encoder GLiNER Bi on CrossNER
 
-The Edge v2 checkpoint scored **51.71% strict typed-span micro F1 with FP32 and 48.26% with dynamic INT8** across the same 40 English music and politics sentences. Both runs used the same native CLI binary, width-12 span grid, complete domain-specific prompt lists and 0.5 threshold. The two graph files occupied 228.48 MiB in FP32 and 57.94 MiB in INT8. The scorer reopens every predicted Unicode character range before matching. Checkpoint exposure to these sentences is unknown. [Edge source revision](https://huggingface.co/knowledgator/gliner-bi-edge-v2.0/tree/3a401e4902d93df04971c795fb1f42f37801aced) · [FP32 receipt](gliner-bi-edge-crossner.json) · [INT8 receipt](gliner-bi-edge-int8-crossner.json)
+**Large FP32 recovered the most mentions (167 of 278) and had the highest combined F1 (56.61%).** For a review queue where precision matters more, Large INT8 returned 44 fewer suggestions, including 30 fewer false positives, while losing 14 exact matches. On music its F1 increased by 2.28 points. On politics it fell by 2.89 points. Edge INT8 had the highest politics F1 among these eight runs. Evaluate on the target domain before selecting a default.
 
-| Panel and precision | Gold | Predictions | Exact matches | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Music, FP32 | 141 | 159 | 84 | 52.83% | 59.57% | 56.00% |
-| Music, INT8 | 141 | 170 | 72 | 42.35% | 51.06% | 46.30% |
-| Politics, FP32 | 137 | 178 | 75 | 42.13% | 54.74% | 47.62% |
-| Politics, INT8 | 137 | 157 | 74 | 47.13% | 54.01% | 50.34% |
-| Combined, FP32 | 278 | 337 | 159 | 47.18% | 57.19% | 51.71% |
-| Combined, INT8 | 278 | 327 | 146 | 44.65% | 52.52% | 48.26% |
+All eight runs used the same 20 English music sentences (141 gold mentions) and 20 English politics sentences (137), a width-12 grid, the full training-derived label list per domain, and a fixed 0.5 threshold. A match requires the requested type and both Unicode character offsets. The scorer verifies that each prediction reopens its source text. Checkpoint exposure to these sentences is unknown. [Panel and model fingerprints, exact counts by domain](gliner-bi-crossner.json)
 
-Quantization lost 12 exact matches and added 23 extra predictions on music. On politics it lost one exact match and removed 20 extra predictions, raising F1 on that panel.
+| Model | Precision mode | Music F1 | Politics F1 | Predictions | Exact matches | Precision | Recall | Micro F1 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Edge | FP32 | 56.00% | 47.62% | 337 | 159 | 47.18% | 57.19% | 51.71% |
+| Edge | INT8 | 46.30% | 50.34% | 327 | 146 | 44.65% | 52.52% | 48.26% |
+| Small | FP32 | 63.35% | 44.60% | 290 | 153 | 52.76% | 55.04% | 53.87% |
+| Small | INT8 | 62.50% | 43.06% | 282 | 147 | 52.13% | 52.88% | 52.50% |
+| Base | FP32 | 63.55% | 44.98% | 310 | 160 | 51.61% | 57.55% | 54.42% |
+| Base | INT8 | 60.63% | 46.21% | 299 | 154 | 51.51% | 55.40% | 53.38% |
+| Large | FP32 | 66.89% | 46.46% | 312 | 167 | 53.53% | 60.07% | 56.61% |
+| Large | INT8 | 69.17% | 43.57% | 268 | 153 | 57.09% | 55.04% | 56.04% |
 
-Run the scorer on an exported Edge or Large checkpoint. Pass `--precision int8` when the export inventory selects both quantized graphs. The first run can fetch the two checksum-pinned test files. Omit `--fetch` for an offline replay. The ordered gold hashes in the receipts must agree for a paired comparison. [Export instructions](../BACKENDS.md#selecting-ner-checkpoints) · [Scorer](../../scripts/qa/gliner_bi_labeled.py)
+Quantization reduced combined F1 by 3.44 points for Edge, 1.37 for Small, 1.04 for Base and 0.57 for Large. The two Edge graphs together occupied 228.48 MiB in FP32 and 57.94 MiB in INT8. Edge ran locally. For each hosted checkpoint, the labeled scorer and native verification report identified the same binary and export files, including both quantized graphs in each INT8 run. The aggregate report records the two corpus-file SHA-256 values, two ordered text-and-gold hashes, source revisions, CLI and export hashes, and hosted artifact IDs. [Edge FP32](gliner-bi-edge-crossner.json) · [Edge INT8](gliner-bi-edge-int8-crossner.json) · [Small run 46218533930](https://github.com/arclabs561/anno/actions/runs/46218533930) · [Base run 46218536940](https://github.com/arclabs561/anno/actions/runs/46218536940) · [Large run 46218302473](https://github.com/arclabs561/anno/actions/runs/46218302473)
+
+Run the scorer on a prepared split-encoder checkpoint. Pass `--precision int8` when the export inventory selects both quantized graphs. The first run can fetch the two checksum-pinned test files. Omit `--fetch` for an offline replay. The ordered gold hashes in the receipts must agree for a paired comparison. [Export instructions](../BACKENDS.md#selecting-ner-checkpoints) · [Scorer](../../scripts/qa/gliner_bi_labeled.py)
 
 ```sh
 python scripts/qa/gliner_bi_labeled.py --binary /path/to/anno --export /path/to/export \

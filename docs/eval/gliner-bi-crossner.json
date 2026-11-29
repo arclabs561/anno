@@ -1,0 +1,433 @@
+{
+  "dataset": "CrossNER",
+  "dataset_revision": "2e7ba2a7798c961e3f29fbc51252c5a8d40224bf",
+  "threshold": 0.5,
+  "panels": {
+    "music": {
+      "labels": [
+        "album",
+        "award",
+        "band",
+        "country",
+        "event",
+        "location",
+        "miscellaneous",
+        "musical artist",
+        "musical instrument",
+        "music genre",
+        "organization",
+        "person",
+        "song"
+      ],
+      "source_sha256": "c66e345f959ac65593f76c6b1bd8c6d75f2a6f0bc197389b2e6700d101fd094c",
+      "ordered_gold_sha256": "668440bd958c8a81e3c4d33cd3ba60487781ac8b339898314c2128b785a8f8b4",
+      "examples": 20,
+      "gold": 141
+    },
+    "politics": {
+      "labels": [
+        "country",
+        "election",
+        "event",
+        "location",
+        "miscellaneous",
+        "organization",
+        "person",
+        "political party",
+        "politician"
+      ],
+      "source_sha256": "05cadc5e129d394f7f92b4a052cf4b6ea4c60878d32a833e500cf046c297455f",
+      "ordered_gold_sha256": "66e02bc800e5eac86de39bc959d4ab4d375630e02bbe76f07c2bad03ea839d41",
+      "examples": 20,
+      "gold": 137
+    }
+  },
+  "models": {
+    "edge": {
+      "source": "knowledgator/gliner-bi-edge-v2.0@3a401e4902d93df04971c795fb1f42f37801aced",
+      "precisions": {
+        "fp32": {
+          "labeled_receipt_sha256": "1797f00e1796acca4c9ad0614532127b297b334e33d4a845875f6df7351296d7",
+          "export_sha256": {
+            "gliner_config.json": "31f25b35c6a34046eebb32fe7033f738e167af3a3ee074674500a89192d543e3",
+            "anno_poly_export.json": "0f02699625ae2df99a98a56963390b8f8c21d4062c6f65b4972a014ae101013b",
+            "model.onnx": "f506fc3f229f68a5d43d7e8aa18b10c6488041ef698482659b0aedcd80cec205",
+            "label_encoder.onnx": "672fcd11efc3775a9b31cb1aa1304a47a1e61d426e4d23ebae162ce89744d404",
+            "tokenizer.json": "fd1992b35bd2cd39f1ee20bf41eebd8b99f915caad9e1a63b76a9f2b06ba6af7",
+            "label_tokenizer.json": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448"
+          },
+          "panels": {
+            "music": {
+              "predicted": 159,
+              "tp": 84,
+              "fp": 75,
+              "fn": 57,
+              "precision": 0.5283018867924528,
+              "recall": 0.5957446808510638,
+              "f1": 0.56
+            },
+            "politics": {
+              "predicted": 178,
+              "tp": 75,
+              "fp": 103,
+              "fn": 62,
+              "precision": 0.42134831460674155,
+              "recall": 0.5474452554744526,
+              "f1": 0.47619047619047616
+            }
+          },
+          "combined": {
+            "gold": 278,
+            "predicted": 337,
+            "tp": 159,
+            "fp": 178,
+            "fn": 119,
+            "precision": 0.47181008902077154,
+            "recall": 0.5719424460431655,
+            "f1": 0.5170731707317073
+          }
+        },
+        "int8": {
+          "labeled_receipt_sha256": "ebf6dc62ac6d6efdf5cde4f68ed4282f5576a336b833f1f9565004017dac5430",
+          "export_sha256": {
+            "gliner_config.json": "31f25b35c6a34046eebb32fe7033f738e167af3a3ee074674500a89192d543e3",
+            "anno_poly_export.json": "45cf3985fa9f6094ae5478da71a096c0037d51dd2455c9707aaa20a2c2812046",
+            "model_quantized.onnx": "77fe1d85536d2fde79ccb75728590992a663964dd78d82d666eb9ee698e8207d",
+            "label_encoder_quantized.onnx": "0387bd012d01224750a52fbef9161ca44d73c7cde433b77bc341c3d3d1d963b9",
+            "tokenizer.json": "fd1992b35bd2cd39f1ee20bf41eebd8b99f915caad9e1a63b76a9f2b06ba6af7",
+            "label_tokenizer.json": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448"
+          },
+          "panels": {
+            "music": {
+              "predicted": 170,
+              "tp": 72,
+              "fp": 98,
+              "fn": 69,
+              "precision": 0.4235294117647059,
+              "recall": 0.5106382978723404,
+              "f1": 0.4630225080385852
+            },
+            "politics": {
+              "predicted": 157,
+              "tp": 74,
+              "fp": 83,
+              "fn": 63,
+              "precision": 0.4713375796178344,
+              "recall": 0.5401459854014599,
+              "f1": 0.5034013605442177
+            }
+          },
+          "combined": {
+            "gold": 278,
+            "predicted": 327,
+            "tp": 146,
+            "fp": 181,
+            "fn": 132,
+            "precision": 0.44648318042813456,
+            "recall": 0.5251798561151079,
+            "f1": 0.4826446280991736
+          }
+        }
+      },
+      "label_tokenizer_source": "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "binary_sha256": "25ec8ef1c4bef126ed7ff68dabada3cb8e54df32045250deeefd316a1541482a"
+    },
+    "small": {
+      "source": "knowledgator/gliner-bi-small-v2.0@3d74c1bf459b8b1c0be1ecbddd679416ce005418",
+      "precisions": {
+        "fp32": {
+          "labeled_receipt_sha256": "b5441016e879e334b64b3c0e7e555b3cd2b076b5ad3d844dce3f2ff8c73e2307",
+          "export_sha256": {
+            "gliner_config.json": "6612cd4000f3cc202298c4247c1a528aa4dc6c1c698fdcfa68bdab183f6f0c6e",
+            "anno_poly_export.json": "0f02699625ae2df99a98a56963390b8f8c21d4062c6f65b4972a014ae101013b",
+            "model.onnx": "723fb7049a37b906a859d18f1d53e2d6ea1bb0167e0237b1044403ebe882a580",
+            "label_encoder.onnx": "26e0c7d7c08f547641f6361318a482a4798d2baa69d604a034e6be122f9eea73",
+            "tokenizer.json": "fd1992b35bd2cd39f1ee20bf41eebd8b99f915caad9e1a63b76a9f2b06ba6af7",
+            "label_tokenizer.json": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448"
+          },
+          "panels": {
+            "music": {
+              "predicted": 140,
+              "tp": 89,
+              "fp": 51,
+              "fn": 52,
+              "precision": 0.6357142857142857,
+              "recall": 0.6312056737588653,
+              "f1": 0.6334519572953736
+            },
+            "politics": {
+              "predicted": 150,
+              "tp": 64,
+              "fp": 86,
+              "fn": 73,
+              "precision": 0.4266666666666667,
+              "recall": 0.46715328467153283,
+              "f1": 0.445993031358885
+            }
+          },
+          "combined": {
+            "gold": 278,
+            "predicted": 290,
+            "tp": 153,
+            "fp": 137,
+            "fn": 125,
+            "precision": 0.5275862068965518,
+            "recall": 0.5503597122302158,
+            "f1": 0.5387323943661971
+          }
+        },
+        "int8": {
+          "labeled_receipt_sha256": "740212e5a8f2d0953782225d41951c1e6f151892c4896b6b814f3f65d923e816",
+          "export_sha256": {
+            "gliner_config.json": "6612cd4000f3cc202298c4247c1a528aa4dc6c1c698fdcfa68bdab183f6f0c6e",
+            "anno_poly_export.json": "45cf3985fa9f6094ae5478da71a096c0037d51dd2455c9707aaa20a2c2812046",
+            "model_quantized.onnx": "1dd4c4b94aed816eda1032244fbee1d3213c085e2aa938c53aa39ec0c128f10e",
+            "label_encoder_quantized.onnx": "742997fa398d7cebe8c227447c8b468d34e58fe0072916665fc950d7cfa584b2",
+            "tokenizer.json": "fd1992b35bd2cd39f1ee20bf41eebd8b99f915caad9e1a63b76a9f2b06ba6af7",
+            "label_tokenizer.json": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448"
+          },
+          "panels": {
+            "music": {
+              "predicted": 131,
+              "tp": 85,
+              "fp": 46,
+              "fn": 56,
+              "precision": 0.648854961832061,
+              "recall": 0.6028368794326241,
+              "f1": 0.625
+            },
+            "politics": {
+              "predicted": 151,
+              "tp": 62,
+              "fp": 89,
+              "fn": 75,
+              "precision": 0.4105960264900662,
+              "recall": 0.45255474452554745,
+              "f1": 0.4305555555555556
+            }
+          },
+          "combined": {
+            "gold": 278,
+            "predicted": 282,
+            "tp": 147,
+            "fp": 135,
+            "fn": 131,
+            "precision": 0.5212765957446809,
+            "recall": 0.5287769784172662,
+            "f1": 0.525
+          }
+        }
+      },
+      "run_url": "https://github.com/arclabs561/anno/actions/runs/46218533930",
+      "labeled_artifact": {
+        "id": "15293470200",
+        "sha256": "8a4fee9d72d1a918dfdd5a5ca525626bf52a344df32629394121e296a6989ebb"
+      },
+      "smoke_artifact": {
+        "id": "15292569396",
+        "sha256": "eb1c25cf2d5b292f32c9f35359bb77ee3d9e00f7faa5175f766021ca46f8171e"
+      },
+      "label_tokenizer_source": "sentence-transformers/all-MiniLM-L12-v2@a50ef00143b4d5391434df20ae11632588ac25be",
+      "source_manifest_sha256": "ee032e76e37b1db2197faaa1d7e642783374a1e2ba416674e6595316ab3afffe",
+      "binary_sha256": "e070e1efc8832efd669fe17475384ad69990e4f3a8026fc2b66706f19a1e9c26"
+    },
+    "base": {
+      "source": "knowledgator/gliner-bi-base-v2.0@3fdae58db008a8b4e0a803a920ce9bf6566aceed",
+      "precisions": {
+        "fp32": {
+          "labeled_receipt_sha256": "52c5e92fdb9a19de47e997716708d6f6203fa31aebdb83342be1811247773f77",
+          "export_sha256": {
+            "gliner_config.json": "c90ddc04eafc85c6c54e67cd4565f450fa4b4aa0980b5eed0092398513e71d6f",
+            "anno_poly_export.json": "0f02699625ae2df99a98a56963390b8f8c21d4062c6f65b4972a014ae101013b",
+            "model.onnx": "32d85603e40a2d62a8839811c4a59c2952b44fff06b5311bd69572f0778d4d23",
+            "label_encoder.onnx": "9e9cce4df171c36891688479bc4921c2bdd2f2c23ad444d4ea0abc4c6cef9ac4",
+            "tokenizer.json": "fd1992b35bd2cd39f1ee20bf41eebd8b99f915caad9e1a63b76a9f2b06ba6af7",
+            "label_tokenizer.json": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448"
+          },
+          "panels": {
+            "music": {
+              "predicted": 158,
+              "tp": 95,
+              "fp": 63,
+              "fn": 46,
+              "precision": 0.6012658227848101,
+              "recall": 0.6737588652482269,
+              "f1": 0.6354515050167224
+            },
+            "politics": {
+              "predicted": 152,
+              "tp": 65,
+              "fp": 87,
+              "fn": 72,
+              "precision": 0.4276315789473684,
+              "recall": 0.4744525547445255,
+              "f1": 0.44982698961937717
+            }
+          },
+          "combined": {
+            "gold": 278,
+            "predicted": 310,
+            "tp": 160,
+            "fp": 150,
+            "fn": 118,
+            "precision": 0.5161290322580645,
+            "recall": 0.5755395683453237,
+            "f1": 0.54421768707483
+          }
+        },
+        "int8": {
+          "labeled_receipt_sha256": "2d7fcd32083b7beb2622c0a6685a36b66b0ce915022956116ab323c2eda41057",
+          "export_sha256": {
+            "gliner_config.json": "c90ddc04eafc85c6c54e67cd4565f450fa4b4aa0980b5eed0092398513e71d6f",
+            "anno_poly_export.json": "45cf3985fa9f6094ae5478da71a096c0037d51dd2455c9707aaa20a2c2812046",
+            "model_quantized.onnx": "e9e009e4af33a26a2ee2f14ed6d29e51c746938cd3b74ec69edde4867492bf8c",
+            "label_encoder_quantized.onnx": "3da0bfd56de510bb007bbdee649c238e42b430ffdaf95bdbca5209d3b59011e0",
+            "tokenizer.json": "fd1992b35bd2cd39f1ee20bf41eebd8b99f915caad9e1a63b76a9f2b06ba6af7",
+            "label_tokenizer.json": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448"
+          },
+          "panels": {
+            "music": {
+              "predicted": 146,
+              "tp": 87,
+              "fp": 59,
+              "fn": 54,
+              "precision": 0.5958904109589042,
+              "recall": 0.6170212765957447,
+              "f1": 0.6062717770034843
+            },
+            "politics": {
+              "predicted": 153,
+              "tp": 67,
+              "fp": 86,
+              "fn": 70,
+              "precision": 0.43790849673202614,
+              "recall": 0.48905109489051096,
+              "f1": 0.46206896551724136
+            }
+          },
+          "combined": {
+            "gold": 278,
+            "predicted": 299,
+            "tp": 154,
+            "fp": 145,
+            "fn": 124,
+            "precision": 0.5150501672240803,
+            "recall": 0.5539568345323741,
+            "f1": 0.5337954939341422
+          }
+        }
+      },
+      "run_url": "https://github.com/arclabs561/anno/actions/runs/46218536940",
+      "labeled_artifact": {
+        "id": "15293218390",
+        "sha256": "11a174b078d32ed9b24af708a9940b40404251e203b3f0e7a04a913b8a5235ca"
+      },
+      "smoke_artifact": {
+        "id": "15292099295",
+        "sha256": "ed31b009050cf59195b160c9967f397ce9f68b3684f8aa0aa803968c7187fbe3"
+      },
+      "label_tokenizer_source": "BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+      "source_manifest_sha256": "770116409112f4431255edbc14104f35790ff143052bfff7cc4472d863de2949",
+      "binary_sha256": "e070e1efc8832efd669fe17475384ad69990e4f3a8026fc2b66706f19a1e9c26"
+    },
+    "large": {
+      "source": "knowledgator/gliner-bi-large-v2.0@71eec1d5fe57684cd6669ad8a1e1e3e7401a9a55",
+      "precisions": {
+        "fp32": {
+          "labeled_receipt_sha256": "a4f791805820d7196b971d95fd8aa700d606768a4632908d9054e98f9d4d1e0c",
+          "export_sha256": {
+            "gliner_config.json": "9dd6732515fd0c75c3daad91772b2f86d1844a10ad2d39b681de7d5fe43e9261",
+            "anno_poly_export.json": "0f02699625ae2df99a98a56963390b8f8c21d4062c6f65b4972a014ae101013b",
+            "model.onnx": "b629a1408489ed4b61c5c7c4d0a6e04fa062968695fb6f73436b8453863f81bc",
+            "label_encoder.onnx": "76fd53a30ac5976c2832b642a0ffe30c0195f5b5b693b0a55ac44b7dfd9a2ed7",
+            "tokenizer.json": "fd1992b35bd2cd39f1ee20bf41eebd8b99f915caad9e1a63b76a9f2b06ba6af7",
+            "label_tokenizer.json": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448"
+          },
+          "panels": {
+            "music": {
+              "predicted": 152,
+              "tp": 98,
+              "fp": 54,
+              "fn": 43,
+              "precision": 0.6447368421052632,
+              "recall": 0.6950354609929078,
+              "f1": 0.6689419795221843
+            },
+            "politics": {
+              "predicted": 160,
+              "tp": 69,
+              "fp": 91,
+              "fn": 68,
+              "precision": 0.43125,
+              "recall": 0.5036496350364964,
+              "f1": 0.46464646464646464
+            }
+          },
+          "combined": {
+            "gold": 278,
+            "predicted": 312,
+            "tp": 167,
+            "fp": 145,
+            "fn": 111,
+            "precision": 0.5352564102564102,
+            "recall": 0.6007194244604317,
+            "f1": 0.5661016949152542
+          }
+        },
+        "int8": {
+          "labeled_receipt_sha256": "f3d88fe3d73094b50c4d629caca5f1dcaca28240510018e7800afb2d8c9359ec",
+          "export_sha256": {
+            "gliner_config.json": "9dd6732515fd0c75c3daad91772b2f86d1844a10ad2d39b681de7d5fe43e9261",
+            "anno_poly_export.json": "45cf3985fa9f6094ae5478da71a096c0037d51dd2455c9707aaa20a2c2812046",
+            "model_quantized.onnx": "f173216497d53951cee8820729763827b9013738a6aafb0429ccf9875d23008a",
+            "label_encoder_quantized.onnx": "19aa4afb3f9e0214fed3aeb411d3c4e81edee63422937edce7d37441867dc24d",
+            "tokenizer.json": "fd1992b35bd2cd39f1ee20bf41eebd8b99f915caad9e1a63b76a9f2b06ba6af7",
+            "label_tokenizer.json": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448"
+          },
+          "panels": {
+            "music": {
+              "predicted": 125,
+              "tp": 92,
+              "fp": 33,
+              "fn": 49,
+              "precision": 0.736,
+              "recall": 0.6524822695035462,
+              "f1": 0.6917293233082706
+            },
+            "politics": {
+              "predicted": 143,
+              "tp": 61,
+              "fp": 82,
+              "fn": 76,
+              "precision": 0.42657342657342656,
+              "recall": 0.44525547445255476,
+              "f1": 0.4357142857142857
+            }
+          },
+          "combined": {
+            "gold": 278,
+            "predicted": 268,
+            "tp": 153,
+            "fp": 115,
+            "fn": 125,
+            "precision": 0.5708955223880597,
+            "recall": 0.5503597122302158,
+            "f1": 0.5604395604395604
+          }
+        }
+      },
+      "run_url": "https://github.com/arclabs561/anno/actions/runs/46218302473",
+      "labeled_artifact": {
+        "id": "15293585091",
+        "sha256": "10a930154d2824948949326e770baf371b37fc507b43f604f252248f941f6687"
+      },
+      "smoke_artifact": {
+        "id": "15293325195",
+        "sha256": "ce69345c56a3e9a973290580dc19ee7dd07a02617ba80fee9ca540073da40824"
+      },
+      "label_tokenizer_source": "BAAI/bge-base-en-v1.5@a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+      "source_manifest_sha256": "680a8b5514235d3c34cf6868157d9c53f393840f12ea9330908b108cea0df969",
+      "binary_sha256": "ef5c13509bc97183caacc04c2cb53d2727498ff84a93935417e51fb648df22fe"
+    }
+  }
+}
