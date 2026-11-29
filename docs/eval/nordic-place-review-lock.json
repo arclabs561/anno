@@ -1,0 +1,113 @@
+{
+  "budget": 200,
+  "diagnostic_quota": 50,
+  "locale": "nb-NO",
+  "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+  "schema": "anno.nordic-place-review-lock/v1",
+  "selected_quota": 50,
+  "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+  "split": "validation",
+  "validation": {
+    "baseline": {
+      "correct": 147,
+      "correct_seen": 118,
+      "correct_unseen": 29,
+      "loc_suggestions_touching_person": 1,
+      "ordered_selection_sha256": "14c2c5e875ac46e188d07e103022ad7095237fbcfd6c2382b42539edf79744af",
+      "reviews": 200
+    },
+    "decision_evidence_sha256": "e22d216f8c6bd261ff9652a99830dc08c77649b14d62477be6982579bf8466cb",
+    "ordered_gold_sha256": "b31080cf6b923b154540684af8fa28ffc7eeead6d8af7e67a863b9bb12e10527",
+    "ordered_source_sha256": "5779ae7aca870ca222803d9d502f818626d6d001a3d829ff38e32cc675252fe9",
+    "published_reference_confidence_sha256": "90febd8be4db159adfac01e4f7f46ae1513814796abc39cdd9fa2231c4ece801",
+    "quotas": {
+      "0": {
+        "correct": 153,
+        "correct_seen": 153,
+        "correct_unseen": 0,
+        "loc_suggestions_touching_person": 0,
+        "ordered_selection_sha256": "6ae1efbba97f1f0376ff785dc82567495193c753883e4c7a73bd488dc6e6a344",
+        "reviews": 200
+      },
+      "100": {
+        "correct": 122,
+        "correct_seen": 89,
+        "correct_unseen": 33,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "c72816bb65dd7f5a96938820ec26a2cd1204eb757b9a63c6354a1462207fcae8",
+        "reviews": 200
+      },
+      "125": {
+        "correct": 105,
+        "correct_seen": 70,
+        "correct_unseen": 35,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "fe212d228dd9bfa6925d377aee847e647a6ed6e86efed899753ed22faaa487cb",
+        "reviews": 200
+      },
+      "150": {
+        "correct": 83,
+        "correct_seen": 47,
+        "correct_unseen": 36,
+        "loc_suggestions_touching_person": 2,
+        "ordered_selection_sha256": "ce6f4883111827ebcc56f995481581297a2321af1897257d0ec3e4f15747688c",
+        "reviews": 200
+      },
+      "175": {
+        "correct": 60,
+        "correct_seen": 24,
+        "correct_unseen": 36,
+        "loc_suggestions_touching_person": 2,
+        "ordered_selection_sha256": "e76b6d07a035dc9370874ef7e5243125d9970a361ac7cc4fa2b05d37e497231a",
+        "reviews": 200
+      },
+      "200": {
+        "correct": 37,
+        "correct_seen": 0,
+        "correct_unseen": 37,
+        "loc_suggestions_touching_person": 3,
+        "ordered_selection_sha256": "59ff55a57ca28ca34c103dec91900b13660ca7cf41a430cdd761c07b8191bcb2",
+        "reviews": 200
+      },
+      "25": {
+        "correct": 160,
+        "correct_seen": 142,
+        "correct_unseen": 18,
+        "loc_suggestions_touching_person": 0,
+        "ordered_selection_sha256": "c0b3544e3c6e38d2725cd3bbb885a6c4d4c83aa48cb28ed426d638f77bf8f1e3",
+        "reviews": 200
+      },
+      "50": {
+        "correct": 158,
+        "correct_seen": 129,
+        "correct_unseen": 29,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "6eafe73889297948c5e84282ffa4c0f03863708fff489e2ca9a674bac7eb4c2b",
+        "reviews": 200
+      },
+      "75": {
+        "correct": 145,
+        "correct_seen": 112,
+        "correct_unseen": 33,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "af8d9434ce98bb1f54c696df69cfd8da65d4255a0ca102e78f70d3da21682987",
+        "reviews": 200
+      }
+    },
+    "rows": 2033,
+    "training": {
+      "familiar_spellings": 421,
+      "majority_entries": 341,
+      "ordered_familiar_spellings_sha256": "46e4b9458a25e462c8f1485c843077195f03443ce2258c341f9a887441d7537c",
+      "ordered_majority_votes_and_occurrences_sha256": "65a07426e2921b450f3a6b5b6d4739d6a47543dcefb835718f490e7714bce7c6",
+      "rows": 11514,
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2",
+        "ordered_fields_sha256": "fe56cff911a9dd0b17a5bccd19c556e98d04954f16755f2a428536df1617cdd6",
+        "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+        "rows": 11514
+      }
+    }
+  }
+}

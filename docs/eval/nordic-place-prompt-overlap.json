@@ -1,0 +1,94 @@
+{
+  "counterfactual": "Use only native neural candidates and preserve their within-lane order, buying the locked mix's actual familiar and unfamiliar review counts.",
+  "locales": {
+    "da-DK": {
+      "arms": {
+        "locked_mix": {
+          "correct": 161,
+          "correct_seen": 135,
+          "correct_unseen": 26,
+          "ordered_selection_sha256": "86784cbc1b07324644f8eb277ab28e230473758c32eb895fd213847ecce95238",
+          "reviews": 200,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "neural_at_locked_lane_sizes": {
+          "correct": 154,
+          "correct_seen": 128,
+          "correct_unseen": 26,
+          "ordered_selection_sha256": "99b04fa63c251a7022fc218efd131130dcacdff209fab186be9c4443fbcbf651",
+          "reviews": 200,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "pure_neural": {
+          "correct": 162,
+          "correct_seen": 141,
+          "correct_unseen": 21,
+          "ordered_selection_sha256": "616a64cec920e31d5fa80dd5cfc12dd022a26971242f7b9384e8fbaf169a2dc7",
+          "reviews": 200,
+          "reviews_seen": 164,
+          "reviews_unseen": 36
+        }
+      },
+      "familiar_hits_in_mix_vs_lane_matched_neural": {
+        "gained": 22,
+        "lost": 15,
+        "retained": 113
+      },
+      "full_panel_decision_sha256": "3efaffb2ea4fcc0637c0b7eec4764b440c811d3aee5161a4ae7c29502c27a220",
+      "gained_unfamiliar_slots": 5,
+      "prompts_with_a_gain": 5
+    },
+    "sv-SE": {
+      "arms": {
+        "locked_mix": {
+          "correct": 161,
+          "correct_seen": 133,
+          "correct_unseen": 28,
+          "ordered_selection_sha256": "6d9cb7ca08a12eb0a8e313b8f76d5fada44928625c2eb32af8e74fe04b68c78f",
+          "reviews": 200,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "neural_at_locked_lane_sizes": {
+          "correct": 160,
+          "correct_seen": 132,
+          "correct_unseen": 28,
+          "ordered_selection_sha256": "e9c0ce4ed96c401ae3dc0683b3f30d3f542497bbf292b96d51e408e6d7790153",
+          "reviews": 200,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "pure_neural": {
+          "correct": 165,
+          "correct_seen": 142,
+          "correct_unseen": 23,
+          "ordered_selection_sha256": "250ae47e1af29d135c04f03f1b82c70bc241d2aac60a48204717b886119a78f4",
+          "reviews": 200,
+          "reviews_seen": 164,
+          "reviews_unseen": 36
+        }
+      },
+      "familiar_hits_in_mix_vs_lane_matched_neural": {
+        "gained": 19,
+        "lost": 18,
+        "retained": 114
+      },
+      "full_panel_decision_sha256": "74800d3557cf38e142059c49b19caf825c6ba933c3859a29cbef7d5772ec21ab",
+      "gained_unfamiliar_slots": 5,
+      "prompts_with_a_gain": 5
+    }
+  },
+  "ordered_test_publisher_ids_sha256": "9dd3750bfc40f41d6ee1bd9abc813ab5e4255561916eff1044aaae538923624b",
+  "pairing": "Publisher prompt ID shared by the Danish and Swedish translations. Place identities and offsets are locale-specific.",
+  "phase": "Post-hoc comparison of the frozen queues",
+  "prompts_gaining_in_both": 0,
+  "prompts_gaining_in_either": 10,
+  "prompts_gaining_only_in_danish": 5,
+  "prompts_gaining_only_in_swedish": 5,
+  "schema": "anno.nordic-place-gained-prompts/v1",
+  "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+  "test_prompts": 2974,
+  "unit": "One publisher test prompt with at least one additional exact unfamiliar place in that locale"
+}
