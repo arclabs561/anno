@@ -105,11 +105,18 @@ fn plan(args: &ExplainArgs) -> Plan {
             {
                 notes.push("This explicit backend uses its fixed entity inventory and ignores a custom prompt.");
             }
+            if model.is_none() && !*extract_relations && !custom {
+                notes.push("Automatic NER uses trained neural checkpoints. Prepare a model with 'anno models download bert-onnx' or select an explicit rule backend.");
+            }
             if types.is_some() {
                 notes.push("--types filters the output after inference.");
             }
             if *extract_relations {
-                notes.push("Joint-capable backends produce relations directly. The ordinary extraction fallback uses relation heuristics.");
+                if model.is_none() {
+                    notes.push("Automatic relation extraction requires a prepared joint model.");
+                } else {
+                    notes.push("Joint-capable backends produce relations directly. Explicit entity-only backends may use relation heuristics.");
+                }
             }
             (
                 "extract",

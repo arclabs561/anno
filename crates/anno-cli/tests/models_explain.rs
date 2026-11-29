@@ -189,7 +189,7 @@ fn explains_empty_and_prepared_schema_routes_without_starting_workers() {
         dir.path(),
         &["models", "explain", "extract", "--types", "city", "--json"],
     );
-    assert_eq!(filtered["planned_first_attempt"], "stacked");
+    assert_eq!(filtered["planned_first_attempt"], "glinerel-72m");
 }
 
 #[cfg(feature = "onnx-local")]
@@ -259,7 +259,9 @@ fn local_gliner_directory_routes_schema_requests_independently_of_the_stock_stac
         fs::write(export.join(file), b"preflight only").unwrap();
     }
     assert_eq!(local_plan(&args)["planned_first_attempt"], "gliner");
-    let stack = local_plan(&["models", "explain", "extract", "--json"]);
+    let stack = local_plan(&[
+        "models", "explain", "extract", "--model", "stacked", "--json",
+    ]);
     let layer = stack["stacked_layers"]
         .as_array()
         .unwrap()
