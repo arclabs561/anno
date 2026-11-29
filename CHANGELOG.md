@@ -4,8 +4,8 @@
 
 ### Classical NER migration
 
-- `--model crf` now defaults to the bundled English WikiANN checkpoint. To choose another fitted JSON, set `ANNO_CRF_MODEL_PATH`. Builds without `bundled-crf-weights` require an explicit checkpoint.
-- In Rust, replace `CrfNER::new_heuristic()` with `CrfNER::from_env()?` or `CrfNER::with_weights(path)?`. `CrfNER::new()` and `Default` require the bundled feature. The separate `heuristic-crf` backend is deprecated and remains available for replaying older runs.
+- `--model crf` now fetches the pinned English WikiANN checkpoint on first use and reuses the verified cache offline. To choose another fitted JSON, set `ANNO_CRF_MODEL_PATH`. An empty offline cache produces an error with the pinned download command.
+- In Rust, replace `CrfNER::new_heuristic()` with `CrfNER::from_env()?` or `CrfNER::with_weights(path)?`. Use these fallible constructors in place of `CrfNER::new()` and `Default`. The separate `heuristic-crf` backend is deprecated and remains available for replaying older runs.
 
 ### Fixes
 

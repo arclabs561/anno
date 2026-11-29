@@ -4,33 +4,20 @@ use crate::EntityCategory;
 fn english_checkpoint() -> CrfNER {
     CrfNER::with_weights(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/src/backends/crf_weights.json"
+        "/tests/fixtures/wikiann-en-crf.json"
     ))
     .expect("load the tracked WikiANN English checkpoint")
 }
 
-#[cfg(feature = "bundled-crf-weights")]
-#[test]
-fn bundled_default_matches_the_explicit_trained_checkpoint() {
-    let model = CrfNER::default();
-    let explicit = english_checkpoint();
-    assert_eq!(model.version(), "bundled-v1");
-    assert!(explicit.version().starts_with("sha256:"));
-    assert!(!model.weights.is_empty());
-    assert!(model.weights.values().all(|weight| weight.is_finite()));
-    assert_eq!(model.weights, explicit.weights);
-}
-
-#[cfg(feature = "bundled-crf-weights")]
 proptest::proptest! {
     #[test]
-    fn default_and_explicit_checkpoints_agree_on_token_sequences(
+    fn host_and_explicit_checkpoints_agree_on_token_sequences(
         tokens in proptest::collection::vec(proptest::sample::select(vec![
             "John", "the", "O’Neill", "ÉWE", "北", "٣", ".", "unseen",
         ]), 0..12)
     ) {
         static MODELS: OnceLock<(CrfNER, CrfNER)> = OnceLock::new();
-        let (bundled, explicit) = MODELS.get_or_init(|| (CrfNER::new(), english_checkpoint()));
+        let (bundled, explicit) = MODELS.get_or_init(|| { let explicit = english_checkpoint(); (CrfNER::from_weights(explicit.weights.clone()), explicit) });
         proptest::prop_assert_eq!(bundled.tag_tokens(&tokens), explicit.tag_tokens(&tokens));
     }
 }
@@ -1001,4 +988,12 @@ proptest::proptest! {
         }
         proptest::prop_assert_eq!(model.viterbi_decode(&tokens), best_path);
     }
+}
+
+#[cfg(all(feature = "hub-crf-weights", not(target_arch = "wasm32")))]
+#[test]
+#[ignore = "requires the pinned classical Hub release; exercised in CI"]
+fn trained_table_loads_the_same_english_checkpoint() {
+    let model = CrfNER::from_hub().expect("load verified CRF table");
+    assert_eq!(model.weights, english_checkpoint().weights);
 }

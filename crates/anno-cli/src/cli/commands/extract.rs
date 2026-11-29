@@ -1445,6 +1445,20 @@ mod tests {
                 .1,
             "glinerel-72m"
         );
+        #[cfg(feature = "gliner2-fastino")]
+        {
+            let ready = |b| matches!(b, Gliner25 | Gliner);
+            assert_eq!(
+                load_extract_model(None, true, false, ready, load)
+                    .unwrap()
+                    .1,
+                "gliner25"
+            );
+            assert_eq!(
+                load_extract_model(None, true, true, ready, load).unwrap().1,
+                "gliner"
+            );
+        }
         let mut attempts = Vec::new();
         let (_, result) = load_extract_model(
             None,

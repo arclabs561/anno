@@ -1,0 +1,3216 @@
+{
+  "coverage": {
+    "complete_splits": 9,
+    "dataset": "Amazon MASSIVE 1.1",
+    "distinct_publisher_prompt_ids": 16521,
+    "gold_unit": "An exact marked place_name span on an original publisher row",
+    "locale_rows": 49563,
+    "locales": [
+      "nb-NO",
+      "da-DK",
+      "sv-SE"
+    ],
+    "outside_scope": [
+      "Other MASSIVE locales",
+      "Unmarked real-world place mentions",
+      "Naturally occurring requests"
+    ],
+    "prospective_test_prompt_ids": 2974,
+    "prospective_test_rows": 5948,
+    "review_unit": "One distinct proposed location span on a publisher row",
+    "shared_ids_in_publisher_order": {
+      "test": {
+        "ordered_publisher_ids_sha256": "9dd3750bfc40f41d6ee1bd9abc813ab5e4255561916eff1044aaae538923624b",
+        "rows_per_locale": 2974
+      },
+      "train": {
+        "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+        "rows_per_locale": 11514
+      },
+      "validation": {
+        "ordered_publisher_ids_sha256": "bdc5ed3bfa062c45faae11eb4deb5b0f7a396ef084c1e2568e427d596f5f83c3",
+        "rows_per_locale": 2033
+      }
+    },
+    "unfamiliar_surface_basis": "Lowercase spelling absent from every marked place in the same locale's training split"
+  },
+  "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+  "panels": {
+    "da-DK-test": {
+      "baseline": {
+        "correct": 162,
+        "correct_seen": 141,
+        "correct_unseen": 21,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "616a64cec920e31d5fa80dd5cfc12dd022a26971242f7b9384e8fbaf169a2dc7",
+        "paired": {
+          "gained_seen": 0,
+          "gained_unseen": 0,
+          "lost_seen": 0,
+          "lost_unseen": 0,
+          "retained_seen": 141,
+          "retained_unseen": 21
+        },
+        "people_touched": 1,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 28,
+        "reviews_seen": 164,
+        "reviews_unseen": 36
+      },
+      "budget": 200,
+      "candidate_rank_hashes": {
+        "dictionary": "876bb8a02891f10929d974664d401c20cc851546ab672f26910e311916002421",
+        "familiar_fused": "954adbc69c56fdcdd28fb4afc5157695b2e7b6f852ec1868189bcc09f4e85417",
+        "neural": "6ec07f93474058eff8c46d3644a59bd6d86c6a09d6858f80b11aecf93ecbeacd",
+        "unseen": "617b3866d2e14311870fdef45b1b4de03c98a3057f1412df6412d249d8c3aed9"
+      },
+      "candidates": {
+        "both": 181,
+        "both_exact": 161,
+        "both_exact_seen": 161,
+        "both_exact_unseen": 0,
+        "dictionary": 211,
+        "dictionary_duplicate_locations": 0,
+        "dictionary_exact": 172,
+        "dictionary_exact_seen": 172,
+        "dictionary_exact_unseen": 0,
+        "native_scores": 2374,
+        "neural": 650,
+        "neural_duplicate_locations": 0,
+        "neural_exact": 235,
+        "neural_exact_seen": 193,
+        "neural_exact_unseen": 42,
+        "oracle_correct_at_budget": 200,
+        "union": 680,
+        "union_exact": 246,
+        "union_exact_seen": 204,
+        "union_exact_unseen": 42,
+        "union_seen": 284,
+        "union_unseen": 396
+      },
+      "cohort": "MASSIVE da-DK",
+      "diagnostic": {
+        "correct": 161,
+        "correct_seen": 135,
+        "correct_unseen": 26,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "86784cbc1b07324644f8eb277ab28e230473758c32eb895fd213847ecce95238",
+        "paired": {
+          "gained_seen": 16,
+          "gained_unseen": 5,
+          "lost_seen": 22,
+          "lost_unseen": 0,
+          "retained_seen": 119,
+          "retained_unseen": 21
+        },
+        "people_touched": 1,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 30,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "locale": "da-DK",
+      "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+      "ordered_confidence_sha256": "7a1583c5e01dbe94d78f9032f3ef8fe65c7b4d0c570564b347331d03a7147192",
+      "ordered_dictionary_sha256": "2b1352c10a2c716484dd8f09c8dc320088dbe4dcaef4780868c311b2addc9034",
+      "ordered_gold_sha256": "9e4187bc2e3c771df3aa460574254198667f0a599ab01c43eeecd89c04ad260d",
+      "ordered_neural_sha256": "577321b6ddfb6f97c84c69220b0b2149f72250c5bac8b9b12c55ed8d54ecfd17",
+      "ordered_source_sha256": "716473d84714057b2c392e94e6451d5f4abf664adabbb27187d7b3515d6a9e34",
+      "producer": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "1257fdab4847b358a83533785de5e18128985501cd6ac399bd4f01fc9efcfe22",
+        "lexicon_executable_sha256": "87ddd1880e6d9fa4ff31f139f3f97c0b1f0e2bf8f326044fc2e64276b54675ca",
+        "observed": "nuner",
+        "ordered_nonconfidence_payload_sha256": "b22880aec7ae87f095bb69911fcac901d016436ab69a4e822a8412f2b55ddd44",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "quotas": {
+        "0": {
+          "correct": 170,
+          "correct_seen": 170,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "2dda2abb0278461093468ea57b8fca25c8e5a8797a0cdebd06a853535a4ed6ca",
+          "paired": {
+            "gained_seen": 41,
+            "gained_unseen": 0,
+            "lost_seen": 12,
+            "lost_unseen": 21,
+            "retained_seen": 129,
+            "retained_unseen": 0
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 17,
+          "reviews_seen": 200,
+          "reviews_unseen": 0
+        },
+        "100": {
+          "correct": 124,
+          "correct_seen": 91,
+          "correct_unseen": 33,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "949008525e2a213cf4333d584244bb9b3ff1a10a2943ff4ccb124ed3090444dd",
+          "paired": {
+            "gained_seen": 9,
+            "gained_unseen": 12,
+            "lost_seen": 59,
+            "lost_unseen": 0,
+            "retained_seen": 82,
+            "retained_unseen": 21
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 68,
+          "reviews_seen": 100,
+          "reviews_unseen": 100
+        },
+        "125": {
+          "correct": 104,
+          "correct_seen": 71,
+          "correct_unseen": 33,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "bd13c4928093b51df09c233a7b1489d75da1e879639de269f7318a9cd92f4e78",
+          "paired": {
+            "gained_seen": 4,
+            "gained_unseen": 12,
+            "lost_seen": 74,
+            "lost_unseen": 0,
+            "retained_seen": 67,
+            "retained_unseen": 21
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 87,
+          "reviews_seen": 75,
+          "reviews_unseen": 125
+        },
+        "150": {
+          "correct": 81,
+          "correct_seen": 47,
+          "correct_unseen": 34,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "cab43377b206ec1da50e952d2c21d9cd4573121704dfb654e70e1986fdf65dae",
+          "paired": {
+            "gained_seen": 2,
+            "gained_unseen": 13,
+            "lost_seen": 96,
+            "lost_unseen": 0,
+            "retained_seen": 45,
+            "retained_unseen": 21
+          },
+          "people_touched": 3,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 109,
+          "reviews_seen": 50,
+          "reviews_unseen": 150
+        },
+        "175": {
+          "correct": 58,
+          "correct_seen": 23,
+          "correct_unseen": 35,
+          "loc_suggestions_touching_person": 6,
+          "ordered_selection_sha256": "bda64e27f3c5801a597abf3bf5912bef9acaba8601b5f3b3827efb770c1828fb",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 14,
+            "lost_seen": 118,
+            "lost_unseen": 0,
+            "retained_seen": 23,
+            "retained_unseen": 21
+          },
+          "people_touched": 6,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 133,
+          "reviews_seen": 25,
+          "reviews_unseen": 175
+        },
+        "200": {
+          "correct": 35,
+          "correct_seen": 0,
+          "correct_unseen": 35,
+          "loc_suggestions_touching_person": 6,
+          "ordered_selection_sha256": "07bb3159b3e26e4f5ac3fcd7a79502b94a75c92b566999fb8e44ba3980240303",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 14,
+            "lost_seen": 141,
+            "lost_unseen": 0,
+            "retained_seen": 0,
+            "retained_unseen": 21
+          },
+          "people_touched": 6,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 153,
+          "reviews_seen": 0,
+          "reviews_unseen": 200
+        },
+        "25": {
+          "correct": 171,
+          "correct_seen": 156,
+          "correct_unseen": 15,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "dbe4053b3fd22be7007d27b5ddb42b9cb058a7a00267841c8563f8f221ba4c8d",
+          "paired": {
+            "gained_seen": 30,
+            "gained_unseen": 0,
+            "lost_seen": 15,
+            "lost_unseen": 6,
+            "retained_seen": 126,
+            "retained_unseen": 15
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 19,
+          "reviews_seen": 175,
+          "reviews_unseen": 25
+        },
+        "50": {
+          "correct": 161,
+          "correct_seen": 135,
+          "correct_unseen": 26,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "86784cbc1b07324644f8eb277ab28e230473758c32eb895fd213847ecce95238",
+          "paired": {
+            "gained_seen": 16,
+            "gained_unseen": 5,
+            "lost_seen": 22,
+            "lost_unseen": 0,
+            "retained_seen": 119,
+            "retained_unseen": 21
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 30,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "75": {
+          "correct": 141,
+          "correct_seen": 112,
+          "correct_unseen": 29,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "9b62cb89c4f619750a19c0e007e6c18d9b54221a930053f428788c6c0cddbc59",
+          "paired": {
+            "gained_seen": 10,
+            "gained_unseen": 8,
+            "lost_seen": 39,
+            "lost_unseen": 0,
+            "retained_seen": 102,
+            "retained_unseen": 21
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 50,
+          "reviews_seen": 125,
+          "reviews_unseen": 75
+        }
+      },
+      "reference": {
+        "marked_people": 218,
+        "marked_places": 282,
+        "marked_places_seen": 209,
+        "marked_places_unseen": 73,
+        "rows_without_marked_place": 2713
+      },
+      "role": "transfer-test",
+      "rows": 2974,
+      "schema": "anno.nordic-place-review-panel/v1",
+      "selected": {
+        "correct": 161,
+        "correct_seen": 135,
+        "correct_unseen": 26,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "86784cbc1b07324644f8eb277ab28e230473758c32eb895fd213847ecce95238",
+        "paired": {
+          "gained_seen": 16,
+          "gained_unseen": 5,
+          "lost_seen": 22,
+          "lost_unseen": 0,
+          "retained_seen": 119,
+          "retained_unseen": 21
+        },
+        "people_touched": 1,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 30,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "29df4f5e464dfa2613b2d1b60fc1fd35f8536f12dbab4db13f65bc35dbbf3876",
+        "ordered_fields_sha256": "578c086ca3a700eae2ddd8d3ba84c33382db0271630635c98233025de4f16b7a",
+        "ordered_publisher_ids_sha256": "9dd3750bfc40f41d6ee1bd9abc813ab5e4255561916eff1044aaae538923624b",
+        "rows": 2974
+      },
+      "split": "test",
+      "training": {
+        "familiar_spellings": 419,
+        "majority_entries": 340,
+        "ordered_familiar_spellings_sha256": "eaf2c15e43d1419065fe52ce1a098d1104395a0c56fd6166639fa59617e40d8b",
+        "ordered_majority_votes_and_occurrences_sha256": "06ae4cecc2345429ffb7826f13e16d805232e977cf809b4dcc983a6dd04dfea4",
+        "rows": 11514,
+        "source": {
+          "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+          "member_sha256": "29df4f5e464dfa2613b2d1b60fc1fd35f8536f12dbab4db13f65bc35dbbf3876",
+          "ordered_fields_sha256": "33cd86abb4ab075c5e31ea831bbcaf8741a3bd7e4e8803077a3e79e6e5b50221",
+          "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+          "rows": 11514
+        }
+      }
+    },
+    "da-DK-train": {
+      "baseline": {
+        "correct": 164,
+        "correct_seen": 164,
+        "correct_unseen": 0,
+        "loc_suggestions_touching_person": 0,
+        "ordered_selection_sha256": "936ea96385c08037263bee5dd2048d7eec9bcc6562b6072b3728928bc2030de5",
+        "paired": {
+          "gained_seen": 0,
+          "gained_unseen": 0,
+          "lost_seen": 0,
+          "lost_unseen": 0,
+          "retained_seen": 164,
+          "retained_unseen": 0
+        },
+        "people_touched": 0,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 33,
+        "reviews_seen": 183,
+        "reviews_unseen": 17
+      },
+      "budget": 200,
+      "candidate_rank_hashes": {
+        "dictionary": "053b14c843393c05b965eccc397ce640ce212694cf1ebd4c04939f3e436286bd",
+        "familiar_fused": "afd31f9844be1896b25f4bb9c050955f848b520b8891d9390df5b42aad66b958",
+        "neural": "04e3f9ec44b15935b0a0d25e65b828f5b222129085ac0197935b4f588c0e05ac",
+        "unseen": "e955795085b49908c600d73aacea5e80e4ba7abcf432904ed1d4cca89e8ca2ef"
+      },
+      "candidates": {
+        "both": 868,
+        "both_exact": 817,
+        "both_exact_seen": 817,
+        "both_exact_unseen": 0,
+        "dictionary": 1034,
+        "dictionary_duplicate_locations": 0,
+        "dictionary_exact": 944,
+        "dictionary_exact_seen": 944,
+        "dictionary_exact_unseen": 0,
+        "native_scores": 9367,
+        "neural": 2575,
+        "neural_duplicate_locations": 0,
+        "neural_exact": 921,
+        "neural_exact_seen": 921,
+        "neural_exact_unseen": 0,
+        "oracle_correct_at_budget": 200,
+        "union": 2741,
+        "union_exact": 1048,
+        "union_exact_seen": 1048,
+        "union_exact_unseen": 0,
+        "union_seen": 1309,
+        "union_unseen": 1432
+      },
+      "cohort": "MASSIVE da-DK",
+      "diagnostic": {
+        "correct": 141,
+        "correct_seen": 141,
+        "correct_unseen": 0,
+        "loc_suggestions_touching_person": 2,
+        "ordered_selection_sha256": "eec6b980ffc321f37b0bc1b24f0c3611892178c8b2900f65f14d926a61855852",
+        "paired": {
+          "gained_seen": 60,
+          "gained_unseen": 0,
+          "lost_seen": 83,
+          "lost_unseen": 0,
+          "retained_seen": 81,
+          "retained_unseen": 0
+        },
+        "people_touched": 2,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 52,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "locale": "da-DK",
+      "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+      "ordered_confidence_sha256": "5ac273c36be979ba68dbab5ab6746ebd94a02211202e2102da83d2b5ee4f91f1",
+      "ordered_dictionary_sha256": "99db46508825b69d619257310943b4c5c67a1d7f36a9f8f886345db1df01f31b",
+      "ordered_gold_sha256": "96429d59975bd432d6315e2b1376a33673737762dd5ec13a2962c02fce3098d1",
+      "ordered_neural_sha256": "b39ef61c74a0d9eec36e35968aed7f757b44b3006548bbc6766ba371d4bcfa3e",
+      "ordered_source_sha256": "8f7fb7ca51ef7b634e57f55d413e8d9593222983dc781bfea8caa928b8a595d7",
+      "producer": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "1257fdab4847b358a83533785de5e18128985501cd6ac399bd4f01fc9efcfe22",
+        "lexicon_executable_sha256": "87ddd1880e6d9fa4ff31f139f3f97c0b1f0e2bf8f326044fc2e64276b54675ca",
+        "observed": "nuner",
+        "ordered_nonconfidence_payload_sha256": "fe3bfe01271e90165edf3f8bab4efb9d24d67b74f0cba5345d9b35ca499f3b27",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "quotas": {
+        "0": {
+          "correct": 188,
+          "correct_seen": 188,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "540a1b6d7a390b2e27cd9a5d4559976b338347b86bad2a65f1366bee3f2e9f6c",
+          "paired": {
+            "gained_seen": 80,
+            "gained_unseen": 0,
+            "lost_seen": 56,
+            "lost_unseen": 0,
+            "retained_seen": 108,
+            "retained_unseen": 0
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 10,
+          "reviews_seen": 200,
+          "reviews_unseen": 0
+        },
+        "100": {
+          "correct": 94,
+          "correct_seen": 94,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "6722f2de6a0e9ddbbf2e0ed6e82d25971d8517c6cd802fda67858ec63f2b8c45",
+          "paired": {
+            "gained_seen": 30,
+            "gained_unseen": 0,
+            "lost_seen": 100,
+            "lost_unseen": 0,
+            "retained_seen": 64,
+            "retained_unseen": 0
+          },
+          "people_touched": 3,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 94,
+          "reviews_seen": 100,
+          "reviews_unseen": 100
+        },
+        "125": {
+          "correct": 69,
+          "correct_seen": 69,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 5,
+          "ordered_selection_sha256": "b156694b71c365db1353f2b0978541e54fd9c7f3560fc098bc6ed52f78715505",
+          "paired": {
+            "gained_seen": 20,
+            "gained_unseen": 0,
+            "lost_seen": 115,
+            "lost_unseen": 0,
+            "retained_seen": 49,
+            "retained_unseen": 0
+          },
+          "people_touched": 5,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 118,
+          "reviews_seen": 75,
+          "reviews_unseen": 125
+        },
+        "150": {
+          "correct": 47,
+          "correct_seen": 47,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 5,
+          "ordered_selection_sha256": "a39a26d8f0dd7572fc020909eddce3377e08ce2b16d880555cb42d2f2b596c90",
+          "paired": {
+            "gained_seen": 12,
+            "gained_unseen": 0,
+            "lost_seen": 129,
+            "lost_unseen": 0,
+            "retained_seen": 35,
+            "retained_unseen": 0
+          },
+          "people_touched": 5,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 140,
+          "reviews_seen": 50,
+          "reviews_unseen": 150
+        },
+        "175": {
+          "correct": 24,
+          "correct_seen": 24,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 5,
+          "ordered_selection_sha256": "b9ed0bf1f792cab330cb929cad698c56b24986e0230aba6c561e1e9456e17b51",
+          "paired": {
+            "gained_seen": 4,
+            "gained_unseen": 0,
+            "lost_seen": 144,
+            "lost_unseen": 0,
+            "retained_seen": 20,
+            "retained_unseen": 0
+          },
+          "people_touched": 5,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 161,
+          "reviews_seen": 25,
+          "reviews_unseen": 175
+        },
+        "200": {
+          "correct": 0,
+          "correct_seen": 0,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 7,
+          "ordered_selection_sha256": "e20cbb54b3f69505c6383c2ac5ea11155dcd73df5b9125cc9b3c9218bd560543",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 0,
+            "lost_seen": 164,
+            "lost_unseen": 0,
+            "retained_seen": 0,
+            "retained_unseen": 0
+          },
+          "people_touched": 7,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 184,
+          "reviews_seen": 0,
+          "reviews_unseen": 200
+        },
+        "25": {
+          "correct": 165,
+          "correct_seen": 165,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "a3871d035d72eb6edf6eddac9c5eac54ad8f8f56eab4ad5b7bd6ea2c3fa58cf3",
+          "paired": {
+            "gained_seen": 73,
+            "gained_unseen": 0,
+            "lost_seen": 72,
+            "lost_unseen": 0,
+            "retained_seen": 92,
+            "retained_unseen": 0
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 32,
+          "reviews_seen": 175,
+          "reviews_unseen": 25
+        },
+        "50": {
+          "correct": 141,
+          "correct_seen": 141,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "eec6b980ffc321f37b0bc1b24f0c3611892178c8b2900f65f14d926a61855852",
+          "paired": {
+            "gained_seen": 60,
+            "gained_unseen": 0,
+            "lost_seen": 83,
+            "lost_unseen": 0,
+            "retained_seen": 81,
+            "retained_unseen": 0
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 52,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "75": {
+          "correct": 116,
+          "correct_seen": 116,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "292f8d9cbc47b2c8bd25c2b3d340dfc2cc216d8f7089992db5ff2796eb74664b",
+          "paired": {
+            "gained_seen": 47,
+            "gained_unseen": 0,
+            "lost_seen": 95,
+            "lost_unseen": 0,
+            "retained_seen": 69,
+            "retained_unseen": 0
+          },
+          "people_touched": 3,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 74,
+          "reviews_seen": 125,
+          "reviews_unseen": 75
+        }
+      },
+      "reference": {
+        "marked_people": 863,
+        "marked_places": 1085,
+        "marked_places_seen": 1085,
+        "marked_places_unseen": 0,
+        "rows_without_marked_place": 10516
+      },
+      "role": "in-sample",
+      "rows": 11514,
+      "schema": "anno.nordic-place-review-panel/v1",
+      "selected": {
+        "correct": 141,
+        "correct_seen": 141,
+        "correct_unseen": 0,
+        "loc_suggestions_touching_person": 2,
+        "ordered_selection_sha256": "eec6b980ffc321f37b0bc1b24f0c3611892178c8b2900f65f14d926a61855852",
+        "paired": {
+          "gained_seen": 60,
+          "gained_unseen": 0,
+          "lost_seen": 83,
+          "lost_unseen": 0,
+          "retained_seen": 81,
+          "retained_unseen": 0
+        },
+        "people_touched": 2,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 52,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "29df4f5e464dfa2613b2d1b60fc1fd35f8536f12dbab4db13f65bc35dbbf3876",
+        "ordered_fields_sha256": "33cd86abb4ab075c5e31ea831bbcaf8741a3bd7e4e8803077a3e79e6e5b50221",
+        "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+        "rows": 11514
+      },
+      "split": "train",
+      "training": {
+        "familiar_spellings": 419,
+        "majority_entries": 340,
+        "ordered_familiar_spellings_sha256": "eaf2c15e43d1419065fe52ce1a098d1104395a0c56fd6166639fa59617e40d8b",
+        "ordered_majority_votes_and_occurrences_sha256": "06ae4cecc2345429ffb7826f13e16d805232e977cf809b4dcc983a6dd04dfea4",
+        "rows": 11514,
+        "source": {
+          "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+          "member_sha256": "29df4f5e464dfa2613b2d1b60fc1fd35f8536f12dbab4db13f65bc35dbbf3876",
+          "ordered_fields_sha256": "33cd86abb4ab075c5e31ea831bbcaf8741a3bd7e4e8803077a3e79e6e5b50221",
+          "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+          "rows": 11514
+        }
+      }
+    },
+    "da-DK-validation": {
+      "baseline": {
+        "correct": 146,
+        "correct_seen": 124,
+        "correct_unseen": 22,
+        "loc_suggestions_touching_person": 3,
+        "ordered_selection_sha256": "5c1ccbd8adc6934cc0a9c2c07bdcd6d7a0d7eb8ad0b8a8860f38769d055be441",
+        "paired": {
+          "gained_seen": 0,
+          "gained_unseen": 0,
+          "lost_seen": 0,
+          "lost_unseen": 0,
+          "retained_seen": 124,
+          "retained_unseen": 22
+        },
+        "people_touched": 3,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 48,
+        "reviews_seen": 146,
+        "reviews_unseen": 54
+      },
+      "budget": 200,
+      "candidate_rank_hashes": {
+        "dictionary": "8ebb1efdeccf93e61dd7e74744cc3bffc6312f7c47383c862dfcc05eb23053b7",
+        "familiar_fused": "af94a9ab2287bfddda01c9edadf120ae41b1e9b0f7bfa14f636f3496cbf6bc71",
+        "neural": "50501fcc8d1b05012d5d800f162ef29875609f20de6bdb6a2318b2a94aac2ede",
+        "unseen": "20810ea0d4cb5f6b5db178fd7adc016e68494da47a24c0465cc8858053da7459"
+      },
+      "candidates": {
+        "both": 137,
+        "both_exact": 124,
+        "both_exact_seen": 124,
+        "both_exact_unseen": 0,
+        "dictionary": 165,
+        "dictionary_duplicate_locations": 0,
+        "dictionary_exact": 134,
+        "dictionary_exact_seen": 134,
+        "dictionary_exact_unseen": 0,
+        "native_scores": 1614,
+        "neural": 448,
+        "neural_duplicate_locations": 0,
+        "neural_exact": 177,
+        "neural_exact_seen": 142,
+        "neural_exact_unseen": 35,
+        "oracle_correct_at_budget": 187,
+        "union": 476,
+        "union_exact": 187,
+        "union_exact_seen": 152,
+        "union_exact_unseen": 35,
+        "union_seen": 207,
+        "union_unseen": 269
+      },
+      "cohort": "MASSIVE da-DK",
+      "diagnostic": {
+        "correct": 150,
+        "correct_seen": 129,
+        "correct_unseen": 21,
+        "loc_suggestions_touching_person": 3,
+        "ordered_selection_sha256": "2b4892b5dbe6c7bcdabfa7e8e3e9e7f151ef685bc7f972a320daf70dc4cfec32",
+        "paired": {
+          "gained_seen": 12,
+          "gained_unseen": 0,
+          "lost_seen": 7,
+          "lost_unseen": 1,
+          "retained_seen": 117,
+          "retained_unseen": 21
+        },
+        "people_touched": 3,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 43,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "locale": "da-DK",
+      "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+      "ordered_confidence_sha256": "7157e11cd8f7e79564e1ac32220ffd15a45e69da50e49955c49b1ab1e39a9837",
+      "ordered_dictionary_sha256": "d2b691465b60cf2232b4a9fec13991ee7bd6cee2037e430ec6fba05fa46b84ef",
+      "ordered_gold_sha256": "b20a730b956f2245c510d47852876043d5a75d7ff702110375efaeacda77d959",
+      "ordered_neural_sha256": "83c3eaba903c718dca40fba928da7c428643ec74101f48ffd134d09a731b120a",
+      "ordered_source_sha256": "304f71afc321f5a653d779e9b4519d587b7b186c47cd398b04ab803aa8516edb",
+      "producer": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "1257fdab4847b358a83533785de5e18128985501cd6ac399bd4f01fc9efcfe22",
+        "lexicon_executable_sha256": "87ddd1880e6d9fa4ff31f139f3f97c0b1f0e2bf8f326044fc2e64276b54675ca",
+        "observed": "nuner",
+        "ordered_nonconfidence_payload_sha256": "d65c8cee4faa6f13d59375bd89f3d0db6731da8931b7fe4176a286724231d385",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "quotas": {
+        "0": {
+          "correct": 148,
+          "correct_seen": 148,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "f30b146164b047cce4b70e505fceb63bc14ffce6ef3bb0f4fea7dc6ec75a44d7",
+          "paired": {
+            "gained_seen": 24,
+            "gained_unseen": 0,
+            "lost_seen": 0,
+            "lost_unseen": 22,
+            "retained_seen": 124,
+            "retained_unseen": 0
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 40,
+          "reviews_seen": 200,
+          "reviews_unseen": 0
+        },
+        "100": {
+          "correct": 119,
+          "correct_seen": 92,
+          "correct_unseen": 27,
+          "loc_suggestions_touching_person": 4,
+          "ordered_selection_sha256": "22cd692cacf7a50e2f30de5fbea56f74bbc09f5280ee08ad0d5b0f9c2629ad55",
+          "paired": {
+            "gained_seen": 2,
+            "gained_unseen": 5,
+            "lost_seen": 34,
+            "lost_unseen": 0,
+            "retained_seen": 90,
+            "retained_unseen": 22
+          },
+          "people_touched": 4,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 73,
+          "reviews_seen": 100,
+          "reviews_unseen": 100
+        },
+        "125": {
+          "correct": 104,
+          "correct_seen": 72,
+          "correct_unseen": 32,
+          "loc_suggestions_touching_person": 5,
+          "ordered_selection_sha256": "e171988be792a3d0ab55c8c9b5693c9134724b5b54ecb3c1e6031a2593692c83",
+          "paired": {
+            "gained_seen": 1,
+            "gained_unseen": 10,
+            "lost_seen": 53,
+            "lost_unseen": 0,
+            "retained_seen": 71,
+            "retained_unseen": 22
+          },
+          "people_touched": 5,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 87,
+          "reviews_seen": 75,
+          "reviews_unseen": 125
+        },
+        "150": {
+          "correct": 83,
+          "correct_seen": 49,
+          "correct_unseen": 34,
+          "loc_suggestions_touching_person": 6,
+          "ordered_selection_sha256": "219c1392e7810b09bfbdb32e4714eeb82414cccb6872b44582f2d15bff37565c",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 12,
+            "lost_seen": 75,
+            "lost_unseen": 0,
+            "retained_seen": 49,
+            "retained_unseen": 22
+          },
+          "people_touched": 6,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 106,
+          "reviews_seen": 50,
+          "reviews_unseen": 150
+        },
+        "175": {
+          "correct": 59,
+          "correct_seen": 25,
+          "correct_unseen": 34,
+          "loc_suggestions_touching_person": 6,
+          "ordered_selection_sha256": "60829f0d69de12d33946f6c5ed6da2a2449ee4b61ee55a396205ca30085d1933",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 12,
+            "lost_seen": 99,
+            "lost_unseen": 0,
+            "retained_seen": 25,
+            "retained_unseen": 22
+          },
+          "people_touched": 6,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 130,
+          "reviews_seen": 25,
+          "reviews_unseen": 175
+        },
+        "200": {
+          "correct": 34,
+          "correct_seen": 0,
+          "correct_unseen": 34,
+          "loc_suggestions_touching_person": 6,
+          "ordered_selection_sha256": "11a7c67e4b9883fde2ab1c21bfd05d1135036bfed5a17ccaa303188491459c1f",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 12,
+            "lost_seen": 124,
+            "lost_unseen": 0,
+            "retained_seen": 0,
+            "retained_unseen": 22
+          },
+          "people_touched": 6,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 155,
+          "reviews_seen": 0,
+          "reviews_unseen": 200
+        },
+        "25": {
+          "correct": 156,
+          "correct_seen": 139,
+          "correct_unseen": 17,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "ac5c2ace4069c9b62723c2043ea4d69bdec9e084bb59975e45d1953da18e63b5",
+          "paired": {
+            "gained_seen": 19,
+            "gained_unseen": 0,
+            "lost_seen": 4,
+            "lost_unseen": 5,
+            "retained_seen": 120,
+            "retained_unseen": 17
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 35,
+          "reviews_seen": 175,
+          "reviews_unseen": 25
+        },
+        "50": {
+          "correct": 150,
+          "correct_seen": 129,
+          "correct_unseen": 21,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "2b4892b5dbe6c7bcdabfa7e8e3e9e7f151ef685bc7f972a320daf70dc4cfec32",
+          "paired": {
+            "gained_seen": 12,
+            "gained_unseen": 0,
+            "lost_seen": 7,
+            "lost_unseen": 1,
+            "retained_seen": 117,
+            "retained_unseen": 21
+          },
+          "people_touched": 3,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 43,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "75": {
+          "correct": 139,
+          "correct_seen": 114,
+          "correct_unseen": 25,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "a2bb983266bbbcdd291983d80917f627c8c7529ac72b6765d2462fdc61efb9a8",
+          "paired": {
+            "gained_seen": 4,
+            "gained_unseen": 3,
+            "lost_seen": 14,
+            "lost_unseen": 0,
+            "retained_seen": 110,
+            "retained_unseen": 22
+          },
+          "people_touched": 3,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 54,
+          "reviews_seen": 125,
+          "reviews_unseen": 75
+        }
+      },
+      "reference": {
+        "marked_people": 132,
+        "marked_places": 209,
+        "marked_places_seen": 157,
+        "marked_places_unseen": 52,
+        "rows_without_marked_place": 1841
+      },
+      "role": "descriptive-validation",
+      "rows": 2033,
+      "schema": "anno.nordic-place-review-panel/v1",
+      "selected": {
+        "correct": 150,
+        "correct_seen": 129,
+        "correct_unseen": 21,
+        "loc_suggestions_touching_person": 3,
+        "ordered_selection_sha256": "2b4892b5dbe6c7bcdabfa7e8e3e9e7f151ef685bc7f972a320daf70dc4cfec32",
+        "paired": {
+          "gained_seen": 12,
+          "gained_unseen": 0,
+          "lost_seen": 7,
+          "lost_unseen": 1,
+          "retained_seen": 117,
+          "retained_unseen": 21
+        },
+        "people_touched": 3,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 43,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "29df4f5e464dfa2613b2d1b60fc1fd35f8536f12dbab4db13f65bc35dbbf3876",
+        "ordered_fields_sha256": "1b94a470bc0ead5fb3de3582aa32bb2e5e8d5c43364a2afbf45bd4711ea38e30",
+        "ordered_publisher_ids_sha256": "bdc5ed3bfa062c45faae11eb4deb5b0f7a396ef084c1e2568e427d596f5f83c3",
+        "rows": 2033
+      },
+      "split": "validation",
+      "training": {
+        "familiar_spellings": 419,
+        "majority_entries": 340,
+        "ordered_familiar_spellings_sha256": "eaf2c15e43d1419065fe52ce1a098d1104395a0c56fd6166639fa59617e40d8b",
+        "ordered_majority_votes_and_occurrences_sha256": "06ae4cecc2345429ffb7826f13e16d805232e977cf809b4dcc983a6dd04dfea4",
+        "rows": 11514,
+        "source": {
+          "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+          "member_sha256": "29df4f5e464dfa2613b2d1b60fc1fd35f8536f12dbab4db13f65bc35dbbf3876",
+          "ordered_fields_sha256": "33cd86abb4ab075c5e31ea831bbcaf8741a3bd7e4e8803077a3e79e6e5b50221",
+          "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+          "rows": 11514
+        }
+      }
+    },
+    "nb-NO-test": {
+      "baseline": {
+        "correct": 162,
+        "correct_seen": 137,
+        "correct_unseen": 25,
+        "loc_suggestions_touching_person": 0,
+        "ordered_selection_sha256": "aa9f845fb0bd4ef493fdbf264a8f1fe45ea5b1f01ca0ef64aeb01ec348d20956",
+        "paired": {
+          "gained_seen": 0,
+          "gained_unseen": 0,
+          "lost_seen": 0,
+          "lost_unseen": 0,
+          "retained_seen": 137,
+          "retained_unseen": 25
+        },
+        "people_touched": 0,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 26,
+        "reviews_seen": 164,
+        "reviews_unseen": 36
+      },
+      "budget": 200,
+      "candidate_rank_hashes": {
+        "dictionary": "632bcebdeae40571e6810e55e5aa2429e05f0adb3f8d4adbdf080b46e625f321",
+        "familiar_fused": "f5b471b250e80e409373f987ddebc38a81186c947a5b4e777ca81b68e62fb188",
+        "neural": "7443df22e5e9df6da987ab0098244c45faede9010d01c5e21b2a9412d88d9245",
+        "unseen": "f2d205fee874ec9cb81bf7ada8287eee4e3ce92bdd71e225d8e0912ef6efcd17"
+      },
+      "candidates": {
+        "both": 163,
+        "both_exact": 150,
+        "both_exact_seen": 150,
+        "both_exact_unseen": 0,
+        "dictionary": 202,
+        "dictionary_duplicate_locations": 0,
+        "dictionary_exact": 170,
+        "dictionary_exact_seen": 170,
+        "dictionary_exact_unseen": 0,
+        "native_scores": 2345,
+        "neural": 634,
+        "neural_duplicate_locations": 0,
+        "neural_exact": 229,
+        "neural_exact_seen": 186,
+        "neural_exact_unseen": 43,
+        "oracle_correct_at_budget": 200,
+        "union": 673,
+        "union_exact": 249,
+        "union_exact_seen": 206,
+        "union_exact_unseen": 43,
+        "union_seen": 292,
+        "union_unseen": 381
+      },
+      "cohort": "MASSIVE nb-NO",
+      "diagnostic": {
+        "correct": 165,
+        "correct_seen": 137,
+        "correct_unseen": 28,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "81061f75683aa4f420ae4f5b8891cefcfba807c9c4c4f8bcda89a349b1d4484f",
+        "paired": {
+          "gained_seen": 22,
+          "gained_unseen": 3,
+          "lost_seen": 22,
+          "lost_unseen": 0,
+          "retained_seen": 115,
+          "retained_unseen": 25
+        },
+        "people_touched": 1,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 29,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "locale": "nb-NO",
+      "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+      "ordered_confidence_sha256": "6491bf561036a0044da29579645fed3e8e217898e7412f22fe1fe9783d145115",
+      "ordered_dictionary_sha256": "b9de74fb092bc63702a188ee4a1945bc7773548df2edc7bd86d0bd12edc2105e",
+      "ordered_gold_sha256": "95bb8824248e99344da0254026959a2780317598bf50deec4b51b63aef890969",
+      "ordered_neural_sha256": "19640085123dc3bee8a6d18b17221343e8b497ed303b9191bf5305e92f747542",
+      "ordered_source_sha256": "2dbf0e47b7a41c0738c7249c3f13c89a9fd4a9a3d44e0669d838025f4f7675c3",
+      "producer": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "d52dccaa983a064dcfd6d0cc258d4cc0c431e066f3d1ac99bf34f702a6455e7e",
+        "lexicon_executable_sha256": "87ddd1880e6d9fa4ff31f139f3f97c0b1f0e2bf8f326044fc2e64276b54675ca",
+        "observed": "nuner",
+        "ordered_nonconfidence_payload_sha256": "693a58ad3fb8ecc919170998784f521cdf6940126532e288ad8e953bf557b8c5",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "quotas": {
+        "0": {
+          "correct": 173,
+          "correct_seen": 173,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "f9602a41e747be466b7f0c3f6a27b4eb2681f4edc19f1383fdd67b0ec797148b",
+          "paired": {
+            "gained_seen": 44,
+            "gained_unseen": 0,
+            "lost_seen": 8,
+            "lost_unseen": 25,
+            "retained_seen": 129,
+            "retained_unseen": 0
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 20,
+          "reviews_seen": 200,
+          "reviews_unseen": 0
+        },
+        "100": {
+          "correct": 133,
+          "correct_seen": 94,
+          "correct_unseen": 39,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "87bec860ef08ae5bb67096fdb7113ae06e8bcbc9b4a2502f099a825ccf4ee45f",
+          "paired": {
+            "gained_seen": 13,
+            "gained_unseen": 14,
+            "lost_seen": 56,
+            "lost_unseen": 0,
+            "retained_seen": 81,
+            "retained_unseen": 25
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 56,
+          "reviews_seen": 100,
+          "reviews_unseen": 100
+        },
+        "125": {
+          "correct": 109,
+          "correct_seen": 70,
+          "correct_unseen": 39,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "964a39e71cae3c2ff2f0246e486337482aff28673ba91d6319b31aea9962f087",
+          "paired": {
+            "gained_seen": 7,
+            "gained_unseen": 14,
+            "lost_seen": 74,
+            "lost_unseen": 0,
+            "retained_seen": 63,
+            "retained_unseen": 25
+          },
+          "people_touched": 3,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 79,
+          "reviews_seen": 75,
+          "reviews_unseen": 125
+        },
+        "150": {
+          "correct": 89,
+          "correct_seen": 48,
+          "correct_unseen": 41,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "9164cad01489c212e2f0254a5b5f3d9095c4f44c634211903c1b880c69f098bb",
+          "paired": {
+            "gained_seen": 5,
+            "gained_unseen": 16,
+            "lost_seen": 94,
+            "lost_unseen": 0,
+            "retained_seen": 43,
+            "retained_unseen": 25
+          },
+          "people_touched": 3,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 98,
+          "reviews_seen": 50,
+          "reviews_unseen": 150
+        },
+        "175": {
+          "correct": 65,
+          "correct_seen": 24,
+          "correct_unseen": 41,
+          "loc_suggestions_touching_person": 8,
+          "ordered_selection_sha256": "09a47f1a33a7719e0e93587dfd46444402ba6b1bda0ab458c4a2a015ccb7cb9d",
+          "paired": {
+            "gained_seen": 1,
+            "gained_unseen": 16,
+            "lost_seen": 114,
+            "lost_unseen": 0,
+            "retained_seen": 23,
+            "retained_unseen": 25
+          },
+          "people_touched": 8,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 120,
+          "reviews_seen": 25,
+          "reviews_unseen": 175
+        },
+        "200": {
+          "correct": 41,
+          "correct_seen": 0,
+          "correct_unseen": 41,
+          "loc_suggestions_touching_person": 8,
+          "ordered_selection_sha256": "0959ca5e1282e211142dad5edb03c083508b24d6f4a2d5e3c51a1a03091bbc45",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 16,
+            "lost_seen": 137,
+            "lost_unseen": 0,
+            "retained_seen": 0,
+            "retained_unseen": 25
+          },
+          "people_touched": 8,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 143,
+          "reviews_seen": 0,
+          "reviews_unseen": 200
+        },
+        "25": {
+          "correct": 172,
+          "correct_seen": 154,
+          "correct_unseen": 18,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "64701d6c0aee33c45f637b26d1f428de278c2b3de000c6332eef2c2efb64632e",
+          "paired": {
+            "gained_seen": 31,
+            "gained_unseen": 0,
+            "lost_seen": 14,
+            "lost_unseen": 7,
+            "retained_seen": 123,
+            "retained_unseen": 18
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 21,
+          "reviews_seen": 175,
+          "reviews_unseen": 25
+        },
+        "50": {
+          "correct": 165,
+          "correct_seen": 137,
+          "correct_unseen": 28,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "81061f75683aa4f420ae4f5b8891cefcfba807c9c4c4f8bcda89a349b1d4484f",
+          "paired": {
+            "gained_seen": 22,
+            "gained_unseen": 3,
+            "lost_seen": 22,
+            "lost_unseen": 0,
+            "retained_seen": 115,
+            "retained_unseen": 25
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 29,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "75": {
+          "correct": 149,
+          "correct_seen": 114,
+          "correct_unseen": 35,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "95f2b10b9ae299c336d8610dc70f6a7c22d4e9dae804952e95e3362ceb2049d3",
+          "paired": {
+            "gained_seen": 17,
+            "gained_unseen": 10,
+            "lost_seen": 40,
+            "lost_unseen": 0,
+            "retained_seen": 97,
+            "retained_unseen": 25
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 43,
+          "reviews_seen": 125,
+          "reviews_unseen": 75
+        }
+      },
+      "reference": {
+        "marked_people": 219,
+        "marked_places": 280,
+        "marked_places_seen": 214,
+        "marked_places_unseen": 66,
+        "rows_without_marked_place": 2714
+      },
+      "role": "retrospective-test",
+      "rows": 2974,
+      "schema": "anno.nordic-place-review-panel/v1",
+      "selected": {
+        "correct": 165,
+        "correct_seen": 137,
+        "correct_unseen": 28,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "81061f75683aa4f420ae4f5b8891cefcfba807c9c4c4f8bcda89a349b1d4484f",
+        "paired": {
+          "gained_seen": 22,
+          "gained_unseen": 3,
+          "lost_seen": 22,
+          "lost_unseen": 0,
+          "retained_seen": 115,
+          "retained_unseen": 25
+        },
+        "people_touched": 1,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 29,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2",
+        "ordered_fields_sha256": "0e6f4e3fe751649c8d7e60b1376e19c83c66ac0e932915bcaeb53c3077d8adfe",
+        "ordered_publisher_ids_sha256": "9dd3750bfc40f41d6ee1bd9abc813ab5e4255561916eff1044aaae538923624b",
+        "rows": 2974
+      },
+      "split": "test",
+      "training": {
+        "familiar_spellings": 421,
+        "majority_entries": 341,
+        "ordered_familiar_spellings_sha256": "46e4b9458a25e462c8f1485c843077195f03443ce2258c341f9a887441d7537c",
+        "ordered_majority_votes_and_occurrences_sha256": "65a07426e2921b450f3a6b5b6d4739d6a47543dcefb835718f490e7714bce7c6",
+        "rows": 11514,
+        "source": {
+          "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+          "member_sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2",
+          "ordered_fields_sha256": "fe56cff911a9dd0b17a5bccd19c556e98d04954f16755f2a428536df1617cdd6",
+          "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+          "rows": 11514
+        }
+      }
+    },
+    "nb-NO-train": {
+      "baseline": {
+        "correct": 173,
+        "correct_seen": 173,
+        "correct_unseen": 0,
+        "loc_suggestions_touching_person": 0,
+        "ordered_selection_sha256": "b50572e5f14a33a5eb342e51d79b73167c5f244dbd0cad66a56eb6265e294f07",
+        "paired": {
+          "gained_seen": 0,
+          "gained_unseen": 0,
+          "lost_seen": 0,
+          "lost_unseen": 0,
+          "retained_seen": 173,
+          "retained_unseen": 0
+        },
+        "people_touched": 0,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 24,
+        "reviews_seen": 191,
+        "reviews_unseen": 9
+      },
+      "budget": 200,
+      "candidate_rank_hashes": {
+        "dictionary": "4bd1a846dc967f7a9eecd2d83504895e067deb767af1884f0a9d7c19f50f57bc",
+        "familiar_fused": "fc232b8bcce0e3048e8a30839f17e7d0e813f12c206bdb5cfe9be7d7a9dce667",
+        "neural": "ce62c2f35d63a8c1d37c2ce66c9a21a5ba65b98b1065f97fba15b0020c362ac9",
+        "unseen": "e105851ed044008550ba5253260a889554bcd9fc7a68145a44d5077e9846245b"
+      },
+      "candidates": {
+        "both": 836,
+        "both_exact": 790,
+        "both_exact_seen": 790,
+        "both_exact_unseen": 0,
+        "dictionary": 1012,
+        "dictionary_duplicate_locations": 0,
+        "dictionary_exact": 924,
+        "dictionary_exact_seen": 924,
+        "dictionary_exact_unseen": 0,
+        "native_scores": 9256,
+        "neural": 2585,
+        "neural_duplicate_locations": 0,
+        "neural_exact": 909,
+        "neural_exact_seen": 909,
+        "neural_exact_unseen": 0,
+        "oracle_correct_at_budget": 200,
+        "union": 2761,
+        "union_exact": 1043,
+        "union_exact_seen": 1043,
+        "union_exact_unseen": 0,
+        "union_seen": 1369,
+        "union_unseen": 1392
+      },
+      "cohort": "MASSIVE nb-NO",
+      "diagnostic": {
+        "correct": 144,
+        "correct_seen": 144,
+        "correct_unseen": 0,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "3e2f2706b01f8dbefed16170d787d5259d7f3c3fd450c9cbc3f20beadefa5779",
+        "paired": {
+          "gained_seen": 60,
+          "gained_unseen": 0,
+          "lost_seen": 89,
+          "lost_unseen": 0,
+          "retained_seen": 84,
+          "retained_unseen": 0
+        },
+        "people_touched": 1,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 52,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "locale": "nb-NO",
+      "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+      "ordered_confidence_sha256": "182067d0c1cd71c840bf1e438dfd5f073ebd628aaa923f9dec5b63b5564cd480",
+      "ordered_dictionary_sha256": "f222f5af6aba68f4b8187ca642cddc2a33c048f4863fa85aa427bad47fdb3794",
+      "ordered_gold_sha256": "333396617686bc9f027e3c2314eb483733115b7483d309035254ffe97b0fe455",
+      "ordered_neural_sha256": "971d89cddb34ba721452242dc5c42d486fbb2f6d59744878963dd5f1aa365bcb",
+      "ordered_source_sha256": "554502b128107969b618ca082b560e4142a87e4f700e1fb86e0195596a73fc99",
+      "producer": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "d52dccaa983a064dcfd6d0cc258d4cc0c431e066f3d1ac99bf34f702a6455e7e",
+        "lexicon_executable_sha256": "87ddd1880e6d9fa4ff31f139f3f97c0b1f0e2bf8f326044fc2e64276b54675ca",
+        "observed": "nuner",
+        "ordered_nonconfidence_payload_sha256": "087339337a5eaf6f91d1a7f19d3da7e2db15d37a045739de17f433bcdc3792c8",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "quotas": {
+        "0": {
+          "correct": 191,
+          "correct_seen": 191,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "5a6c3a74353828c1a3302f1986b6da41f00fe53a916091d3b71bf4e8353a5f11",
+          "paired": {
+            "gained_seen": 80,
+            "gained_unseen": 0,
+            "lost_seen": 62,
+            "lost_unseen": 0,
+            "retained_seen": 111,
+            "retained_unseen": 0
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 7,
+          "reviews_seen": 200,
+          "reviews_unseen": 0
+        },
+        "100": {
+          "correct": 96,
+          "correct_seen": 96,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "fc6e031566b738e324defae46e1b24d9e46cf74e6d0e89098aaeed5a27f535ab",
+          "paired": {
+            "gained_seen": 39,
+            "gained_unseen": 0,
+            "lost_seen": 116,
+            "lost_unseen": 0,
+            "retained_seen": 57,
+            "retained_unseen": 0
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 98,
+          "reviews_seen": 100,
+          "reviews_unseen": 100
+        },
+        "125": {
+          "correct": 71,
+          "correct_seen": 71,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 4,
+          "ordered_selection_sha256": "ea2b3e74e0a363274419b197ea514dffc5f82e758feb1bea7302544769cd3750",
+          "paired": {
+            "gained_seen": 29,
+            "gained_unseen": 0,
+            "lost_seen": 131,
+            "lost_unseen": 0,
+            "retained_seen": 42,
+            "retained_unseen": 0
+          },
+          "people_touched": 4,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 120,
+          "reviews_seen": 75,
+          "reviews_unseen": 125
+        },
+        "150": {
+          "correct": 46,
+          "correct_seen": 46,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 4,
+          "ordered_selection_sha256": "9da78093e7dc7130e2ae6f0144da459cf38cf3a9cde69f8614caf40ef559d234",
+          "paired": {
+            "gained_seen": 18,
+            "gained_unseen": 0,
+            "lost_seen": 145,
+            "lost_unseen": 0,
+            "retained_seen": 28,
+            "retained_unseen": 0
+          },
+          "people_touched": 4,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 143,
+          "reviews_seen": 50,
+          "reviews_unseen": 150
+        },
+        "175": {
+          "correct": 24,
+          "correct_seen": 24,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 10,
+          "ordered_selection_sha256": "3f746247bd0c7bc1bfbb3a16e7a3b35050d808e8bcd3e2a2076e9303f8b0ecec",
+          "paired": {
+            "gained_seen": 8,
+            "gained_unseen": 0,
+            "lost_seen": 157,
+            "lost_unseen": 0,
+            "retained_seen": 16,
+            "retained_unseen": 0
+          },
+          "people_touched": 10,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 163,
+          "reviews_seen": 25,
+          "reviews_unseen": 175
+        },
+        "200": {
+          "correct": 0,
+          "correct_seen": 0,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 11,
+          "ordered_selection_sha256": "efd8359ea65435ac8f2052caf4ea77d20249e7a4512a5fc824383fb6258ed756",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 0,
+            "lost_seen": 173,
+            "lost_unseen": 0,
+            "retained_seen": 0,
+            "retained_unseen": 0
+          },
+          "people_touched": 11,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 186,
+          "reviews_seen": 0,
+          "reviews_unseen": 200
+        },
+        "25": {
+          "correct": 166,
+          "correct_seen": 166,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "29fd605b68a0ca24064098894706eb132a3510109b6e2224f7364fd83915bbba",
+          "paired": {
+            "gained_seen": 69,
+            "gained_unseen": 0,
+            "lost_seen": 76,
+            "lost_unseen": 0,
+            "retained_seen": 97,
+            "retained_unseen": 0
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 32,
+          "reviews_seen": 175,
+          "reviews_unseen": 25
+        },
+        "50": {
+          "correct": 144,
+          "correct_seen": 144,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "3e2f2706b01f8dbefed16170d787d5259d7f3c3fd450c9cbc3f20beadefa5779",
+          "paired": {
+            "gained_seen": 60,
+            "gained_unseen": 0,
+            "lost_seen": 89,
+            "lost_unseen": 0,
+            "retained_seen": 84,
+            "retained_unseen": 0
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 52,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "75": {
+          "correct": 120,
+          "correct_seen": 120,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "5336a094eb45f3ea951595aaaccbbded20676e15692ae7ee8126e3f983862c99",
+          "paired": {
+            "gained_seen": 49,
+            "gained_unseen": 0,
+            "lost_seen": 102,
+            "lost_unseen": 0,
+            "retained_seen": 71,
+            "retained_unseen": 0
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 74,
+          "reviews_seen": 125,
+          "reviews_unseen": 75
+        }
+      },
+      "reference": {
+        "marked_people": 863,
+        "marked_places": 1079,
+        "marked_places_seen": 1079,
+        "marked_places_unseen": 0,
+        "rows_without_marked_place": 10522
+      },
+      "role": "in-sample",
+      "rows": 11514,
+      "schema": "anno.nordic-place-review-panel/v1",
+      "selected": {
+        "correct": 144,
+        "correct_seen": 144,
+        "correct_unseen": 0,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "3e2f2706b01f8dbefed16170d787d5259d7f3c3fd450c9cbc3f20beadefa5779",
+        "paired": {
+          "gained_seen": 60,
+          "gained_unseen": 0,
+          "lost_seen": 89,
+          "lost_unseen": 0,
+          "retained_seen": 84,
+          "retained_unseen": 0
+        },
+        "people_touched": 1,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 52,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2",
+        "ordered_fields_sha256": "fe56cff911a9dd0b17a5bccd19c556e98d04954f16755f2a428536df1617cdd6",
+        "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+        "rows": 11514
+      },
+      "split": "train",
+      "training": {
+        "familiar_spellings": 421,
+        "majority_entries": 341,
+        "ordered_familiar_spellings_sha256": "46e4b9458a25e462c8f1485c843077195f03443ce2258c341f9a887441d7537c",
+        "ordered_majority_votes_and_occurrences_sha256": "65a07426e2921b450f3a6b5b6d4739d6a47543dcefb835718f490e7714bce7c6",
+        "rows": 11514,
+        "source": {
+          "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+          "member_sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2",
+          "ordered_fields_sha256": "fe56cff911a9dd0b17a5bccd19c556e98d04954f16755f2a428536df1617cdd6",
+          "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+          "rows": 11514
+        }
+      }
+    },
+    "nb-NO-validation": {
+      "baseline": {
+        "correct": 147,
+        "correct_seen": 118,
+        "correct_unseen": 29,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "14c2c5e875ac46e188d07e103022ad7095237fbcfd6c2382b42539edf79744af",
+        "paired": {
+          "gained_seen": 0,
+          "gained_unseen": 0,
+          "lost_seen": 0,
+          "lost_unseen": 0,
+          "retained_seen": 118,
+          "retained_unseen": 29
+        },
+        "people_touched": 1,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 47,
+        "reviews_seen": 142,
+        "reviews_unseen": 58
+      },
+      "budget": 200,
+      "candidate_rank_hashes": {
+        "dictionary": "4c1c00533e2d468fd277cbc7b1db43c7d341a231b6cc79634a66da71f5409462",
+        "familiar_fused": "2afa5ddb307a376d5dad46f71155ff1777ce94eb9185bd08a84a7116f9b0e7fa",
+        "neural": "9aa8030637bd7ec61407d503d0122c9876497bc4fe16d690782e6ff6e4363035",
+        "unseen": "7375da35aa297d30044ec5e02210fbc45ab3e36f35a387ed92e126336cc8019e"
+      },
+      "candidates": {
+        "both": 140,
+        "both_exact": 124,
+        "both_exact_seen": 124,
+        "both_exact_unseen": 0,
+        "dictionary": 163,
+        "dictionary_duplicate_locations": 0,
+        "dictionary_exact": 138,
+        "dictionary_exact_seen": 138,
+        "dictionary_exact_unseen": 0,
+        "native_scores": 1603,
+        "neural": 470,
+        "neural_duplicate_locations": 0,
+        "neural_exact": 176,
+        "neural_exact_seen": 139,
+        "neural_exact_unseen": 37,
+        "oracle_correct_at_budget": 190,
+        "union": 493,
+        "union_exact": 190,
+        "union_exact_seen": 153,
+        "union_exact_unseen": 37,
+        "union_seen": 210,
+        "union_unseen": 283
+      },
+      "cohort": "MASSIVE nb-NO",
+      "diagnostic": {
+        "correct": 158,
+        "correct_seen": 129,
+        "correct_unseen": 29,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "6eafe73889297948c5e84282ffa4c0f03863708fff489e2ca9a674bac7eb4c2b",
+        "paired": {
+          "gained_seen": 17,
+          "gained_unseen": 0,
+          "lost_seen": 6,
+          "lost_unseen": 0,
+          "retained_seen": 112,
+          "retained_unseen": 29
+        },
+        "people_touched": 1,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 34,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "locale": "nb-NO",
+      "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+      "ordered_confidence_sha256": "90febd8be4db159adfac01e4f7f46ae1513814796abc39cdd9fa2231c4ece801",
+      "ordered_dictionary_sha256": "5d2f6a1a619a75d604d4c685f2d09d3869b5f9b49b554841a999bfc330043446",
+      "ordered_gold_sha256": "b31080cf6b923b154540684af8fa28ffc7eeead6d8af7e67a863b9bb12e10527",
+      "ordered_neural_sha256": "045576e9d764350e780453e4f3be0897e62b4fb7262cafc2bf3a54bf29257edd",
+      "ordered_source_sha256": "5779ae7aca870ca222803d9d502f818626d6d001a3d829ff38e32cc675252fe9",
+      "producer": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "d52dccaa983a064dcfd6d0cc258d4cc0c431e066f3d1ac99bf34f702a6455e7e",
+        "lexicon_executable_sha256": "87ddd1880e6d9fa4ff31f139f3f97c0b1f0e2bf8f326044fc2e64276b54675ca",
+        "observed": "nuner",
+        "ordered_nonconfidence_payload_sha256": "e3643453ee65ab749b2cd912214bcfbb0de3fd3ff837c07871f50597854b1359",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "quotas": {
+        "0": {
+          "correct": 153,
+          "correct_seen": 153,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "6ae1efbba97f1f0376ff785dc82567495193c753883e4c7a73bd488dc6e6a344",
+          "paired": {
+            "gained_seen": 35,
+            "gained_unseen": 0,
+            "lost_seen": 0,
+            "lost_unseen": 29,
+            "retained_seen": 118,
+            "retained_unseen": 0
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 32,
+          "reviews_seen": 200,
+          "reviews_unseen": 0
+        },
+        "100": {
+          "correct": 122,
+          "correct_seen": 89,
+          "correct_unseen": 33,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "c72816bb65dd7f5a96938820ec26a2cd1204eb757b9a63c6354a1462207fcae8",
+          "paired": {
+            "gained_seen": 6,
+            "gained_unseen": 4,
+            "lost_seen": 35,
+            "lost_unseen": 0,
+            "retained_seen": 83,
+            "retained_unseen": 29
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 71,
+          "reviews_seen": 100,
+          "reviews_unseen": 100
+        },
+        "125": {
+          "correct": 105,
+          "correct_seen": 70,
+          "correct_unseen": 35,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "fe212d228dd9bfa6925d377aee847e647a6ed6e86efed899753ed22faaa487cb",
+          "paired": {
+            "gained_seen": 2,
+            "gained_unseen": 6,
+            "lost_seen": 50,
+            "lost_unseen": 0,
+            "retained_seen": 68,
+            "retained_unseen": 29
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 89,
+          "reviews_seen": 75,
+          "reviews_unseen": 125
+        },
+        "150": {
+          "correct": 83,
+          "correct_seen": 47,
+          "correct_unseen": 36,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "ce6f4883111827ebcc56f995481581297a2321af1897257d0ec3e4f15747688c",
+          "paired": {
+            "gained_seen": 1,
+            "gained_unseen": 7,
+            "lost_seen": 72,
+            "lost_unseen": 0,
+            "retained_seen": 46,
+            "retained_unseen": 29
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 108,
+          "reviews_seen": 50,
+          "reviews_unseen": 150
+        },
+        "175": {
+          "correct": 60,
+          "correct_seen": 24,
+          "correct_unseen": 36,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "e76b6d07a035dc9370874ef7e5243125d9970a361ac7cc4fa2b05d37e497231a",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 7,
+            "lost_seen": 94,
+            "lost_unseen": 0,
+            "retained_seen": 24,
+            "retained_unseen": 29
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 132,
+          "reviews_seen": 25,
+          "reviews_unseen": 175
+        },
+        "200": {
+          "correct": 37,
+          "correct_seen": 0,
+          "correct_unseen": 37,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "59ff55a57ca28ca34c103dec91900b13660ca7cf41a430cdd761c07b8191bcb2",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 8,
+            "lost_seen": 118,
+            "lost_unseen": 0,
+            "retained_seen": 0,
+            "retained_unseen": 29
+          },
+          "people_touched": 3,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 154,
+          "reviews_seen": 0,
+          "reviews_unseen": 200
+        },
+        "25": {
+          "correct": 160,
+          "correct_seen": 142,
+          "correct_unseen": 18,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "c0b3544e3c6e38d2725cd3bbb885a6c4d4c83aa48cb28ed426d638f77bf8f1e3",
+          "paired": {
+            "gained_seen": 27,
+            "gained_unseen": 0,
+            "lost_seen": 3,
+            "lost_unseen": 11,
+            "retained_seen": 115,
+            "retained_unseen": 18
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 30,
+          "reviews_seen": 175,
+          "reviews_unseen": 25
+        },
+        "50": {
+          "correct": 158,
+          "correct_seen": 129,
+          "correct_unseen": 29,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "6eafe73889297948c5e84282ffa4c0f03863708fff489e2ca9a674bac7eb4c2b",
+          "paired": {
+            "gained_seen": 17,
+            "gained_unseen": 0,
+            "lost_seen": 6,
+            "lost_unseen": 0,
+            "retained_seen": 112,
+            "retained_unseen": 29
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 34,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "75": {
+          "correct": 145,
+          "correct_seen": 112,
+          "correct_unseen": 33,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "af8d9434ce98bb1f54c696df69cfd8da65d4255a0ca102e78f70d3da21682987",
+          "paired": {
+            "gained_seen": 9,
+            "gained_unseen": 4,
+            "lost_seen": 15,
+            "lost_unseen": 0,
+            "retained_seen": 103,
+            "retained_unseen": 29
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 48,
+          "reviews_seen": 125,
+          "reviews_unseen": 75
+        }
+      },
+      "reference": {
+        "marked_people": 132,
+        "marked_places": 209,
+        "marked_places_seen": 159,
+        "marked_places_unseen": 50,
+        "rows_without_marked_place": 1841
+      },
+      "role": "selection",
+      "rows": 2033,
+      "schema": "anno.nordic-place-review-panel/v1",
+      "selected": {
+        "correct": 158,
+        "correct_seen": 129,
+        "correct_unseen": 29,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "6eafe73889297948c5e84282ffa4c0f03863708fff489e2ca9a674bac7eb4c2b",
+        "paired": {
+          "gained_seen": 17,
+          "gained_unseen": 0,
+          "lost_seen": 6,
+          "lost_unseen": 0,
+          "retained_seen": 112,
+          "retained_unseen": 29
+        },
+        "people_touched": 1,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 34,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2",
+        "ordered_fields_sha256": "70f423b691388c91f627b28191933bb19bdf7c3d0752ad798589ba6f382a10ca",
+        "ordered_publisher_ids_sha256": "bdc5ed3bfa062c45faae11eb4deb5b0f7a396ef084c1e2568e427d596f5f83c3",
+        "rows": 2033
+      },
+      "split": "validation",
+      "training": {
+        "familiar_spellings": 421,
+        "majority_entries": 341,
+        "ordered_familiar_spellings_sha256": "46e4b9458a25e462c8f1485c843077195f03443ce2258c341f9a887441d7537c",
+        "ordered_majority_votes_and_occurrences_sha256": "65a07426e2921b450f3a6b5b6d4739d6a47543dcefb835718f490e7714bce7c6",
+        "rows": 11514,
+        "source": {
+          "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+          "member_sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2",
+          "ordered_fields_sha256": "fe56cff911a9dd0b17a5bccd19c556e98d04954f16755f2a428536df1617cdd6",
+          "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+          "rows": 11514
+        }
+      }
+    },
+    "sv-SE-test": {
+      "baseline": {
+        "correct": 165,
+        "correct_seen": 142,
+        "correct_unseen": 23,
+        "loc_suggestions_touching_person": 0,
+        "ordered_selection_sha256": "250ae47e1af29d135c04f03f1b82c70bc241d2aac60a48204717b886119a78f4",
+        "paired": {
+          "gained_seen": 0,
+          "gained_unseen": 0,
+          "lost_seen": 0,
+          "lost_unseen": 0,
+          "retained_seen": 142,
+          "retained_unseen": 23
+        },
+        "people_touched": 0,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 29,
+        "reviews_seen": 164,
+        "reviews_unseen": 36
+      },
+      "budget": 200,
+      "candidate_rank_hashes": {
+        "dictionary": "123c1dab0096ca14240b16ff2d60fa7b5bf2b3220d4595c73c01985e656e44a6",
+        "familiar_fused": "89ba426b1784158aebe2911b206335cd74e1f7fe437564ba6565cb3a431763f5",
+        "neural": "3c5f52fa54090a61030fed4faae89ddf4c997de30a5204ab0b68e22a19843587",
+        "unseen": "79825ba474eacae133849f168b1a16316d6ef8cea9b84754476518ed2b2377e1"
+      },
+      "candidates": {
+        "both": 175,
+        "both_exact": 153,
+        "both_exact_seen": 153,
+        "both_exact_unseen": 0,
+        "dictionary": 191,
+        "dictionary_duplicate_locations": 0,
+        "dictionary_exact": 156,
+        "dictionary_exact_seen": 156,
+        "dictionary_exact_unseen": 0,
+        "native_scores": 2307,
+        "neural": 640,
+        "neural_duplicate_locations": 0,
+        "neural_exact": 232,
+        "neural_exact_seen": 184,
+        "neural_exact_unseen": 48,
+        "oracle_correct_at_budget": 200,
+        "union": 656,
+        "union_exact": 235,
+        "union_exact_seen": 187,
+        "union_exact_unseen": 48,
+        "union_seen": 252,
+        "union_unseen": 404
+      },
+      "cohort": "MASSIVE sv-SE",
+      "diagnostic": {
+        "correct": 161,
+        "correct_seen": 133,
+        "correct_unseen": 28,
+        "loc_suggestions_touching_person": 0,
+        "ordered_selection_sha256": "6d9cb7ca08a12eb0a8e313b8f76d5fada44928625c2eb32af8e74fe04b68c78f",
+        "paired": {
+          "gained_seen": 17,
+          "gained_unseen": 5,
+          "lost_seen": 26,
+          "lost_unseen": 0,
+          "retained_seen": 116,
+          "retained_unseen": 23
+        },
+        "people_touched": 0,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 32,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "locale": "sv-SE",
+      "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+      "ordered_confidence_sha256": "39fcc76f33495bb0f8949f3ae4c27963ddfbe769ddef5c5a149675b3c8752092",
+      "ordered_dictionary_sha256": "79d3058ede7f4a29660141ca67ba03cdd71f83378d779928abfc121f241bad68",
+      "ordered_gold_sha256": "c2b5e7bc6e1f054a52aec91ab178b04de4e7eb761055404c213475ff1d0d5d45",
+      "ordered_neural_sha256": "abbaab93c36d172ca5e8b78e58ca2c7fba8c19247c1f37b29736115637ee7469",
+      "ordered_source_sha256": "1bc8f65f1fe817e1ac5847fd055b2523967ce18f2180af5fdbc4782926f650ed",
+      "producer": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "1257fdab4847b358a83533785de5e18128985501cd6ac399bd4f01fc9efcfe22",
+        "lexicon_executable_sha256": "87ddd1880e6d9fa4ff31f139f3f97c0b1f0e2bf8f326044fc2e64276b54675ca",
+        "observed": "nuner",
+        "ordered_nonconfidence_payload_sha256": "d78f07fdbc50ccd5c721444e77efc35e471f1e90b4c07e1c94c8681d39153c50",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "quotas": {
+        "0": {
+          "correct": 165,
+          "correct_seen": 165,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "6de7aa1f10e66b9c564ecab7906cfccd9f6267f84d9f55599ebd78be46c1a825",
+          "paired": {
+            "gained_seen": 30,
+            "gained_unseen": 0,
+            "lost_seen": 7,
+            "lost_unseen": 23,
+            "retained_seen": 135,
+            "retained_unseen": 0
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 22,
+          "reviews_seen": 200,
+          "reviews_unseen": 0
+        },
+        "100": {
+          "correct": 128,
+          "correct_seen": 94,
+          "correct_unseen": 34,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "0773002bec86ed67423a996917ab8ad1601a058ac65e6c6600447d3023a2965b",
+          "paired": {
+            "gained_seen": 11,
+            "gained_unseen": 11,
+            "lost_seen": 59,
+            "lost_unseen": 0,
+            "retained_seen": 83,
+            "retained_unseen": 23
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 66,
+          "reviews_seen": 100,
+          "reviews_unseen": 100
+        },
+        "125": {
+          "correct": 110,
+          "correct_seen": 72,
+          "correct_unseen": 38,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "fbb849b5970011400d7d74702b238bc095aa84c71cd37bfe7f6f429d91173c8d",
+          "paired": {
+            "gained_seen": 4,
+            "gained_unseen": 15,
+            "lost_seen": 74,
+            "lost_unseen": 0,
+            "retained_seen": 68,
+            "retained_unseen": 23
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 81,
+          "reviews_seen": 75,
+          "reviews_unseen": 125
+        },
+        "150": {
+          "correct": 90,
+          "correct_seen": 48,
+          "correct_unseen": 42,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "8bf423c634ea37fcd5e46ae85722d9ac253b29ac50987fba841426cc4af4749a",
+          "paired": {
+            "gained_seen": 2,
+            "gained_unseen": 19,
+            "lost_seen": 96,
+            "lost_unseen": 0,
+            "retained_seen": 46,
+            "retained_unseen": 23
+          },
+          "people_touched": 3,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 99,
+          "reviews_seen": 50,
+          "reviews_unseen": 150
+        },
+        "175": {
+          "correct": 67,
+          "correct_seen": 23,
+          "correct_unseen": 44,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "7956644503573eafd1da9178952207dcee2013d8507b78cfc5a81c3217fd08cc",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 21,
+            "lost_seen": 119,
+            "lost_unseen": 0,
+            "retained_seen": 23,
+            "retained_unseen": 23
+          },
+          "people_touched": 3,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 120,
+          "reviews_seen": 25,
+          "reviews_unseen": 175
+        },
+        "200": {
+          "correct": 44,
+          "correct_seen": 0,
+          "correct_unseen": 44,
+          "loc_suggestions_touching_person": 4,
+          "ordered_selection_sha256": "77c4b0605ae9d90ea0d910395522a9d1c6937c7a97b808c2459861819d6c366d",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 21,
+            "lost_seen": 142,
+            "lost_unseen": 0,
+            "retained_seen": 0,
+            "retained_unseen": 23
+          },
+          "people_touched": 4,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 140,
+          "reviews_seen": 0,
+          "reviews_unseen": 200
+        },
+        "25": {
+          "correct": 168,
+          "correct_seen": 152,
+          "correct_unseen": 16,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "defb81fa930543bd440c018a1b426b97d3448cdda973f10be2c9d5b010eb4383",
+          "paired": {
+            "gained_seen": 23,
+            "gained_unseen": 0,
+            "lost_seen": 13,
+            "lost_unseen": 7,
+            "retained_seen": 129,
+            "retained_unseen": 16
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 22,
+          "reviews_seen": 175,
+          "reviews_unseen": 25
+        },
+        "50": {
+          "correct": 161,
+          "correct_seen": 133,
+          "correct_unseen": 28,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "6d9cb7ca08a12eb0a8e313b8f76d5fada44928625c2eb32af8e74fe04b68c78f",
+          "paired": {
+            "gained_seen": 17,
+            "gained_unseen": 5,
+            "lost_seen": 26,
+            "lost_unseen": 0,
+            "retained_seen": 116,
+            "retained_unseen": 23
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 32,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "75": {
+          "correct": 143,
+          "correct_seen": 111,
+          "correct_unseen": 32,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "e3b7099d23fa1631a76b725cce1dfd07e6962f2bfb399f66a143ebee81bdf65c",
+          "paired": {
+            "gained_seen": 15,
+            "gained_unseen": 9,
+            "lost_seen": 46,
+            "lost_unseen": 0,
+            "retained_seen": 96,
+            "retained_unseen": 23
+          },
+          "people_touched": 1,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 50,
+          "reviews_seen": 125,
+          "reviews_unseen": 75
+        }
+      },
+      "reference": {
+        "marked_people": 218,
+        "marked_places": 280,
+        "marked_places_seen": 197,
+        "marked_places_unseen": 83,
+        "rows_without_marked_place": 2714
+      },
+      "role": "transfer-test",
+      "rows": 2974,
+      "schema": "anno.nordic-place-review-panel/v1",
+      "selected": {
+        "correct": 161,
+        "correct_seen": 133,
+        "correct_unseen": 28,
+        "loc_suggestions_touching_person": 0,
+        "ordered_selection_sha256": "6d9cb7ca08a12eb0a8e313b8f76d5fada44928625c2eb32af8e74fe04b68c78f",
+        "paired": {
+          "gained_seen": 17,
+          "gained_unseen": 5,
+          "lost_seen": 26,
+          "lost_unseen": 0,
+          "retained_seen": 116,
+          "retained_unseen": 23
+        },
+        "people_touched": 0,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 32,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "eefb7dfc7eda3a84b4e5e94fd4981f9f34e726d097348ed112e3966188d3daf2",
+        "ordered_fields_sha256": "45b4e79270da45caaa36a8ab5caaa1c4b261da2d50c4de2692b18c1181422c99",
+        "ordered_publisher_ids_sha256": "9dd3750bfc40f41d6ee1bd9abc813ab5e4255561916eff1044aaae538923624b",
+        "rows": 2974
+      },
+      "split": "test",
+      "training": {
+        "familiar_spellings": 467,
+        "majority_entries": 378,
+        "ordered_familiar_spellings_sha256": "c8fc09b3d2f7b6d296721993a2ad14855aa42327a9d74961d341e00e90fbd369",
+        "ordered_majority_votes_and_occurrences_sha256": "9f79add2ec7fea167b841480ee94674e1b7333cac85e0de8208ede7247805008",
+        "rows": 11514,
+        "source": {
+          "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+          "member_sha256": "eefb7dfc7eda3a84b4e5e94fd4981f9f34e726d097348ed112e3966188d3daf2",
+          "ordered_fields_sha256": "70585a5bd419d6034dccd4faa04ee38d9b44a3eae4e37b58ad5993062fb5cbcf",
+          "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+          "rows": 11514
+        }
+      }
+    },
+    "sv-SE-train": {
+      "baseline": {
+        "correct": 175,
+        "correct_seen": 175,
+        "correct_unseen": 0,
+        "loc_suggestions_touching_person": 0,
+        "ordered_selection_sha256": "6e2aab027d83bea9f660d03a2daf6743d1911fda29697dd91ab6bf7ac0fd9186",
+        "paired": {
+          "gained_seen": 0,
+          "gained_unseen": 0,
+          "lost_seen": 0,
+          "lost_unseen": 0,
+          "retained_seen": 175,
+          "retained_unseen": 0
+        },
+        "people_touched": 0,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 23,
+        "reviews_seen": 190,
+        "reviews_unseen": 10
+      },
+      "budget": 200,
+      "candidate_rank_hashes": {
+        "dictionary": "82270c9811114fcf2a5766b1b4ca00939783449507b5a549cb9ff8d88e6507e7",
+        "familiar_fused": "fbb1ec62f2530f271ad31cc5dd544e7b9fe04f16fc8c4b8833019a64f48b54f7",
+        "neural": "e59a131c8c6afcc7b1453f3d446784a210cb5d6fe8858610f8a9c206c68a0cdd",
+        "unseen": "c5c7f7d6523df658f0ac774bf0e1a013c164e4e9af126ec8504f77130c3cf9e2"
+      },
+      "candidates": {
+        "both": 893,
+        "both_exact": 819,
+        "both_exact_seen": 819,
+        "both_exact_unseen": 0,
+        "dictionary": 1007,
+        "dictionary_duplicate_locations": 0,
+        "dictionary_exact": 921,
+        "dictionary_exact_seen": 921,
+        "dictionary_exact_unseen": 0,
+        "native_scores": 8962,
+        "neural": 2507,
+        "neural_duplicate_locations": 0,
+        "neural_exact": 922,
+        "neural_exact_seen": 922,
+        "neural_exact_unseen": 0,
+        "oracle_correct_at_budget": 200,
+        "union": 2621,
+        "union_exact": 1024,
+        "union_exact_seen": 1024,
+        "union_exact_unseen": 0,
+        "union_seen": 1266,
+        "union_unseen": 1355
+      },
+      "cohort": "MASSIVE sv-SE",
+      "diagnostic": {
+        "correct": 145,
+        "correct_seen": 145,
+        "correct_unseen": 0,
+        "loc_suggestions_touching_person": 2,
+        "ordered_selection_sha256": "6e882ef1cb36d45bb5697d410b55fbd62d04aa3a369bd11f3d7b13983186a0d4",
+        "paired": {
+          "gained_seen": 56,
+          "gained_unseen": 0,
+          "lost_seen": 86,
+          "lost_unseen": 0,
+          "retained_seen": 89,
+          "retained_unseen": 0
+        },
+        "people_touched": 2,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 52,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "locale": "sv-SE",
+      "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+      "ordered_confidence_sha256": "98df13204a0b537f54386987b3ef1c77e0f57ec9e990fe9ff4553fbdd6dc5da5",
+      "ordered_dictionary_sha256": "f3eeb7b11a37d6830f454ad7cd7442dd8b7c2bfe32d06f76254ad568446fa308",
+      "ordered_gold_sha256": "93abff0d19c5424671b72cebc6a9e52b130967132217229e1e438cb476d63c10",
+      "ordered_neural_sha256": "e1d90f56f5ce48755272e6b8e11102222ea7e9874b09ff4efb574dae94fbbd5a",
+      "ordered_source_sha256": "6bd0605b017e9819055602ab3261480675566394d5acd8df221d33313eafb33a",
+      "producer": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "1257fdab4847b358a83533785de5e18128985501cd6ac399bd4f01fc9efcfe22",
+        "lexicon_executable_sha256": "87ddd1880e6d9fa4ff31f139f3f97c0b1f0e2bf8f326044fc2e64276b54675ca",
+        "observed": "nuner",
+        "ordered_nonconfidence_payload_sha256": "a45a4f6a996c25a17b321b86605a65397ee52e49a60cd99457751f8e34a39dde",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "quotas": {
+        "0": {
+          "correct": 193,
+          "correct_seen": 193,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "13bd5a468dd05022e2ecae52ca0f464b85156bcf6474c0628386493b84b18b06",
+          "paired": {
+            "gained_seen": 77,
+            "gained_unseen": 0,
+            "lost_seen": 59,
+            "lost_unseen": 0,
+            "retained_seen": 116,
+            "retained_unseen": 0
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 7,
+          "reviews_seen": 200,
+          "reviews_unseen": 0
+        },
+        "100": {
+          "correct": 95,
+          "correct_seen": 95,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 4,
+          "ordered_selection_sha256": "6735be7f584c1fe71bb3858d5a51b842e0da5a0e9d534e7002d54fc5af4c4291",
+          "paired": {
+            "gained_seen": 32,
+            "gained_unseen": 0,
+            "lost_seen": 112,
+            "lost_unseen": 0,
+            "retained_seen": 63,
+            "retained_unseen": 0
+          },
+          "people_touched": 4,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 99,
+          "reviews_seen": 100,
+          "reviews_unseen": 100
+        },
+        "125": {
+          "correct": 71,
+          "correct_seen": 71,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 4,
+          "ordered_selection_sha256": "329dd886ec5d2e82e4d40f6465ac8b0c825d29ebe0cc92c11968acadb72ede87",
+          "paired": {
+            "gained_seen": 25,
+            "gained_unseen": 0,
+            "lost_seen": 129,
+            "lost_unseen": 0,
+            "retained_seen": 46,
+            "retained_unseen": 0
+          },
+          "people_touched": 4,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 122,
+          "reviews_seen": 75,
+          "reviews_unseen": 125
+        },
+        "150": {
+          "correct": 46,
+          "correct_seen": 46,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 5,
+          "ordered_selection_sha256": "b454291645a0015bfdf191f515dcf2600c93c618bd4e825cd3623f8c5f6a0b17",
+          "paired": {
+            "gained_seen": 13,
+            "gained_unseen": 0,
+            "lost_seen": 142,
+            "lost_unseen": 0,
+            "retained_seen": 33,
+            "retained_unseen": 0
+          },
+          "people_touched": 5,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 146,
+          "reviews_seen": 50,
+          "reviews_unseen": 150
+        },
+        "175": {
+          "correct": 24,
+          "correct_seen": 24,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 5,
+          "ordered_selection_sha256": "a3b07058c3aaa96b67a3ff01aeaef6d33f5c548c926829dd244d11a08951a5b0",
+          "paired": {
+            "gained_seen": 6,
+            "gained_unseen": 0,
+            "lost_seen": 157,
+            "lost_unseen": 0,
+            "retained_seen": 18,
+            "retained_unseen": 0
+          },
+          "people_touched": 5,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 167,
+          "reviews_seen": 25,
+          "reviews_unseen": 175
+        },
+        "200": {
+          "correct": 0,
+          "correct_seen": 0,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 5,
+          "ordered_selection_sha256": "fe4b6be387c3e6ffdc720fc657414f5d01657bade41662f644257e4897b8ce59",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 0,
+            "lost_seen": 175,
+            "lost_unseen": 0,
+            "retained_seen": 0,
+            "retained_unseen": 0
+          },
+          "people_touched": 5,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 190,
+          "reviews_seen": 0,
+          "reviews_unseen": 200
+        },
+        "25": {
+          "correct": 169,
+          "correct_seen": 169,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "94b27f67c42f01ce4466bbe6eb7c06c6542301e91ae8c83a41dc23c287e6b52d",
+          "paired": {
+            "gained_seen": 68,
+            "gained_unseen": 0,
+            "lost_seen": 74,
+            "lost_unseen": 0,
+            "retained_seen": 101,
+            "retained_unseen": 0
+          },
+          "people_touched": 0,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 30,
+          "reviews_seen": 175,
+          "reviews_unseen": 25
+        },
+        "50": {
+          "correct": 145,
+          "correct_seen": 145,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "6e882ef1cb36d45bb5697d410b55fbd62d04aa3a369bd11f3d7b13983186a0d4",
+          "paired": {
+            "gained_seen": 56,
+            "gained_unseen": 0,
+            "lost_seen": 86,
+            "lost_unseen": 0,
+            "retained_seen": 89,
+            "retained_unseen": 0
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 52,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "75": {
+          "correct": 120,
+          "correct_seen": 120,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 4,
+          "ordered_selection_sha256": "79d4c8f2ed4170d3a295ad6641a14306f517e89f3278130f598e531588b1438b",
+          "paired": {
+            "gained_seen": 44,
+            "gained_unseen": 0,
+            "lost_seen": 99,
+            "lost_unseen": 0,
+            "retained_seen": 76,
+            "retained_unseen": 0
+          },
+          "people_touched": 4,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 75,
+          "reviews_seen": 125,
+          "reviews_unseen": 75
+        }
+      },
+      "reference": {
+        "marked_people": 863,
+        "marked_places": 1083,
+        "marked_places_seen": 1083,
+        "marked_places_unseen": 0,
+        "rows_without_marked_place": 10519
+      },
+      "role": "in-sample",
+      "rows": 11514,
+      "schema": "anno.nordic-place-review-panel/v1",
+      "selected": {
+        "correct": 145,
+        "correct_seen": 145,
+        "correct_unseen": 0,
+        "loc_suggestions_touching_person": 2,
+        "ordered_selection_sha256": "6e882ef1cb36d45bb5697d410b55fbd62d04aa3a369bd11f3d7b13983186a0d4",
+        "paired": {
+          "gained_seen": 56,
+          "gained_unseen": 0,
+          "lost_seen": 86,
+          "lost_unseen": 0,
+          "retained_seen": 89,
+          "retained_unseen": 0
+        },
+        "people_touched": 2,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 52,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "eefb7dfc7eda3a84b4e5e94fd4981f9f34e726d097348ed112e3966188d3daf2",
+        "ordered_fields_sha256": "70585a5bd419d6034dccd4faa04ee38d9b44a3eae4e37b58ad5993062fb5cbcf",
+        "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+        "rows": 11514
+      },
+      "split": "train",
+      "training": {
+        "familiar_spellings": 467,
+        "majority_entries": 378,
+        "ordered_familiar_spellings_sha256": "c8fc09b3d2f7b6d296721993a2ad14855aa42327a9d74961d341e00e90fbd369",
+        "ordered_majority_votes_and_occurrences_sha256": "9f79add2ec7fea167b841480ee94674e1b7333cac85e0de8208ede7247805008",
+        "rows": 11514,
+        "source": {
+          "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+          "member_sha256": "eefb7dfc7eda3a84b4e5e94fd4981f9f34e726d097348ed112e3966188d3daf2",
+          "ordered_fields_sha256": "70585a5bd419d6034dccd4faa04ee38d9b44a3eae4e37b58ad5993062fb5cbcf",
+          "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+          "rows": 11514
+        }
+      }
+    },
+    "sv-SE-validation": {
+      "baseline": {
+        "correct": 151,
+        "correct_seen": 122,
+        "correct_unseen": 29,
+        "loc_suggestions_touching_person": 2,
+        "ordered_selection_sha256": "51d7783c427d3bd62b50df99e13f04af92e975f530d006ac4a8a6f2283f969d5",
+        "paired": {
+          "gained_seen": 0,
+          "gained_unseen": 0,
+          "lost_seen": 0,
+          "lost_unseen": 0,
+          "retained_seen": 122,
+          "retained_unseen": 29
+        },
+        "people_touched": 2,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 45,
+        "reviews_seen": 143,
+        "reviews_unseen": 57
+      },
+      "budget": 200,
+      "candidate_rank_hashes": {
+        "dictionary": "844c4daf31a809512376474ee5840c3ff131acad61ecec37e992d174dfa30fc3",
+        "familiar_fused": "bdd1044636000385238bbaa36d46fe9de3ffb34a3ba2d1e0d1ff6f7791ba341c",
+        "neural": "0eded94b046d86b0f729448c9f7c48d3149a52b595d3cd4a8d042f7ca1e20c94",
+        "unseen": "6c187391ebd9f0b28d724877f25e99d5ef7d4e850528a3952f9a11b86f443042"
+      },
+      "candidates": {
+        "both": 137,
+        "both_exact": 121,
+        "both_exact_seen": 121,
+        "both_exact_unseen": 0,
+        "dictionary": 155,
+        "dictionary_duplicate_locations": 0,
+        "dictionary_exact": 126,
+        "dictionary_exact_seen": 126,
+        "dictionary_exact_unseen": 0,
+        "native_scores": 1611,
+        "neural": 453,
+        "neural_duplicate_locations": 0,
+        "neural_exact": 184,
+        "neural_exact_seen": 136,
+        "neural_exact_unseen": 48,
+        "oracle_correct_at_budget": 189,
+        "union": 471,
+        "union_exact": 189,
+        "union_exact_seen": 141,
+        "union_exact_unseen": 48,
+        "union_seen": 189,
+        "union_unseen": 282
+      },
+      "cohort": "MASSIVE sv-SE",
+      "diagnostic": {
+        "correct": 155,
+        "correct_seen": 126,
+        "correct_unseen": 29,
+        "loc_suggestions_touching_person": 2,
+        "ordered_selection_sha256": "c06fe895010d2cc66d9a76622347b406f6077185fd3aca559deded9a63f57860",
+        "paired": {
+          "gained_seen": 12,
+          "gained_unseen": 0,
+          "lost_seen": 8,
+          "lost_unseen": 0,
+          "retained_seen": 114,
+          "retained_unseen": 29
+        },
+        "people_touched": 2,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 39,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "locale": "sv-SE",
+      "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+      "ordered_confidence_sha256": "839179a179975c71d9b60c6274e841c063008ac3dbdd8591eedba1bd9b2c83b5",
+      "ordered_dictionary_sha256": "7786f219249e0ec738cdac9ef1118f9e52758d364e6731b3a1bb90fa2d1d2fbb",
+      "ordered_gold_sha256": "0f543ad03e87fed18804fa5d0a2330fcaf4c20cffe2af402330d68eb7ca60a9f",
+      "ordered_neural_sha256": "1b2cb8c42de08228f650820e25614e750f6b43d0532ba69767c5789862ebfa8a",
+      "ordered_source_sha256": "c86385ece0eae7d0be6829499b06edb219512367afe88a2e67e73152627ed70a",
+      "producer": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "1257fdab4847b358a83533785de5e18128985501cd6ac399bd4f01fc9efcfe22",
+        "lexicon_executable_sha256": "87ddd1880e6d9fa4ff31f139f3f97c0b1f0e2bf8f326044fc2e64276b54675ca",
+        "observed": "nuner",
+        "ordered_nonconfidence_payload_sha256": "b7aa8b3e40044080658618837249c7e3156c0945b6b54334e3b58cc104362352",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "quotas": {
+        "0": {
+          "correct": 150,
+          "correct_seen": 141,
+          "correct_unseen": 9,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "7207ec67795a6b6c969a171bc783507068fd05ca7ca3b4e3c0d9e429b03a8b3a",
+          "paired": {
+            "gained_seen": 19,
+            "gained_unseen": 0,
+            "lost_seen": 0,
+            "lost_unseen": 20,
+            "retained_seen": 122,
+            "retained_unseen": 9
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 43,
+          "reviews_seen": 189,
+          "reviews_unseen": 11
+        },
+        "100": {
+          "correct": 128,
+          "correct_seen": 91,
+          "correct_unseen": 37,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "b1da540c4432e101635d4f828d3e5a5b6d622c23f7f75119ddf5accde10cd6b7",
+          "paired": {
+            "gained_seen": 4,
+            "gained_unseen": 8,
+            "lost_seen": 35,
+            "lost_unseen": 0,
+            "retained_seen": 87,
+            "retained_unseen": 29
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 63,
+          "reviews_seen": 100,
+          "reviews_unseen": 100
+        },
+        "125": {
+          "correct": 112,
+          "correct_seen": 69,
+          "correct_unseen": 43,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "f32318941aa2f555aa78d7db5348a372ca000d9e0f9b7e4c50a3c964ad06b0f6",
+          "paired": {
+            "gained_seen": 2,
+            "gained_unseen": 14,
+            "lost_seen": 55,
+            "lost_unseen": 0,
+            "retained_seen": 67,
+            "retained_unseen": 29
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 77,
+          "reviews_seen": 75,
+          "reviews_unseen": 125
+        },
+        "150": {
+          "correct": 90,
+          "correct_seen": 45,
+          "correct_unseen": 45,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "3e8f8375bf18962b743e13c28a076841ffb794f1cc5ab5dbdfa2ed38a6672926",
+          "paired": {
+            "gained_seen": 1,
+            "gained_unseen": 16,
+            "lost_seen": 78,
+            "lost_unseen": 0,
+            "retained_seen": 44,
+            "retained_unseen": 29
+          },
+          "people_touched": 3,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 99,
+          "reviews_seen": 50,
+          "reviews_unseen": 150
+        },
+        "175": {
+          "correct": 67,
+          "correct_seen": 21,
+          "correct_unseen": 46,
+          "loc_suggestions_touching_person": 4,
+          "ordered_selection_sha256": "dae2a48662e8fed08985bf20494c11c4f6215fffe2fc37b7506d1f87c4482bcb",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 17,
+            "lost_seen": 101,
+            "lost_unseen": 0,
+            "retained_seen": 21,
+            "retained_unseen": 29
+          },
+          "people_touched": 4,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 122,
+          "reviews_seen": 25,
+          "reviews_unseen": 175
+        },
+        "200": {
+          "correct": 46,
+          "correct_seen": 0,
+          "correct_unseen": 46,
+          "loc_suggestions_touching_person": 6,
+          "ordered_selection_sha256": "0be926082431fa7c0e0debe2a4337414cc2c300c21d2de5d16dc56a6fdfb4519",
+          "paired": {
+            "gained_seen": 0,
+            "gained_unseen": 17,
+            "lost_seen": 122,
+            "lost_unseen": 0,
+            "retained_seen": 0,
+            "retained_unseen": 29
+          },
+          "people_touched": 6,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 141,
+          "reviews_seen": 0,
+          "reviews_unseen": 200
+        },
+        "25": {
+          "correct": 155,
+          "correct_seen": 138,
+          "correct_unseen": 17,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "fdcde815a747c5e0672e7bb4919fccf0e062b4ca29cdf61720fb5b6cec97985b",
+          "paired": {
+            "gained_seen": 16,
+            "gained_unseen": 0,
+            "lost_seen": 0,
+            "lost_unseen": 12,
+            "retained_seen": 122,
+            "retained_unseen": 17
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 38,
+          "reviews_seen": 175,
+          "reviews_unseen": 25
+        },
+        "50": {
+          "correct": 155,
+          "correct_seen": 126,
+          "correct_unseen": 29,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "c06fe895010d2cc66d9a76622347b406f6077185fd3aca559deded9a63f57860",
+          "paired": {
+            "gained_seen": 12,
+            "gained_unseen": 0,
+            "lost_seen": 8,
+            "lost_unseen": 0,
+            "retained_seen": 114,
+            "retained_unseen": 29
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 39,
+          "reviews_seen": 150,
+          "reviews_unseen": 50
+        },
+        "75": {
+          "correct": 141,
+          "correct_seen": 109,
+          "correct_unseen": 32,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "23c6da1f577ffa67689bba99d4e503cd8a2d8d12071c2ec17984315791644e99",
+          "paired": {
+            "gained_seen": 7,
+            "gained_unseen": 3,
+            "lost_seen": 20,
+            "lost_unseen": 0,
+            "retained_seen": 102,
+            "retained_unseen": 29
+          },
+          "people_touched": 2,
+          "reviews": 200,
+          "reviews_on_rows_without_place": 53,
+          "reviews_seen": 125,
+          "reviews_unseen": 75
+        }
+      },
+      "reference": {
+        "marked_people": 132,
+        "marked_places": 209,
+        "marked_places_seen": 149,
+        "marked_places_unseen": 60,
+        "rows_without_marked_place": 1841
+      },
+      "role": "descriptive-validation",
+      "rows": 2033,
+      "schema": "anno.nordic-place-review-panel/v1",
+      "selected": {
+        "correct": 155,
+        "correct_seen": 126,
+        "correct_unseen": 29,
+        "loc_suggestions_touching_person": 2,
+        "ordered_selection_sha256": "c06fe895010d2cc66d9a76622347b406f6077185fd3aca559deded9a63f57860",
+        "paired": {
+          "gained_seen": 12,
+          "gained_unseen": 0,
+          "lost_seen": 8,
+          "lost_unseen": 0,
+          "retained_seen": 114,
+          "retained_unseen": 29
+        },
+        "people_touched": 2,
+        "reviews": 200,
+        "reviews_on_rows_without_place": 39,
+        "reviews_seen": 150,
+        "reviews_unseen": 50
+      },
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "eefb7dfc7eda3a84b4e5e94fd4981f9f34e726d097348ed112e3966188d3daf2",
+        "ordered_fields_sha256": "6819e4d831f1acfc85c257368cdfe7979e1b70e7c5e1d339fcc06f948d2cae46",
+        "ordered_publisher_ids_sha256": "bdc5ed3bfa062c45faae11eb4deb5b0f7a396ef084c1e2568e427d596f5f83c3",
+        "rows": 2033
+      },
+      "split": "validation",
+      "training": {
+        "familiar_spellings": 467,
+        "majority_entries": 378,
+        "ordered_familiar_spellings_sha256": "c8fc09b3d2f7b6d296721993a2ad14855aa42327a9d74961d341e00e90fbd369",
+        "ordered_majority_votes_and_occurrences_sha256": "9f79add2ec7fea167b841480ee94674e1b7333cac85e0de8208ede7247805008",
+        "rows": 11514,
+        "source": {
+          "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+          "member_sha256": "eefb7dfc7eda3a84b4e5e94fd4981f9f34e726d097348ed112e3966188d3daf2",
+          "ordered_fields_sha256": "70585a5bd419d6034dccd4faa04ee38d9b44a3eae4e37b58ad5993062fb5cbcf",
+          "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+          "rows": 11514
+        }
+      }
+    }
+  },
+  "schema": "anno.nordic-place-review/v1",
+  "selection": {
+    "budget": 200,
+    "diagnostic_quota": 50,
+    "locale": "nb-NO",
+    "method_commit": "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1",
+    "schema": "anno.nordic-place-review-lock/v1",
+    "selected_quota": 50,
+    "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+    "split": "validation",
+    "validation": {
+      "baseline": {
+        "correct": 147,
+        "correct_seen": 118,
+        "correct_unseen": 29,
+        "loc_suggestions_touching_person": 1,
+        "ordered_selection_sha256": "14c2c5e875ac46e188d07e103022ad7095237fbcfd6c2382b42539edf79744af",
+        "reviews": 200
+      },
+      "decision_evidence_sha256": "e22d216f8c6bd261ff9652a99830dc08c77649b14d62477be6982579bf8466cb",
+      "ordered_gold_sha256": "b31080cf6b923b154540684af8fa28ffc7eeead6d8af7e67a863b9bb12e10527",
+      "ordered_source_sha256": "5779ae7aca870ca222803d9d502f818626d6d001a3d829ff38e32cc675252fe9",
+      "published_reference_confidence_sha256": "90febd8be4db159adfac01e4f7f46ae1513814796abc39cdd9fa2231c4ece801",
+      "quotas": {
+        "0": {
+          "correct": 153,
+          "correct_seen": 153,
+          "correct_unseen": 0,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "6ae1efbba97f1f0376ff785dc82567495193c753883e4c7a73bd488dc6e6a344",
+          "reviews": 200
+        },
+        "100": {
+          "correct": 122,
+          "correct_seen": 89,
+          "correct_unseen": 33,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "c72816bb65dd7f5a96938820ec26a2cd1204eb757b9a63c6354a1462207fcae8",
+          "reviews": 200
+        },
+        "125": {
+          "correct": 105,
+          "correct_seen": 70,
+          "correct_unseen": 35,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "fe212d228dd9bfa6925d377aee847e647a6ed6e86efed899753ed22faaa487cb",
+          "reviews": 200
+        },
+        "150": {
+          "correct": 83,
+          "correct_seen": 47,
+          "correct_unseen": 36,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "ce6f4883111827ebcc56f995481581297a2321af1897257d0ec3e4f15747688c",
+          "reviews": 200
+        },
+        "175": {
+          "correct": 60,
+          "correct_seen": 24,
+          "correct_unseen": 36,
+          "loc_suggestions_touching_person": 2,
+          "ordered_selection_sha256": "e76b6d07a035dc9370874ef7e5243125d9970a361ac7cc4fa2b05d37e497231a",
+          "reviews": 200
+        },
+        "200": {
+          "correct": 37,
+          "correct_seen": 0,
+          "correct_unseen": 37,
+          "loc_suggestions_touching_person": 3,
+          "ordered_selection_sha256": "59ff55a57ca28ca34c103dec91900b13660ca7cf41a430cdd761c07b8191bcb2",
+          "reviews": 200
+        },
+        "25": {
+          "correct": 160,
+          "correct_seen": 142,
+          "correct_unseen": 18,
+          "loc_suggestions_touching_person": 0,
+          "ordered_selection_sha256": "c0b3544e3c6e38d2725cd3bbb885a6c4d4c83aa48cb28ed426d638f77bf8f1e3",
+          "reviews": 200
+        },
+        "50": {
+          "correct": 158,
+          "correct_seen": 129,
+          "correct_unseen": 29,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "6eafe73889297948c5e84282ffa4c0f03863708fff489e2ca9a674bac7eb4c2b",
+          "reviews": 200
+        },
+        "75": {
+          "correct": 145,
+          "correct_seen": 112,
+          "correct_unseen": 33,
+          "loc_suggestions_touching_person": 1,
+          "ordered_selection_sha256": "af8d9434ce98bb1f54c696df69cfd8da65d4255a0ca102e78f70d3da21682987",
+          "reviews": 200
+        }
+      },
+      "rows": 2033,
+      "training": {
+        "familiar_spellings": 421,
+        "majority_entries": 341,
+        "ordered_familiar_spellings_sha256": "46e4b9458a25e462c8f1485c843077195f03443ce2258c341f9a887441d7537c",
+        "ordered_majority_votes_and_occurrences_sha256": "65a07426e2921b450f3a6b5b6d4739d6a47543dcefb835718f490e7714bce7c6",
+        "rows": 11514,
+        "source": {
+          "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+          "member_sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2",
+          "ordered_fields_sha256": "fe56cff911a9dd0b17a5bccd19c556e98d04954f16755f2a428536df1617cdd6",
+          "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+          "rows": 11514
+        }
+      }
+    }
+  },
+  "selection_lock_commit": "13b952d1f7ad6fc61e3859b0381cc99e9618a98a",
+  "transfer_decision": {
+    "locales": {
+      "da-DK": {
+        "diagnostic": {
+          "more_unfamiliar_hits": true,
+          "passes": false,
+          "person_overlapping_suggestions_not_increased": true,
+          "same_paid_reviews": true,
+          "total_hits_preserved": false
+        },
+        "selected": {
+          "more_unfamiliar_hits": true,
+          "passes": false,
+          "person_overlapping_suggestions_not_increased": true,
+          "same_paid_reviews": true,
+          "total_hits_preserved": false
+        }
+      },
+      "sv-SE": {
+        "diagnostic": {
+          "more_unfamiliar_hits": true,
+          "passes": false,
+          "person_overlapping_suggestions_not_increased": true,
+          "same_paid_reviews": true,
+          "total_hits_preserved": false
+        },
+        "selected": {
+          "more_unfamiliar_hits": true,
+          "passes": false,
+          "person_overlapping_suggestions_not_increased": true,
+          "same_paid_reviews": true,
+          "total_hits_preserved": false
+        }
+      }
+    },
+    "promote_mixed_default": false
+  }
+}

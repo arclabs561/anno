@@ -28,7 +28,7 @@ When preparing a checkpoint inside this checkout, use the ignored top-level `mod
 | Request | Selection when you omit `--model` |
 |---|---|
 | `anno extract` with ordinary text or an output filter such as `--types PER` | Uses the Stacked backend. Compiled features and available weights determine which layers run. |
-| `anno extract --extract-types 'musician,instrument'` | Tries prepared Otter Cross, configured GLiNEREL, then prepared Otter Bi. Next it tries native GLiNER when the build and download settings allow it. If none can run, the command explains how to prepare a schema-capable model. |
+| `anno extract --extract-types 'musician,instrument'` | Tries prepared Otter Cross, configured GLiNEREL, then prepared Otter Bi. With `gliner2-fastino`, a prepared local GLiNER2.5 checkpoint is the next candidate. Then it tries native GLiNER when the build and download settings allow it. If none can run, the command explains how to prepare a schema-capable model. |
 | `anno extract --extract-relations` | Prefers configured GLiNEREL or a prepared joint GLiNER-RelEx export. Otherwise uses the normal extraction and relation fallback. JSON output identifies the selected model and relation producer. |
 | `anno privacy --types CONTACT` | Uses a prepared GLiNER2-PII with local contact rules. A build or installation without that checkpoint uses the local rules. This route does no model downloads. [Contact masking results](models/gliner2-pii.md) |
 
@@ -58,7 +58,7 @@ To review label definitions offline, use the authors' DiZiNER disagreement analy
 
 | You have | You need | Route to try | What controls the result |
 |---|---|---|---|
-| Text containing emails, dates, URLs or amounts | Typed occurrences, without model weights | `anno extract --model pattern` | Fixed rules determine coverage. `heuristic` adds capitalization/context-based names. `crf` and `hmm` provide classical sequence baselines. [Classical models](#classical-no-feature-gate) |
+| Text containing emails, dates, URLs or amounts | Typed occurrences, without model weights | `anno extract --model pattern` | Each field has a supported set of formats. Check exact typed spans against examples from the application. [Patterns and heuristics](#patterns-heuristics-and-composed-defaults) |
 | Text and a fixed tag inventory matching a trained model | Conventional named entities | `anno extract --model bert-onnx` with a pinned checkpoint | The checkpoint’s BIO mapping defines the available labels. [Checkpoint selection](#selecting-ner-checkpoints) |
 | Text and entity labels supplied at runtime | Typed mention spans | `anno extract --model gliner --extract-types person,organization` or `--model nuner` | GLiNER v1 scores prompted spans. NuNER Zero and Zero-4k score words and merge adjacent same-label words. NuNER Zero-span scores trained multiword candidates directly. Verify the actual checkpoint and language on your data. [Span export details](#span-width-exports-max_width) · [Native checkpoint replays](../scripts/qa/checkpoint_replay/README.md) |
 | Text and custom labels in the GLiNER2.5 schema budget | A flat set of labeled spans | `anno extract --model gliner25` with `GLINER25_MODEL_DIR` | The native boundary export uses a shared 512-token prompt/text window and rejects oversized input. The separate `anno joint` entry point accepts a relation schema. [GLiNER2.5](#fastino-gliner25) |
@@ -295,6 +295,13 @@ GLINER_POLY_MODEL_PATH=/tmp/gliner-bi-edge cargo test --locked -p anno \
     --no-default-features --features onnx-local --lib time_edge_split_label_reuse \
     -- --ignored --nocapture
 ```
+
+Run `bash scripts/qa/bench_gliner_edge.sh NEW_OUTPUT_DIRECTORY` from the checkout to
+score the pinned pretrained Edge v2.0 checkpoint on a 100-sentence WikiGold panel (seed 42). The runner prepares
+a fresh export and writes the native benchmark report, JSON metrics and source revisions.
+At threshold 0.5, 143 of 191 predicted entities matched the span and type of one of
+224 reference entities (74.9% precision, 63.8% recall, 68.9% micro F1).
+[Measured checkpoint and corpus](eval/gliner-edge-wikigold.json)
 
 #### Span-width exports (`max_width`)
 
@@ -612,18 +619,20 @@ Use `crf` and `hmm` for teaching and reproducible baselines. Anno’s model-deve
 
 **Status**:
 
-- HMM ships with hand-tuned heuristic parameters (baseline/education).
-- HMM can optionally use **bundled trained params** (priors + transitions, compact) when the `bundled-hmm-params` feature is enabled.
+- Native HMM builds with `bundled-hmm-params` read verified parameters from the Hub cache. Enable `hub-downloads` to fetch the pinned release on first use. If loading fails, HMM logs a warning and uses its heuristic parameters.
+- CRF checks `ANNO_CRF_MODEL_PATH` first. The default native build fetches the pinned English checkpoint on first use. Rust callers can use `CrfNER::from_env()?` for the same override precedence or `CrfNER::from_hub()?` to select the verified Hub table directly. CRF returns an error when its selected checkpoint is unavailable.
+- Both readers pin the [Anno classical NER release](https://huggingface.co/arclabs561/anno-classical-ner/tree/d0432ebd218a5e1434f40a2d8903ae207729122a) and verify SHA-256 when loading Hub files. Use `ANNO_NO_DOWNLOADS=1` to restrict them to the local cache.
+- Training script: `uv run scripts/train_crf_weights.py`
+  - Default training data: WikiANN (PAN-X) via `unimelb-nlp/wikiann` (config `en`)
+  - License note: the packaged dataset’s license is discussed in `https://huggingface.co/datasets/unimelb-nlp/wikiann/discussions/6`
+  - CoNLL-2003 note: CoNLL-2003’s English text is derived from Reuters/RCV1 and is commonly treated as redistribution-restricted; the CoNLL site notes it “only make[s] available the annotations” and requires separate Reuters corpus access: `http://www.clips.uantwerpen.be/conll2003/ner/`
+
 - Training script (HMM params): `uv run scripts/train_hmm_params.py`
-  - Output: `crates/anno/src/backends/hmm_params.json` (priors + transitions + compact emission backoff; no word-identity emissions)
-  - Default behavior (when `bundled-hmm-params` is enabled): `HmmNER::new()` uses the bundled params for a real end-to-end baseline.
+  - Output: `.generated/classical/hmm_params.json` (priors + transitions + compact emission backoff; no word-identity emissions)
+  - Default behavior (when `bundled-hmm-params` is enabled): `HmmNER::new()` uses the verified Hub parameters for a real end-to-end baseline.
     - You can disable bundled dynamics via `HmmConfig { use_bundled_dynamics: false, ..Default::default() }` (or `ANNO_HMM_NO_BUNDLED_DYNAMICS=1`).
 
 #### Fit and use a CRF checkpoint
-
-Default builds include the trained English WikiANN weights from `crates/anno/src/backends/crf_weights.json`. Set `ANNO_CRF_MODEL_PATH` to override them for `--model crf` and the evaluation factory. A build without `bundled-crf-weights` requires an explicit checkpoint. Missing or invalid checkpoints produce an error.
-
-Rust callers can use `CrfNER::from_env()?` for the same selection or `CrfNER::with_weights(path)?` for a specific file. `CrfNER::new()` and `Default` require the bundle. Migrate callers of the removed `CrfNER::new_heuristic()` to a trained checkpoint. The deprecated standalone `heuristic-crf` uses its own scorer.
 
 From the source checkout, fit a small model on English WikiANN, export its JSON, and load it through the CLI. The sentence limits keep this example short. The fitter also supports other Hugging Face datasets with labeled BIO tokens. [WikiANN dataset and license discussion](https://huggingface.co/datasets/unimelb-nlp/wikiann/discussions/6)
 
@@ -636,9 +645,35 @@ ANNO_CRF_MODEL_PATH="$PWD/.generated/crf_checkpoint.json" \
 
 The exported `anno-crf-v2` JSON contains the fitted weights, ordered BIO labels and tokenizer policy. Rust callers can load it with `CrfNER::with_weights(path)`. The other supported policies, `word_punct` and `word_punct_han`, require adding `--with regex==2024.11.6` to `uv run` for training.
 
-The fitter writes `.generated/crf_checkpoint.json` and its native training model, `.generated/crf_model.crfsuite`, outside version control. The tracked file `crates/anno/src/backends/crf/fitted_synthetic.json` pairs a tiny checkpoint with reference tag sequences for decoder tests. The compact bundled table is also tracked. Running the trainer without the format and tokenization options writes that bundled table by default.
+The fitter writes `.generated/crf_checkpoint.json` and its native training model, `.generated/crf_model.crfsuite`, outside version control. The tracked file `crates/anno/src/backends/crf/fitted_synthetic.json` pairs a tiny checkpoint with reference tag sequences for decoder tests. The test suite keeps its reference table outside the published crate. Running the trainer without the format and tokenization options writes `.generated/classical/crf_weights.json`.
 
 If you train on English CoNLL-2003, obtain the Reuters source corpus separately. The project distributes the annotations. [CoNLL-2003 shared task](https://www.clips.uantwerpen.be/conll2003/ner/)
+
+### Classical reader comparison
+
+On all 1,696 English WikiGold sentences (3,558 annotated entities), the Anno 0.16.0 native
+benchmark measured the following strict span-and-type scores with the same tables as the Hub release.
+
+| Reader | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Heuristic | 36.6 | 39.2 | 37.8 |
+| Trained CRF | 41.0 | 34.5 | 37.5 |
+| Trained HMM | 25.6 | 29.2 | 27.3 |
+
+The CRF had the highest precision. The heuristic recovered more mentions. The first 100
+sampled sentences reversed their F1 order, so use the full corpus for this comparison.
+All three had zero F1 on WikiGold's MISC class. The released CRF trains on PER, ORG and LOC.
+
+With WikiGold and the model snapshot cached, replay with:
+
+```sh
+anno benchmark --tasks ner --datasets WikiGold --backends crf,hmm,heuristic \
+  --max-examples 10000 --seed 42 --cached-only --output-json wikigold.json
+```
+
+The training script scores its original Python tagger. It prunes lexical coefficients for
+export and the Rust decoder adds an outside-label bias. Compare both decoders on identical
+tokens before attributing a span error to the model family.
 
 Pointers (for “what good looks like” in classical NER):
 
@@ -653,6 +688,10 @@ Pointers (for “what good looks like” in classical NER):
 | `stacked` (default) | Pattern + heuristic, plus available ML layers with `onnx` | PER, ORG, LOC, DATE, MONEY, etc. |
 | `pattern` | Regex | DATE, MONEY, EMAIL, URL, PHONE |
 | `heuristic` | Capitalization + context | PER, ORG, LOC |
+
+Use `pattern` in production for fields whose syntax determines the span, such as an email address or a URL. Check lookalikes and boundary cases against labeled examples for the field. A date in a URL path and a date beside that URL exercise different boundaries. [Regex property tests](../crates/anno/src/backends/regex/proptests.rs)
+
+The standalone `heuristic` name finder supplies a cheap teaching and offline evaluation baseline. The stack can also use it when neural inference is unavailable. Direct general-purpose person, organization and location extraction work toward trained neural backends.
 
 ## GLiNER entity type limit
 
@@ -849,7 +888,7 @@ Notes:
   snapshot. For an older self-contained export, run the same script with
   `--inventory-only --output DIRECTORY`. Explicit loading supports older exports
   without an inventory. The native ONNX fixture checks label-sensitive
-  decoding and source offsets. Pretrained accuracy requires separate measurement.
+  decoding and source offsets. For the pretrained Edge v2.0 result, see the [WikiGold panel](eval/gliner-edge-wikigold.json).
 - `tplinker` exports with random weights if no `--checkpoint` is provided;
   the runtime falls back to a heuristic mode when no ONNX is present.
 - `gliner_onnx` runs `export_gliner_poly_onnx.py` automatically on first

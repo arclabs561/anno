@@ -60,7 +60,7 @@ fn bench_heuristic(c: &mut Criterion) {
 fn benchmark_crf() -> CrfNER {
     CrfNER::with_weights(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/src/backends/crf_weights.json"
+        "/tests/fixtures/wikiann-en-crf.json"
     ))
     .expect("load the tracked WikiANN English benchmark checkpoint")
 }

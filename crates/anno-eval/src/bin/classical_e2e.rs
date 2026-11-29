@@ -102,8 +102,8 @@ fn main() -> Result<()> {
     // Feature visibility (audit).
     println!();
     println!(
-        "features: bundled-crf-weights={} bundled-hmm-params={}",
-        cfg!(feature = "bundled-crf-weights"),
+        "features: hub-crf-weights={} bundled-hmm-params={}",
+        cfg!(feature = "hub-crf-weights"),
         cfg!(feature = "bundled-hmm-params")
     );
     println!(

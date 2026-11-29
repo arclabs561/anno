@@ -50,6 +50,7 @@ pub(crate) fn hub_cache_dir() -> std::path::PathBuf {
 /// # Errors
 ///
 /// Returns `Error::Retrieval` if none of the candidates can be downloaded.
+#[cfg(any(feature = "onnx-local", feature = "candle"))]
 pub fn download_model_file<T: hf_hub::RepoType>(
     repo: &hf_hub::HFRepositorySync<T>,
     candidates: &[&str],

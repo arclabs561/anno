@@ -12,6 +12,7 @@ fn command(root: &Path, args: &[&str]) -> Command {
         .env("ANNO_NO_DOWNLOADS", "1")
         .env("HF_HUB_OFFLINE", "1")
         .env_remove("GLINER_MODEL_DIR")
+        .env_remove("GLINER25_MODEL_DIR")
         .env("ANNO_GLINEREL_MODEL_DIR", root.join("glinerel"))
         .env("ANNO_GLINEREL_PYTHON", root.join("missing-python"))
         .env("OTTER_CROSS_MODEL_DIR", root.join("otter-cross"))
@@ -241,7 +242,7 @@ fn crf_plan_uses_the_configured_checkpoint_file() {
     assert_eq!(candidate["eligible"], bundled);
     assert_eq!(
         candidate["local_assets"],
-        if bundled { "built_in" } else { "missing" }
+        if bundled { "present" } else { "missing" }
     );
     if !bundled {
         assert!(String::from_utf8_lossy(&actual.stderr).contains("ANNO_CRF_MODEL_PATH"));

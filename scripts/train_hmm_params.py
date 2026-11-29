@@ -9,7 +9,7 @@
 Train compact HMM parameters for real E2E NER evaluation.
 
 What we ship:
-- `crates/anno/src/backends/hmm_params.json` containing:
+- `.generated/classical/hmm_params.json` containing:
   - label list (BIO tags)
   - initial probabilities
   - transition probabilities
@@ -205,7 +205,7 @@ def main():
     ap.add_argument("--tags-field", default="ner_tags")
     ap.add_argument("--max-train-sents", type=int, default=20000)
     ap.add_argument("--smoothing", type=float, default=1e-6)
-    ap.add_argument("--out", default="crates/anno/src/backends/hmm_params.json")
+    ap.add_argument("--out", default=".generated/classical/hmm_params.json")
     args = ap.parse_args()
 
     ds = load_dataset(args.dataset, args.config)
