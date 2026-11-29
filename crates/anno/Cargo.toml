@@ -35,10 +35,11 @@ name = "anno"
 textprep = { workspace = true, features = ["source-map", "serde"] }
 schemars = { version = "1", features = ["derive"], optional = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["raw_value"] }
 thiserror = { workspace = true }
 regex = { workspace = true }
 percent-encoding = "2.3"
+icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"] }
 unicode-width = "0.2"
 log = { workspace = true }
 parking_lot = "0.12"

@@ -522,3 +522,51 @@ fn offline_backends_ground_occurrences_in_the_same_multiscript_document() {
         }
     }
 }
+
+#[test]
+fn crf_checkpoint_drives_raw_extraction_and_reports_its_tokenizer() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model.json");
+    let model = serde_json::json!({
+        "format": "anno-crf-v2", "tokenization": "word_punct_han",
+        "labels": ["O", "B-LOC", "I-LOC"],
+        "weights": {"word.lower=北:B-LOC": 8.0, "word.lower=京:I-LOC": 8.0}
+    });
+    std::fs::write(&path, model.to_string()).unwrap();
+    let extract = || {
+        anno()
+            .env("ANNO_CRF_MODEL_PATH", &path)
+            .env("ANNO_NO_DOWNLOADS", "1")
+            .args([
+                "extract",
+                "--model",
+                "crf",
+                "--text",
+                "去北京。",
+                "--format",
+                "json",
+            ])
+            .output()
+            .unwrap()
+    };
+    let output = extract();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let entities = result["entities"].as_array().unwrap();
+    assert_eq!(entities.len(), 1);
+    assert_eq!(entities[0]["text"], "北京");
+    assert_eq!(entities[0]["type"], "LOC");
+    assert_eq!(entities[0]["start"], 1);
+    assert_eq!(entities[0]["end"], 3);
+    assert!(result["provenance"]["runtime_model_version"]
+        .as_str()
+        .unwrap()
+        .contains("word_punct_han"));
+
+    std::fs::write(&path, b"invalid checkpoint").unwrap();
+    assert!(!extract().status.success());
+}

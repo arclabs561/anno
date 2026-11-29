@@ -1,4 +1,5 @@
 use super::*;
+use crate::EntityCategory;
 
 #[cfg(feature = "bundled-crf-weights")]
 #[test]
@@ -243,6 +244,9 @@ fn test_token_positions_unicode() {
 fn minimal_crf(weights: HashMap<String, f64>) -> CrfNER {
     CrfNER {
         weights,
+        scoring: CrfScoring::Legacy,
+        fitted_version: None,
+        tokenization: CrfTokenization::Whitespace,
         gazetteers: HashMap::new(),
         labels: vec![
             "O".to_string(),

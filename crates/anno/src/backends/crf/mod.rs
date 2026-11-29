@@ -111,21 +111,18 @@
 //!
 //! # Training Weights
 //!
-//! To train weights on CoNLL-2003:
+//! The trainer defaults to WikiANN English. For a full fitted checkpoint with
+//! explicit runtime tokenization, use
 //!
 //! ```bash
-//! uv run scripts/train_crf_weights.py
+//! uv run scripts/train_crf_weights.py --checkpoint-format anno-crf-v2 --tokenization whitespace --out-weights fitted.json
 //! ```
 //!
-//! This produces `crf_weights.json` which can be loaded with `CrfNER::with_weights()`.
-//!
-//! Nuance: CoNLL-2003’s English text is derived from Reuters/RCV1 and is commonly treated as
-//! redistribution-restricted. The CoNLL site notes that, “because of copyright reasons we only
-//! make available the annotations” and that you need separate access to the Reuters corpus to
-//! build the full dataset: `http://www.clips.uantwerpen.be/conll2003/ner/`.
-//!
-//! Practical consequence: `anno` includes a training script, but it does not ship a CoNLL-trained
-//! `crf_weights.json` out of the box.
+//! Load the resulting JSON with [`CrfNER::with_weights`]. V2 preserves every
+//! fitted coefficient, the trained label order, and the trainer's character
+//! features. [`CrfNER::tag_text`] returns the raw BIO path on checkpoint tokens.
+//! [`CrfNER::tag_tokens`] accepts caller-supplied boundaries. Entity extraction
+//! converts BIO tags to spans and applies the backend's sentence clipping.
 //!
 //! # Advantages Over Neural Methods
 //!
@@ -135,10 +132,47 @@
 //! - **Deterministic**: Same input always produces same output
 //! - **Small footprint**: Small weights file compared to ML model artifacts
 
-use crate::{Entity, EntityCategory, EntityType, Language, Model, Result};
+use crate::{Entity, EntityType, Language, Model, Result};
 use std::collections::HashMap;
-#[cfg(feature = "bundled-crf-weights")]
 use std::sync::OnceLock;
+
+/// Token boundaries presented to a CRF checkpoint.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum CrfTokenization {
+    /// Keep each whitespace-delimited token intact. Legacy weight tables use this policy.
+    #[default]
+    Whitespace,
+    /// Group runs of Unicode letters, numbers and underscores. Emit each remaining
+    /// non-whitespace character as its own token.
+    WordPunct,
+    /// Refine word/punctuation boundaries by emitting each Unicode Script=Han scalar
+    /// as a token. The locked regex-syntax tables use Unicode 16.0.
+    WordPunctHan,
+}
+
+impl CrfTokenization {
+    fn tokens(self, text: &str) -> Vec<&str> {
+        let expression = match self {
+            Self::Whitespace => return CrfNER::tokenize(text),
+            Self::WordPunct => {
+                static TOKEN: OnceLock<regex::Regex> = OnceLock::new();
+                TOKEN.get_or_init(|| {
+                    regex::Regex::new(r"[\p{L}\p{N}_]+|[^\p{L}\p{N}_\s]")
+                        .expect("valid CRF word/punctuation expression")
+                })
+            }
+            Self::WordPunctHan => {
+                static TOKEN: OnceLock<regex::Regex> = OnceLock::new();
+                TOKEN.get_or_init(|| {
+                    regex::Regex::new(r"[[\p{L}\p{N}_]--[\p{sc=Han}]]+|[^\s]")
+                        .expect("valid CRF Han word/punctuation expression")
+                })
+            }
+        };
+        expression.find_iter(text).map(|m| m.as_str()).collect()
+    }
+}
 
 /// CRF-based NER model.
 ///
@@ -147,12 +181,37 @@ use std::sync::OnceLock;
 pub struct CrfNER {
     /// Feature weights learned during training (or loaded from file)
     weights: HashMap<String, f64>,
+    tokenization: CrfTokenization,
+    scoring: CrfScoring,
+    fitted_version: Option<String>,
     /// Entity type gazetteer lists
     gazetteers: HashMap<EntityType, Vec<String>>,
     /// Label set (BIO tagging)
     labels: Vec<String>,
     /// Feature templates
     templates: Vec<FeatureTemplate>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CrfScoring {
+    Legacy,
+    Fitted,
+}
+
+impl CrfNER {
+    /// Apply the checkpoint tokenizer and predict one BIO label per source token.
+    /// Token slices borrow the original text and precede any span postprocessing.
+    pub fn tag_text<'a>(&self, text: &'a str) -> Vec<(&'a str, String)> {
+        let tokens = self.tokenization.tokens(text);
+        let labels = self.tag_tokens(&tokens);
+        tokens.into_iter().zip(labels).collect()
+    }
+
+    /// Predict one BIO label per supplied token, in input order, before entity
+    /// projection and sentence-boundary clipping. The caller owns segmentation.
+    pub fn tag_tokens(&self, tokens: &[&str]) -> Vec<String> {
+        self.viterbi_decode(tokens)
+    }
 }
 
 /// Feature template for CRF
@@ -241,12 +300,12 @@ impl Model for CrfNER {
             return Ok(vec![]);
         }
 
-        let tokens = Self::tokenize(text);
+        let tokens = self.tokenization.tokens(text);
         if tokens.is_empty() {
             return Ok(vec![]);
         }
 
-        let labels = self.viterbi_decode(&tokens);
+        let labels = self.tag_tokens(&tokens);
         let mut entities = self.labels_to_entities(text, &tokens, &labels);
 
         // Post-process: truncate entities that cross sentence boundaries.
@@ -258,12 +317,16 @@ impl Model for CrfNER {
     }
 
     fn supported_types(&self) -> Vec<EntityType> {
-        vec![
-            EntityType::Person,
-            EntityType::Organization,
-            EntityType::Location,
-            EntityType::custom("MISC", EntityCategory::Misc),
-        ]
+        let mut types = Vec::new();
+        for label in &self.labels {
+            if label.starts_with("B-") {
+                let kind = EntityType::from_label(label);
+                if !types.contains(&kind) {
+                    types.push(kind);
+                }
+            }
+        }
+        types
     }
 
     fn is_available(&self) -> bool {
@@ -272,6 +335,10 @@ impl Model for CrfNER {
 
     fn name(&self) -> &'static str {
         "crf"
+    }
+
+    fn version(&self) -> String {
+        self.fitted_version.as_deref().unwrap_or("1").to_owned()
     }
 
     fn description(&self) -> &'static str {
@@ -283,5 +350,9 @@ impl Model for CrfNER {
     }
 }
 
+#[cfg(test)]
+mod checkpoint_tests;
+#[cfg(test)]
+mod han_tests;
 #[cfg(test)]
 mod tests;

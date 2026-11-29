@@ -25,6 +25,8 @@ Default dataset:
 
 Usage:
     uv run scripts/train_crf_weights.py
+    uv run scripts/train_crf_weights.py --checkpoint-format anno-crf-v2 --tokenization whitespace
+    uv run --with regex==2024.11.6 scripts/train_crf_weights.py --checkpoint-format anno-crf-v2 --tokenization word_punct_han
 
 Output (by default):
     - crates/anno/src/backends/crf_weights.json: Feature weights for Rust CRF backend (shipped)
@@ -32,10 +34,13 @@ Output (by default):
 """
 
 import json
+import math
+import struct
+import unicodedata
+from pathlib import Path
 import os
 import argparse
-import pycrfsuite
-from datasets import load_dataset
+from numbers import Integral
 from collections import defaultdict
 from collections import Counter
 
@@ -114,54 +119,193 @@ def sent2labels(sent):
     return [label for token, _, label in sent]
 
 
-def hf_ner_to_sentences(dataset, tokens_field="tokens", tags_field="ner_tags"):
-    """Convert a Hugging Face token-classification dataset split into CRFsuite sentences."""
-    # Prefer the dataset-provided label names.
-    tag_map = None
-    try:
-        feat = dataset.features[tags_field]
-        # Sequence(ClassLabel(names=[...])) is typical.
-        if hasattr(feat, "feature") and hasattr(feat.feature, "names"):
-            names = list(feat.feature.names)
-            tag_map = {i: n for i, n in enumerate(names)}
-    except Exception:
-        tag_map = None
+def valid_fitted_label(label):
+    """Match the v2 Rust loader's BIO states and unambiguous weight-key grammar."""
+    if not isinstance(label, str):
+        return False
+    if label == "O":
+        return True
+    if not label.startswith(("B-", "I-")) or len(label) <= 2:
+        return False
+    kind = label[2:]
+    return ":" not in kind and "->" not in kind and all(
+        not char.isspace() and unicodedata.category(char) not in {"Cc", "Cs"} for char in kind
+    )
 
-    # Fallback: CoNLL-2003 tag ids (common).
-    if tag_map is None:
-        tag_map = {
-            0: 'O', 1: 'B-PER', 2: 'I-PER', 3: 'B-ORG', 4: 'I-ORG',
-            5: 'B-LOC', 6: 'I-LOC', 7: 'B-MISC', 8: 'I-MISC'
-        }
+
+def require_fitted_inventory(labels):
+    if not labels or not all(map(valid_fitted_label, labels)) or len(set(labels)) != len(labels):
+        raise ValueError("a fitted checkpoint requires a nonempty ordered inventory of unique valid BIO labels")
+
+
+def hf_ner_to_sentences(dataset, tokens_field="tokens", tags_field="ner_tags", *, allow_conll_fallback=True):
+    """Preserve every source token and BIO label, including publisher-specific ID order."""
+    feature = getattr(dataset, "features", {}).get(tags_field)
+    names = getattr(getattr(feature, "feature", None), "names", None)
+    if names is not None and not allow_conll_fallback:
+        require_fitted_inventory(names)
+    declared = set(names) if names is not None else None
+    # Untyped integer data historically used the CoNLL-2003 inventory.
+    integer_labels = names
+    if names is None and allow_conll_fallback:
+        integer_labels = ("O", "B-PER", "I-PER", "B-ORG", "I-ORG", "B-LOC", "I-LOC", "B-MISC", "I-MISC")
 
     sentences = []
-    for example in dataset:
-        tokens = example[tokens_field]
-        ner_tags = example[tags_field]
-        
-        sent = []
-        for tok, ner in zip(tokens, ner_tags):
-            label = tag_map.get(ner, 'O')
-            # We keep a 3-tuple to preserve the existing sent2labels shape.
-            sent.append((tok, 0, label))
-        sentences.append(sent)
-    
+    for row, example in enumerate(dataset, 1):
+        tokens, tags = example[tokens_field], example[tags_field]
+        if isinstance(tokens, str) or isinstance(tags, str) or len(tokens) != len(tags):
+            raise ValueError(f"row {row}: expected parallel token and label sequences")
+        sentence = []
+        for index, (token, tag) in enumerate(zip(tokens, tags, strict=True), 1):
+            if isinstance(tag, Integral) and not isinstance(tag, bool):
+                if integer_labels is None:
+                    raise ValueError(f"row {row}, token {index}: integer tags require dataset label names")
+                label = integer_labels[tag] if 0 <= tag < len(integer_labels) else None
+            else:
+                label = tag
+            if allow_conll_fallback:
+                valid = label == "O" or (
+                    isinstance(label, str) and len(label) > 2 and label.startswith(("B-", "I-"))
+                )
+            else:
+                valid = valid_fitted_label(label)
+            if not valid or (declared is not None and label not in declared):
+                raise ValueError(f"row {row}, token {index}: invalid BIO label {tag!r}")
+            if not isinstance(token, str) or not token:
+                raise ValueError(f"row {row}, token {index}: expected a nonempty token")
+            sentence.append((token, 0, label))
+        sentences.append(sentence)
     return sentences
 
+def export_weight_table(info, keep_words=None):
+    """Export all transition and state weights, optionally limiting word identities."""
+    weights = {}
+    for (attr, label), weight in info.state_features.items():
+        if keep_words is not None and attr.startswith(("word.lower=", "-1:word.lower=", "+1:word.lower=")):
+            if attr.split("=", 1)[1] not in keep_words:
+                continue
+        weights[f"{attr}:{label}"] = weight
+    weights.update({f"trans:{a}->{b}": w for (a, b), w in info.transitions.items()})
+    return weights
 
-def train_crf(dataset_id, config, out_weights_path, out_model_path, max_train_sents, max_test_sents):
+
+def export_fitted_checkpoint(model_path, tokenization):
+    """Read a CRFsuite 0.12 linear-chain model with its full binary64 coefficients.
+
+    Tagger.info() prints weights to six decimal places. Use its official name/ID
+    mapping and verify each FEAT record against its human-readable counterpart.
+    The layout is the little-endian CRFsuite crf1d_model.c FOMC format, version 100.
+    """
+    if tokenization not in ("whitespace", "word_punct", "word_punct_han"):
+        raise ValueError("a fitted checkpoint requires an explicit runtime tokenizer")
+    import pycrfsuite
+
+    model = Path(model_path).read_bytes()
+    header = struct.Struct("<4sI4sIIIIIIIII")
+    if len(model) < header.size:
+        raise ValueError("truncated CRFsuite header")
+    magic, size, kind, version, _, nlabels, nattrs, start, *_ = header.unpack_from(model)
+    if (magic, size, kind, version) != (b"lCRF", len(model), b"FOMC", 100):
+        raise ValueError("unsupported CRFsuite binary format")
+    if start < header.size or start + 12 > len(model):
+        raise ValueError("invalid CRFsuite FEAT offset")
+    section, size, count = struct.unpack_from("<4sII", model, start)
+    record = struct.Struct("<IIId")
+    if section != b"FEAT" or size != 12 + count * record.size or start + size > len(model):
+        raise ValueError("invalid CRFsuite feature table")
+
+    tagger = pycrfsuite.Tagger()
+    tagger.open_inmemory(model)
+    labels = tagger.labels()
+    require_fitted_inventory(labels)
+    info = tagger.info()
+    attrs = {int(i): name for name, i in info.attributes.items()}
+    if (len(attrs) != nattrs or list(range(nlabels)) != [int(info.labels[label]) for label in labels]):
+        raise ValueError("inconsistent CRFsuite vocabulary")
+    displayed = export_weight_table(info)
+    weights = {}
+    for feature_type, src, dst, weight in record.iter_unpack(memoryview(model)[start + 12:start + size]):
+        if feature_type == 0 and src in attrs and dst < nlabels:
+            key = f"{attrs[src]}:{labels[dst]}"
+        elif feature_type == 1 and src < nlabels and dst < nlabels:
+            key = f"trans:{labels[src]}->{labels[dst]}"
+        else:
+            raise ValueError("invalid CRFsuite state or transition index")
+        if key in weights or key not in displayed or not math.isfinite(weight) or not math.isclose(weight, displayed[key], abs_tol=5.01e-7, rel_tol=0):
+            raise ValueError(f"binary weight disagrees with CRFsuite vocabulary or dump for {key!r}")
+        weights[key] = weight
+    if weights.keys() != displayed.keys():
+        raise ValueError("incomplete CRFsuite export")
+    return {"format": "anno-crf-v2", "tokenization": tokenization, "labels": labels, "weights": weights}
+
+
+def retokenize_fitted(sentences, policy):
+    """Keep publisher BIO extents when the runtime splits one form into several tokens."""
+    if policy == "whitespace":
+        import re
+        # Python's whitespace class adds four C0 controls to Unicode White_Space.
+        tokenize = re.compile(r"(?:\S|[\x1c-\x1f])+").findall
+    else:
+        from importlib.metadata import PackageNotFoundError, version
+
+        try:
+            installed = version("regex")
+        except PackageNotFoundError:
+            installed = None
+        if installed != "2024.11.6":
+            raise ValueError(f"{policy} training requires regex==2024.11.6 (Unicode 16)")
+        import regex
+
+        patterns = {
+            "word_punct": r"[\p{L}\p{N}_]+|[^\p{L}\p{N}_\s]",
+            "word_punct_han": r"[[\p{L}\p{N}_]--[\p{Script=Han}]]+|[^\s]",
+        }
+        tokenize = regex.compile(patterns[policy], regex.VERSION1).findall
+
+    result = []
+    for sentence in sentences:
+        expanded = []
+        for word, pos, label in sentence:
+            pieces = tokenize(word)
+            if not pieces:
+                raise ValueError(f"{policy} cannot represent an empty publisher token")
+            continuation = "I-" + label[2:] if label.startswith("B-") else label
+            expanded.append((pieces[0], pos, label))
+            expanded.extend((piece, pos, continuation) for piece in pieces[1:])
+        result.append(expanded)
+    return result
+
+
+def train_crf(dataset_id, config, out_weights_path, out_model_path, max_train_sents, max_test_sents,
+              checkpoint_format=None, tokenization=None):
     """Train CRF model and export weights."""
+    if (checkpoint_format, tokenization) != (None, None) and (
+        checkpoint_format != "anno-crf-v2" or tokenization not in ("whitespace", "word_punct", "word_punct_han")
+    ):
+        raise ValueError("a fitted checkpoint requires --checkpoint-format anno-crf-v2 and --tokenization")
+    if out_weights_path is None:
+        out_weights_path = (
+            ".generated/crf_checkpoint.json" if tokenization is not None
+            else "crates/anno/src/backends/crf_weights.json"
+        )
+    import pycrfsuite
+    from datasets import load_dataset
+
     print(f"Loading dataset: {dataset_id} config={config!r} ...")
     ds = load_dataset(dataset_id, config)
     
     print("Converting to sentences...")
-    train_sents = hf_ner_to_sentences(ds['train'])
-    test_sents = hf_ner_to_sentences(ds['test'])
+    train_sents = hf_ner_to_sentences(ds['train'], allow_conll_fallback=checkpoint_format is None)
+    test_sents = hf_ner_to_sentences(ds['test'], allow_conll_fallback=checkpoint_format is None)
 
     if max_train_sents and max_train_sents > 0:
         train_sents = train_sents[:max_train_sents]
     if max_test_sents and max_test_sents > 0:
         test_sents = test_sents[:max_test_sents]
+
+    if checkpoint_format == "anno-crf-v2":
+        train_sents = retokenize_fitted(train_sents, tokenization)
+        test_sents = retokenize_fitted(test_sents, tokenization)
     
     print(f"Train sentences: {len(train_sents)}")
     print(f"Test sentences: {len(test_sents)}")
@@ -198,7 +342,7 @@ def train_crf(dataset_id, config, out_weights_path, out_model_path, max_train_se
         'feature.possible_transitions': True,
     })
     
-    os.makedirs(os.path.dirname(out_model_path), exist_ok=True)
+    os.makedirs(os.path.dirname(out_model_path) or ".", exist_ok=True)
     trainer.train(out_model_path)
     print(f"Model saved to {out_model_path}")
     
@@ -207,42 +351,18 @@ def train_crf(dataset_id, config, out_weights_path, out_model_path, max_train_se
     tagger = pycrfsuite.Tagger()
     tagger.open(out_model_path)
     
-    # Get state features (emission features).
-    #
-    # Compact export:
-    # - Keep general features (shape/affix/case/context).
-    # - Keep token identity only for a bounded frequent vocab (to keep size shippable).
-    weights = {}
-    info = tagger.info()
-    
-    for (attr, label), weight in info.state_features.items():
-        if attr.startswith("word.lower="):
-            w = attr[len("word.lower="):]
-            if w not in keep_words:
-                continue
-        if attr.startswith("-1:word.lower="):
-            # Keep context identity smaller: only keep if token is frequent.
-            w = attr[len("-1:word.lower="):]
-            if w not in keep_words:
-                continue
-        if attr.startswith("+1:word.lower="):
-            w = attr[len("+1:word.lower="):]
-            if w not in keep_words:
-                continue
-        key = f"{attr}:{label}"
-        weights[key] = weight
-    
-    # Get transition features
-    for (label_from, label_to), weight in info.transitions.items():
-        key = f"trans:{label_from}->{label_to}"
-        weights[key] = weight
-    
-    # Save weights as JSON (ship this file in the Rust crate).
-    os.makedirs(os.path.dirname(out_weights_path), exist_ok=True)
+    if checkpoint_format == "anno-crf-v2":
+        checkpoint = export_fitted_checkpoint(out_model_path, tokenization)
+        weights = checkpoint["weights"]
+    else:
+        weights = export_weight_table(tagger.info(), keep_words)
+        checkpoint = weights
+
+    os.makedirs(os.path.dirname(out_weights_path) or ".", exist_ok=True)
     with open(out_weights_path, 'w') as f:
-        json.dump(weights, f, indent=2)
+        json.dump(checkpoint, f, indent=2, allow_nan=False)
     print(f"Saved {len(weights)} feature weights to {out_weights_path}")
-    
+
     # Evaluate
     print("\nEvaluating on test set...")
     y_pred = [tagger.tag(xseq) for xseq in X_test]
@@ -280,12 +400,16 @@ if __name__ == '__main__':
     ap.add_argument("--max-test-sents", type=int, default=3000, help="0 means no limit")
     ap.add_argument(
         "--out-weights",
-        default="crates/anno/src/backends/crf_weights.json",
+        help="Output JSON. The compact default uses the shipped weight table; versioned checkpoints use .generated/crf_checkpoint.json.",
     )
     ap.add_argument(
         "--out-model",
         default=".generated/crf_model.crfsuite",
     )
+    ap.add_argument("--checkpoint-format", choices=["anno-crf-v2"],
+                    help="Export every fitted weight and the CRFsuite label order")
+    ap.add_argument("--tokenization", choices=["whitespace", "word_punct", "word_punct_han"],
+                    help="Inference token boundaries for a fitted checkpoint")
     args = ap.parse_args()
     train_crf(
         dataset_id=args.dataset,
@@ -294,5 +418,7 @@ if __name__ == '__main__':
         out_model_path=args.out_model,
         max_train_sents=args.max_train_sents,
         max_test_sents=args.max_test_sents,
+        checkpoint_format=args.checkpoint_format,
+        tokenization=args.tokenization,
     )
 
