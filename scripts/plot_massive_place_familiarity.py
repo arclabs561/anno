@@ -111,7 +111,9 @@ def census(records):
     for record in records:
         code, split = record["locale"], record["split"]
         if code not in by_locale or split not in SPLIT_ROWS or split in by_locale[code]:
-            raise ValueError("Unknown or duplicate locale and split in the MASSIVE census")
+            raise ValueError(
+                "Unknown or duplicate locale and split in the MASSIVE census"
+            )
         if tuple(record) != FIELDS or any(
             not re.fullmatch(
                 r"[0-9a-f]{64}" if field.endswith("_sha256") else r"[0-9]+",
