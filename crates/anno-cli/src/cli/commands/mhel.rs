@@ -18,7 +18,8 @@ pub struct MhelArgs {
 #[derive(Args)]
 #[group(required = true, multiple = false)]
 struct LinkInput {
-    /// JSON array of source documents with language, text and typed mention spans.
+    /// JSON documents with text, typed mention spans and language (e.g. en-GB or fr-CA).
+    /// Supported primary languages: de, en, fi, fr, it, nl, sv.
     #[arg(long)]
     documents: Option<PathBuf>,
     /// Source directory in the authors' CSV format.
