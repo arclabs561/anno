@@ -17,16 +17,19 @@ anno pipeline --model pattern --files notice.txt --format jsonl --output documen
 anno export --input documents.jsonl --output annotations-from-pipeline --format brat
 ```
 
-To export an entire tree, save one grounded document per input file:
+To review the Babbage excerpts in a BRAT editor, use the GLiNER2.5 CLI build
+and checkpoint from the [README walkthrough](../README.md#extract-a-directory).
+Save the grounded documents once, then export the annotations from disk.
 
 ```sh
-anno batch --dir docs/examples/computing-history --model heuristic --format grounded --output saved
+anno batch --model gliner25 --dir docs/examples/computing-history/babbage \
+  --format grounded --output saved
 anno export --input saved --format brat --output annotations
 ```
 
-Open `annotations/processors/arm.txt` alongside `arm.ann` in the same
-directory. The note credits Sophie Wilson and Steve Furber. The annotation
-file locates their names at character ranges `0..13` and `18..30`.
+Open `annotations/translation.txt` alongside `translation.ann`. Each text-bound
+annotation gives the label, character offsets and exact wording in Babbage’s
+account. A reviewer can inspect each occurrence of a surname in context.
 
 Compact extraction JSON omits the complete source text. Grounded JSON retains
 it, so conversion can reproduce whitespace and character offsets. Pipeline
