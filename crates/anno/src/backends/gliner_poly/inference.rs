@@ -23,18 +23,19 @@ impl GLiNERPoly {
     /// Is a self-contained bi-encoder export ready for offline sampling?
     #[must_use]
     pub fn local_export_available() -> bool {
-        Self::prepared_export_dir(crate::models::GLINER_POLY).is_some()
+        if let Some(path) = std::env::var_os("GLINER_POLY_MODEL_PATH").filter(|p| !p.is_empty()) {
+            return Export::ready(path.as_ref());
+        }
+        Self::prepared_export_dir(crate::models::GLINER_POLY, false).is_some()
     }
 
-    fn prepared_export_dir(model_name: &str) -> Option<std::path::PathBuf> {
-        if let Some(path) = std::env::var_os("GLINER_POLY_MODEL_PATH").filter(|p| !p.is_empty()) {
-            let dir = std::path::PathBuf::from(path);
-            return Export::ready(&dir).then_some(dir);
-        }
-        super::local_model_cache_candidates()
-            .into_iter()
-            .find(|dir| Export::ready(dir))
-            .or_else(|| Export::hub_dir(&crate::backends::hf_loader::hub_cache_dir(), model_name))
+    fn prepared_export_dir(model: &str, legacy: bool) -> Option<std::path::PathBuf> {
+        Export::discover(
+            model,
+            &super::local_model_cache_candidates(),
+            &crate::backends::hf_loader::hub_cache_dir(),
+            legacy,
+        )
     }
 
     fn uses_label_encoder(session: &ort::session::Session) -> Result<bool> {
@@ -52,45 +53,10 @@ impl GLiNERPoly {
 
     /// Create a new poly-encoder GLiNER model.
     ///
-    /// Checks the local anno cache (`~/.cache/anno/models/gliner-poly/`) first.
-    /// The default checkpoint needs an ONNX export. Custom Hub models may supply ONNX directly.
-    ///
-    /// # Arguments
-    ///
-    /// * `model_name` - HuggingFace model ID
-    ///   (e.g., `"knowledgator/gliner-bi-large-v1.0"`)
+    /// An explicit `GLINER_POLY_MODEL_PATH` selects its export. The default also
+    /// checks Anno's shared export directory and existing Large v1 Hub caches.
+    /// A named Hub ID can use its own export or a matching shared installation.
     pub fn new(model_name: &str) -> Result<Self> {
-        if let Some(path) = std::env::var_os("GLINER_POLY_MODEL_PATH").filter(|p| !p.is_empty()) {
-            return Self::from_dir(path.as_ref());
-        }
-        if let Some(dir) = Self::prepared_export_dir(model_name) {
-            return Self::from_dir(&dir);
-        }
-        // Explicit callers may also load older exports with a separately cached tokenizer.
-        for dir in &super::local_model_cache_candidates() {
-            if dir.join("model.onnx").exists() && dir.join("tokenizer.json").exists() {
-                log::info!("[GLiNERPoly] Found local model in {}", dir.display());
-                return Self::from_dir(dir);
-            }
-        }
-        // The upstream default publishes PyTorch weights only. Preserve pre-exported
-        // Hub caches and custom Hub models without probing six absent files on a cold run.
-        if model_name == crate::models::GLINER_POLY {
-            use crate::backends::hf_loader::{FP32_ONNX_PATHS, QUANTIZED_ONNX_PATHS};
-            let repo = crate::backends::hf_loader::model_cache_dir(
-                &crate::backends::hf_loader::hub_cache_dir(),
-                model_name,
-            );
-            if !QUANTIZED_ONNX_PATHS
-                .iter()
-                .chain(FP32_ONNX_PATHS)
-                .any(|name| crate::backends::hf_loader::cached_main_file(&repo, name).is_some())
-            {
-                return Err(Error::Retrieval(
-                    "GLiNER Poly requires a prepared ONNX export. Run uv run scripts/export_gliner_poly_onnx.py --strategy manual and set GLINER_POLY_MODEL_PATH to its output directory.".into()
-                ));
-            }
-        }
         Self::with_options(model_name, true, 3, 4)
     }
 
@@ -227,10 +193,13 @@ impl GLiNERPoly {
     ) -> Result<Self> {
         use crate::backends::hf_loader;
 
-        if let Some(dir) = Export::hub_dir(&crate::backends::hf_loader::hub_cache_dir(), model_name)
-        {
+        if let Some(path) = std::env::var_os("GLINER_POLY_MODEL_PATH").filter(|p| !p.is_empty()) {
+            return Self::from_dir_with_options(path.as_ref(), optimization_level, num_threads);
+        }
+        if let Some(dir) = Self::prepared_export_dir(model_name, true) {
             return Self::from_dir_with_options(&dir, optimization_level, num_threads);
         }
+        let model_name = Export::hub_source(model_name, &hf_loader::hub_cache_dir())?;
         let api = hf_loader::model_source()?;
         let repo = crate::backends::hf_loader::hub_model(&api, model_name);
 

@@ -837,8 +837,10 @@ pub mod models {
     /// numind; see [`NUNER`] for the ONNX-converted variant anno's runtime
     /// loader actually uses.
     pub const NUNER_ZERO: &str = "numind/NuNER_Zero";
-    /// GLiNER Poly-Encoder ONNX model (HuggingFace).
-    pub const GLINER_POLY: &str = "knowledgator/gliner-bi-large-v1.0";
+    /// Default source for the opt-in GLiNER Poly ONNX exporter and backend.
+    pub const GLINER_POLY: &str = GLINER_BI_LARGE;
+    /// Previous Large source, supported for existing prepared exports.
+    pub const GLINER_BI_LARGE_V1: &str = "knowledgator/gliner-bi-large-v1.0";
     /// W2NER ONNX model (HuggingFace).
     pub const W2NER: &str = "ljynlp/w2ner-bert-base";
     /// B2NER model (COLING 2025, trained on 54 unified NER datasets).
@@ -853,10 +855,7 @@ pub mod models {
     pub const GLINER_PII: &str = "knowledgator/gliner-pii-edge-v1.0";
     /// GLiNER-RelEx checkpoint. Anno runs its locally exported entity head for NER.
     pub const GLINER_RELEX: &str = "knowledgator/gliner-relex-large-v1.0";
-    /// GLiNER bi-encoder base model (HuggingFace, Feb 2026).
-    ///
-    /// Bi-encoder architecture pre-computes label embeddings, giving ~130x
-    /// speedup at high label counts compared to cross-encoder GLiNER.
+    /// GLiNER Bi Base v2 source for a prepared ONNX export.
     pub const GLINER_BI_BASE: &str = "knowledgator/gliner-bi-base-v2.0";
     /// GLiNER bi-encoder large model (HuggingFace, Feb 2026).
     pub const GLINER_BI_LARGE: &str = "knowledgator/gliner-bi-large-v2.0";

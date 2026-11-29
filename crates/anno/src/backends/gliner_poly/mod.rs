@@ -34,7 +34,7 @@
 //! use anno::backends::gliner_poly::GLiNERPoly;
 //! use anno::backends::inference::ZeroShotNER;
 //!
-//! let model = GLiNERPoly::new("knowledgator/gliner-bi-large-v1.0")?;
+//! let model = GLiNERPoly::new(anno::models::GLINER_POLY)?;
 //! let entities = model.extract_with_types(
 //!     "John works at Apple in Cupertino",
 //!     &["person", "organization", "location"],
@@ -517,16 +517,9 @@ mod tests {
     #[cfg(feature = "onnx-local")]
     fn test_gliner_poly_name_onnx() {
         // Verify that GLiNERPoly::new fails gracefully with a bad model name.
-        // Skip if a local cache exists, because new() finds the cached model
-        // before ever consulting the model_name argument.
-        for cache in &local_model_cache_candidates() {
-            if cache.join("model.onnx").exists() && cache.join("tokenizer.json").exists() {
-                eprintln!(
-                    "skipping: local gliner-poly cache exists at {}",
-                    cache.display()
-                );
-                return;
-            }
+        // Explicit environment overrides apply even to named requests.
+        if std::env::var_os("GLINER_POLY_MODEL_PATH").is_some_and(|path| !path.is_empty()) {
+            return;
         }
         let err = GLiNERPoly::new("nonexistent/model-that-does-not-exist").unwrap_err();
         assert!(

@@ -142,7 +142,7 @@ For a reproducible comparison, use the tracked QA procedure with fixed example b
 | `w2ner` | Word-word grids (nested) | No | beta | `ljynlp/w2ner-bert-base` |
 | `tplinker` | Handshaking tagging (joint entity+relation) | No | beta | Local three-head checkpoint; runtime uses a heuristic when no ONNX graph is present |
 | `glirel` | DeBERTa encoder + scoring head (relations) | Yes | beta | `jackboyla/glirel-large-v0` |
-| `gliner_poly` | Poly-encoder with label attention fusion | Yes | WIP | `knowledgator/gliner-bi-large-v1.0` (also: `gliner-bi-small-v1.0`, `modern-gliner-bi-large-v1.0`, `modern-gliner-bi-base-v1.0`; the `gliner-poly-*-v1.0` repos are model cards only with no weights) |
+| `gliner_poly` | Bi-encoder with label attention fusion | Yes | WIP | `knowledgator/gliner-bi-large-v2.0` (prepared ONNX export; older sources include `gliner-bi-large-v1.0`, `gliner-bi-small-v1.0`, `modern-gliner-bi-large-v1.0`, `modern-gliner-bi-base-v1.0`; the `gliner-poly-*-v1.0` repos are model cards only with no weights) |
 | `gliner_pii` | GLiNER PII Edge (60+ PII categories) | Yes | beta | `knowledgator/gliner-pii-edge-v1.0` |
 | `gliner_relex` | Span NER and directed pair scoring from a local joint export | Yes | beta | `knowledgator/gliner-relex-large-v1.0` |
 | `deberta_v3` | DeBERTa-v3 NER (local export) | No | beta | Export `ficsort/deberta-v3-base-conll2003-ner` |
@@ -833,10 +833,13 @@ in its error message when the artifact is missing.
 
 Notes:
 
-- `gliner_poly` uses bi-encoder model weights (`gliner-bi-large-v1.0` family)
-  even though the backend name says "poly". The `gliner-poly-*-v1.0` HF repos
-  are model cards only with no weights. The default checkpoint requires an ONNX
-  export. Use `export_gliner_poly_onnx.py --strategy manual` for the split graph
+- The opt-in `gliner_poly` backend and exporter default to
+  `knowledgator/gliner-bi-large-v2.0`. Large v1, Large v2, Base v2, Small v2 and
+  Edge v2 require a prepared ONNX export. The shared default directory can retain
+  an older installation. A named request uses its own Hub cache or a shared export
+  whose `gliner_config.json` records that model ID. An explicit
+  `GLINER_POLY_MODEL_PATH` takes precedence. The default also accepts an existing
+  Large v1 Hub export when its Large v2 snapshot is absent. Use `export_gliner_poly_onnx.py --strategy manual` for the split graph
   format. The exporter writes `anno_poly_export.json`, which declares whether the
   main graph uses embedded labels or token IDs and lists external weight files.
   Automatic evaluation checks this inventory, both tokenizers and the declared files
