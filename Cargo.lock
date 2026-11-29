@@ -99,6 +99,7 @@ dependencies = [
  "dirs",
  "half",
  "hf-hub",
+ "icu_properties",
  "lattix",
  "log",
  "lru",
