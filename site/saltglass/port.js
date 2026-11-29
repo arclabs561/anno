@@ -9,14 +9,14 @@ const landing = [
   'The Kestrel is in with the new tide tables. They give the mail road another hour. A passenger is drying his socks on the harbor radio.'
 ];
 const catalog = {
-  vessels: ['Vessel register', 6, 'The brass roll carries the names of hulls licensed at Low Bell. Once it is seated in the reader, the clerk can enter the Kestrel as a vessel on an incoming slip. A visiting ship has to wait until someone cuts a groove for her.'],
-  neural:['Survey receiver',9,'Survey crews take this set to ports that have never filed a register. The operator supplies the kinds of names to listen for. The first sounding brings the GLiNER-small-v2 cartridge aboard. After that the ship does its own listening.'],
-  tide:['Tide comparator',5,'Two recording heads take the same wire. Where their readings differ the machine divides the tape, leaving the clerk two entries to settle by hand. Both heads can agree on a bad reading.'],
-  pilot: ['Harbor pilot', 7, 'A common fitting on the Low Bell packets. The pilot consults the port index before taking a reading from the context drum. It can settle a familiar signature even when the rest of the wire is garbled.'],
-  crf: ['Context drum', 2, 'This early context drum works from a set of hand-cut rules. A word on either side of a signature can change the reading. Clerks keep the surrounding sentence on file for just this reason.'],
-  registry: ['Port gazetteer', 0, 'The drum has a groove for every name on the port list. Captain Vale acquired a second groove under her surname after the packet office tired of sending her mail back unsigned.'],
-  heuristic: ['Wire sorter', 1, 'A cheap mail-room set that takes its bearings from capitals and nearby words. It gives a fair account of a typed wire. The old relay at Low Bell sends everything in lower case.'],
-  patterns: ['Mail shutter', 4, 'The mail office uses this fitting to pick dates and addresses out of incoming wires. A shutter blanks the marked passages when the clerk makes a copy for the public board.']
+  vessels: ['Vessel register', 0, 'The brass roll carries the names of hulls licensed at Low Bell. Once it is seated in the reader, the clerk can enter the Kestrel as a vessel on an incoming slip. A visiting ship has to wait until someone cuts a groove for her.'],
+  neural:['Survey receiver',1,'Survey crews take this set to ports that have never filed a register. The operator supplies the kinds of names to listen for. The first sounding brings the GLiNER-small-v2 cartridge aboard. After that the ship does its own listening.'],
+  tide:['Tide comparator',2,'Two recording heads take the same wire. Where their readings differ the machine divides the tape, leaving the clerk two entries to settle by hand. Both heads can agree on a bad reading.'],
+  pilot: ['Harbor pilot', 3, 'A common fitting on the Low Bell packets. The pilot consults the port index before taking a reading from the context drum. It can settle a familiar signature even when the rest of the wire is garbled.'],
+  crf: ['Context drum', 4, 'This early context drum works from a set of hand-cut rules. A word on either side of a signature can change the reading. Clerks keep the surrounding sentence on file for just this reason.'],
+  registry: ['Port gazetteer', 5, 'The drum has a groove for every name on the port list. Captain Vale acquired a second groove under her surname after the packet office tired of sending her mail back unsigned.'],
+  heuristic: ['Wire sorter', 6, 'A cheap mail-room set that takes its bearings from capitals and nearby words. It gives a fair account of a typed wire. The old relay at Low Bell sends everything in lower case.'],
+  patterns: ['Mail shutter', 7, 'The mail office uses this fitting to pick dates and addresses out of incoming wires. A shutter blanks the marked passages when the clerk makes a copy for the public board.']
 };
 const readers = ['pilot','crf','registry','heuristic','patterns'];
 const benchCards = {
@@ -444,9 +444,11 @@ function drawBoard(content){
 }
 $('#mail-reply').addEventListener('close',()=>{screen='board';draw();$('#heading').focus();});
 function isFitted(id) {return id==='vessels'?state.vessels:state.reader===id;}
-function sprite(node,i){node.style.backgroundPosition=(i%4)*100/3+'% '+Math.floor(i/4)*50+'%';}
+function sprite(node,i){node.style.backgroundPosition=(i%4)*100/3+'% '+Math.floor(i/4)*100+'%';}
 function shop(){
   $('#done').textContent=(screen==='ledger' || (screen==='log' && selected==='vessels' && state.vessels))?'Return to ledger':'Done';
+  $('#bay-reader').textContent=catalog[state.reader][0];
+  $('#bay-roll').textContent=state.vessels?'Vessel register':'Empty';
   const inv=$('#inventory');inv.replaceChildren();
   for(const [id,[name,index]] of Object.entries(catalog)){
     const tile=action('',()=>{selected=id;benchSide=Number(id==='vessels' && state.vessels);shop();$('#tile-'+id).focus();});tile.id='tile-'+id;tile.className='tile';
