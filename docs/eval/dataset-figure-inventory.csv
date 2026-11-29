@@ -462,3 +462,4 @@ Telenovela NER,https://github.com/juand-r/entity-recognition-datasets,es,enterta
 Tarot NER,https://github.com/juand-r/entity-recognition-datasets,en,divination,CoNLL,TarotNER,Public,,Registry metadata only,,,,GitHub project or collection pointer; see the repository file surveys
 Beekeeping NER,https://github.com/juand-r/entity-recognition-datasets,en,agriculture,CoNLL,BeekeepingNER,Public,,Registry metadata only,,,,GitHub project or collection pointer; see the repository file surveys
 MoriscoNER,https://huggingface.co/datasets/AchrafSoltani/morisco-ner/resolve/10d3c3fa35e315984fbdcab0f0702844667177e3/arabizi_gold.jsonl,ary,Moroccan Darija in Latin script,JSONL,MoriscoNER,HuggingFace,test,Tagged token counts,36857,2576,284,
+Wojood public test sample,https://raw.githubusercontent.com/SinaLab/ArabicNER/ef3a7f4e806a2d909b9107d757c5f65545ae83dc/data/test.txt,ar,mixed-domain Arabic,NestedBIO,WojoodPublicSample,Public,test,Tagged token counts,68139,5344,1925,

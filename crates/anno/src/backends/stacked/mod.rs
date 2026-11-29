@@ -144,10 +144,10 @@ enum Resolution {
 ///
 /// # Default Configuration
 ///
-/// `StackedNER::default()` and `StackedNER::new()` try ML backends when
-/// the `onnx` feature is enabled and fall back to pattern and heuristic layers.
-/// Construction may load or download model artifacts. An explicit builder
-/// selects exactly the layers to construct.
+/// With `onnx-local`, the default can load learned layers from available model
+/// artifacts. The `onnx` feature also enables Hub downloads. If no learned
+/// backend loads, or `onnx-local` is disabled, the stack runs regex followed by
+/// heuristics. An explicit builder selects exactly the layers to construct.
 ///
 /// # Examples
 ///
@@ -173,7 +173,7 @@ enum Resolution {
 ///     .build();
 /// ```
 ///
-/// **Composing with ML backends** (requires `onnx` or `candle` feature):
+/// **Composing with ONNX backends** (requires `onnx-local`)
 ///
 /// ```rust,no_run
 /// #[cfg(feature = "onnx-local")]
@@ -286,9 +286,9 @@ impl StackedNERBuilder {
 impl StackedNER {
     /// Create the same configuration as [`Default::default`].
     ///
-    /// With the `onnx` feature this may load or download ML models before
-    /// falling back to pattern and heuristic layers. Use [`Self::builder`]
-    /// with explicit [`RegexNER`] and [`HeuristicNER`] layers for a local-only stack.
+    /// With `onnx-local`, available model artifacts determine which learned
+    /// layers run. Use [`Self::builder`] with explicit [`RegexNER`] and
+    /// [`HeuristicNER`] layers for a rule-only stack.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -535,20 +535,15 @@ impl std::error::Error for StackedExtractionError {
 }
 
 impl Default for StackedNER {
-    /// Default configuration: Best available model stack.
+    /// Build a stack from the model artifacts available at construction.
     ///
-    /// Tries to include ML backends (GLiNER, BERT) when available, falling back to
-    /// Pattern + Heuristic for zero-dependency operation.
+    /// With `onnx-local`, the constructor tries BERT and NuNER. If neither
+    /// loads, it tries GLiNER. If all fail, or `onnx-local` is disabled,
+    /// the stack runs regex followed by heuristics.
     ///
-    /// `ANNO_NO_DOWNLOADS=1` blocks *new* HuggingFace downloads but still
-    /// loads models that are already cached. Backends constructed from local
-    /// paths (via `from_local`) or from ONNX export scripts bypass the HF
-    /// layer and are unaffected.
-    ///
-    /// Priority:
-    /// 1. BERT ONNX (if `onnx` feature and model cached/downloadable) — strong default for standard NER
-    /// 2. NuNER (if `onnx` feature and model cached/downloadable) — handles lowercase/informal text
-    /// 3. Pattern + Heuristic (always available) — zero dependencies
+    /// The `onnx` feature adds Hub download support. Setting
+    /// `ANNO_NO_DOWNLOADS=1` allows cached artifacts to load while blocking
+    /// new Hub downloads.
     fn default() -> Self {
         #[cfg(feature = "onnx-local")]
         {

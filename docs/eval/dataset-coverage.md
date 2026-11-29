@@ -2,7 +2,7 @@
 
 <!-- coverage-overview -->
 
-The survey accounts for all **463 registry IDs**. It measured corpus content for **222**, including **82** with a tagged-token numerator and denominator. The other **140** have counts such as documents, words, questions or annotation offsets. **241** have no independent content measurement. The registry URL check is dated 2026-11-28. A source row identifies the edition, split, annotation layer or sample actually read. [All IDs, source scopes and exclusions](dataset-coverage.csv) · [Registry definitions](../../crates/anno-eval/src/eval/dataset_registry.rs)
+The survey accounts for all **464 registry IDs**. It measured corpus content for **223**, including **83** with a tagged-token numerator and denominator. The other **140** have counts such as documents, words, questions or annotation offsets. **241** have no independent content measurement. The registry URL check is dated 2026-11-28. A source row identifies the edition, split, annotation layer or sample actually read. [All IDs, source scopes and exclusions](dataset-coverage.csv) · [Registry definitions](../../crates/anno-eval/src/eval/dataset_registry.rs)
 
 <!-- /coverage-overview -->
 
@@ -10,7 +10,7 @@ The survey accounts for all **463 registry IDs**. It measured corpus content for
 
 <!-- coverage-domains -->
 
-The readers measured 26 of 63 news entries, 26 of 35 biomedical entries and 19 of 21 Wikipedia entries. Clinical coverage is **2 of 17**, including 0 with a verified token-label denominator. The chart shows the eight largest domains. The domain table includes all 90 registry labels. Open the explorer, choose a domain and select a scored outcome to see the backend and split. [Dataset explorer](dataset-explorer.html) · [Counts by domain](dataset-coverage-by-domain.csv) · [Source terms and measured layers for every clinical entry](dataset-clinical-access.csv)
+The readers measured 26 of 63 news entries, 26 of 35 biomedical entries and 19 of 21 Wikipedia entries. Clinical coverage is **2 of 17**, including 0 with a verified token-label denominator. The chart shows the eight largest domains. The domain table includes all 91 registry labels. Open the explorer, choose a domain and select a scored outcome to see the backend and split. [Dataset explorer](dataset-explorer.html) · [Counts by domain](dataset-coverage-by-domain.csv) · [Source terms and measured layers for every clinical entry](dataset-clinical-access.csv)
 
 <!-- /coverage-domains -->
 
@@ -18,7 +18,7 @@ The readers measured 26 of 63 news entries, 26 of 35 biomedical entries and 19 o
 
 <!-- coverage-evaluations -->
 
-**24 of 463 registry IDs have a completed score in these sources**. 17 of those IDs also have tagged-token counts. 428 IDs have no outcome in the indexed sources. The remaining IDs have a loader rejection, backend failure or exporter replay only. [Search by domain, backend and split](dataset-explorer.html) · [All outcomes with source receipts](dataset-evaluation-coverage.csv)
+**24 of 464 registry IDs have a completed score in these sources**. 17 of those IDs also have tagged-token counts. 429 IDs have no outcome in the indexed sources. The remaining IDs have a loader rejection, backend failure or exporter replay only. [Search by domain, backend and split](dataset-explorer.html) · [All outcomes with source receipts](dataset-evaluation-coverage.csv)
 
 On **2026-11-27 UTC**, `ci.yml` recorded 18 push runs on `main`. 16 succeeded and 2 were cancelled. The 32 sanity and matrix archives contain 240 scored attempts, 16 failed evaluations, 80 named loader selections and 62 named pre-scoring load rejections. The scored attempts reported 32 from S3 cache, 208 from local cache. A local read can follow an S3 staging step. A same-ID publisher-file digest identifies the input split or release for 92 scored attempts. 48 used named checkout fixtures and 100 had no established split. The same examples can recur across pushes. [Run and artifact digests](dataset-ci-survey.json) · [Normalized CI records](dataset-ci-outcomes.csv)
 
@@ -56,12 +56,12 @@ cmp /tmp/anno-ci-outcomes.csv docs/eval/dataset-ci-outcomes.csv
 
 | Source | Observed scope | Reproduction evidence |
 |---|---|---|
-| Registry files, release archives and Anno fixtures | 749 partition or annotation-layer observations from 717 distinct file references for 86 IDs. | [Files, scope, counts and SHA-256](dataset-direct-files.csv) |
+| Registry files, release archives and Anno fixtures | 750 partition or annotation-layer observations from 718 distinct file references for 87 IDs. | [Files, scope, counts and SHA-256](dataset-direct-files.csv) |
 | Pinned publisher repositories | 672 measured file rows for 39 IDs. Their metrics include NER, entity links, syntax and part-of-speech tags. | [Repository, commit, file, metric and hash](dataset-repo-files.csv) |
 | Hugging Face and publisher-linked releases | 1,378 measured split or file observations for 77 IDs. 948 observations have tagged-token counts, 24 have word counts without scored labels and 406 have record counts. | [Revisions, scope, provider counts and measured columns](dataset-hf-splits.csv) |
 | GitHub release survey | 59 IDs with reviewed corpus counts. A single ZIP can contain several measured partitions. | [Publisher paths, measured units, byte hashes and exclusions](dataset-github-sources.csv) |
 
-The direct reader measured files for **86 of 463 registry IDs**. It obtained tagged-token counts for **28 IDs**. Combining all four routes gives **82 IDs** with a tagged-token denominator. The format and language panels describe selection by the direct reader. [Declared format, language and direct-reader result for each ID](dataset-figure-inventory.csv)
+The direct reader measured files for **87 of 464 registry IDs**. It obtained tagged-token counts for **29 IDs**. Combining all four routes gives **83 IDs** with a tagged-token denominator. The format and language panels describe selection by the direct reader. [Declared format, language and direct-reader result for each ID](dataset-figure-inventory.csv)
 
 <!-- /coverage-routes -->
 
@@ -97,7 +97,7 @@ To estimate how much text a reviewer will see highlighted, start with the target
 
 The guide compares four biomedical term-annotation corpora. Each dot represents one source file or partition, with the number of labeled token positions divided by all token positions in that unit. The line spans the observed files. The releases label different term types and use their own tokenization.
 
-The full reference covers **82 registry IDs and 1,182 observed files or partitions** after collapsing known duplicates within each ID. Each unit contributes one percentage. For **16 IDs**, a single unit supplies the entire estimate. Filter by annotation unit before comparing entity tags, slot tags, silver labels, entity links or subword PII labels. [Search partitions and denominators](dataset-explorer.html) · [Full distribution chart](../figures/dataset-density.png) · [Quartiles and endpoints](dataset-density-ranges.csv) · [Every numerator, denominator and source](dataset-density-units.csv)
+The full reference covers **83 registry IDs and 1,183 observed files or partitions** after collapsing known duplicates within each ID. Each unit contributes one percentage. For **17 IDs**, a single unit supplies the entire estimate. Filter by annotation unit before comparing entity tags, slot tags, silver labels, entity links or subword PII labels. [Search partitions and denominators](dataset-explorer.html) · [Full distribution chart](../figures/dataset-density.png) · [Quartiles and endpoints](dataset-density-ranges.csv) · [Every numerator, denominator and source](dataset-density-units.csv)
 
 <!-- /coverage-density -->
 

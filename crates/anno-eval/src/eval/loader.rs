@@ -130,9 +130,11 @@ use std::path::PathBuf;
 ///
 pub use super::dataset_registry::DatasetId;
 
+mod bio_layers;
 mod morisco;
 mod norne;
 mod qxo;
+mod wojood;
 
 const NORNE_UD_URL: &str =
     "https://raw.githubusercontent.com/ltgoslo/norne/0c0d133a0f9590d76b81078712261badd4b605e9/ud/";
@@ -151,6 +153,7 @@ enum DatasetParsePlan {
     Agcner,
     Norne,
     MoriscoNer,
+    WojoodNestedBio,
     JsonlNer,
     WikiannJson,
     TweetNer7,
@@ -520,6 +523,9 @@ impl LoadableDatasetId {
         // Hybrids / special cases first.
         if id == DatasetId::AgCNER {
             return Some(DatasetParsePlan::Agcner);
+        }
+        if id == DatasetId::WojoodPublicSample {
+            return Some(DatasetParsePlan::WojoodNestedBio);
         }
         if id == DatasetId::MoriscoNER {
             return Some(DatasetParsePlan::MoriscoNer);
@@ -1083,6 +1089,9 @@ pub struct AnnotatedSentence {
     /// Explicit inter-word spacing when supplied by the publisher.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     space_after: Vec<bool>,
+    /// One BIO stream per inner depth. The ordinary token field holds the outer stream.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    inner_bio_layers: Vec<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -1090,18 +1099,21 @@ struct SentenceFields {
     tokens: Vec<AnnotatedToken>,
     source_dataset: DatasetId,
     space_after: Option<Vec<bool>>,
+    #[serde(default)]
+    inner_bio_layers: Vec<Vec<String>>,
 }
 
 impl TryFrom<SentenceFields> for AnnotatedSentence {
     type Error = Error;
 
     fn try_from(fields: SentenceFields) -> Result<Self> {
-        match fields.space_after {
+        let sentence = match fields.space_after {
             Some(flags) => {
                 Self::from_tokens_with_spacing(fields.source_dataset, fields.tokens, flags)
             }
             None => Ok(Self::from_tokens(fields.source_dataset, fields.tokens)),
-        }
+        }?;
+        sentence.with_inner_bio_layers(fields.inner_bio_layers)
     }
 }
 
@@ -1113,6 +1125,7 @@ impl AnnotatedSentence {
             tokens,
             source_dataset,
             space_after: Vec::new(),
+            inner_bio_layers: Vec::new(),
         }
     }
 
@@ -1137,6 +1150,7 @@ impl AnnotatedSentence {
             source_dataset,
             tokens,
             space_after,
+            inner_bio_layers: Vec::new(),
         })
     }
 
@@ -1191,71 +1205,41 @@ impl AnnotatedSentence {
         }
 
         let mut entities = Vec::new();
-        let mut i = 0;
-        while i < self.tokens.len() {
-            let tag = &self.tokens[i].ner_tag;
-
-            // Check for BIO format (B-TYPE, I-TYPE)
-            if tag.starts_with("B-") {
-                let entity_type = tag.trim_start_matches("B-");
+        for layer in 0..=self.inner_bio_layers.len() {
+            let tag_at = |i: usize| self.bio_label(i, layer);
+            let mut i = 0;
+            while i < self.tokens.len() {
+                let tag = tag_at(i);
+                let (label, bio) = if tag.starts_with("B-") {
+                    (tag.trim_start_matches("B-"), true)
+                } else if tag != "O" && !tag.starts_with("I-") && !tag.starts_with("TAG_") {
+                    // Some sources such as FewNERD serialize unprefixed class labels.
+                    (tag, false)
+                } else {
+                    i += 1;
+                    continue;
+                };
                 let mut end = i + 1;
-                // Only continue with I-tags that match the same entity type
-                while end < self.tokens.len()
-                    && self.tokens[end].ner_tag.starts_with("I-")
-                    && self.tokens[end].ner_tag.trim_start_matches("I-") == entity_type
-                {
+                while end < self.tokens.len() {
+                    let next = tag_at(end);
+                    let continues = if bio {
+                        next.starts_with("I-") && next.trim_start_matches("I-") == label
+                    } else {
+                        next == label
+                    };
+                    if !continues {
+                        break;
+                    }
                     end += 1;
                 }
-                let entity_text = self.text_range(i, end);
-
-                let start = token_starts.get(i).copied().unwrap_or(0);
-                let end_char = if end <= i {
-                    start
-                } else {
-                    let last = end - 1;
-                    token_starts.get(last).copied().unwrap_or(start)
-                        + self.tokens[last].text.chars().count()
-                };
-
                 entities.push(super::datasets::GoldEntity {
-                    text: entity_text,
-                    original_label: entity_type.to_string(),
-                    entity_type: anno::EntityType::from_label(entity_type),
-                    start,
-                    end: end_char,
+                    text: self.text_range(i, end),
+                    original_label: label.to_owned(),
+                    entity_type: anno::EntityType::from_label(label),
+                    start: token_starts[i],
+                    end: token_starts[end - 1] + self.tokens[end - 1].text.chars().count(),
                 });
                 i = end;
-            }
-            // Fallback: non-BIO format (simple type names like "person", "organization")
-            // Used by datasets like FewNERD that use ClassLabels
-            else if tag != "O" && !tag.starts_with("I-") && !tag.starts_with("TAG_") {
-                let entity_type = tag.as_str();
-                let mut end = i + 1;
-                // Continue while same entity type (treating consecutive same labels as one entity)
-                while end < self.tokens.len() && self.tokens[end].ner_tag == *tag {
-                    end += 1;
-                }
-                let entity_text = self.text_range(i, end);
-
-                let start = token_starts.get(i).copied().unwrap_or(0);
-                let end_char = if end <= i {
-                    start
-                } else {
-                    let last = end - 1;
-                    token_starts.get(last).copied().unwrap_or(start)
-                        + self.tokens[last].text.chars().count()
-                };
-
-                entities.push(super::datasets::GoldEntity {
-                    text: entity_text,
-                    original_label: entity_type.to_string(),
-                    entity_type: anno::EntityType::from_label(entity_type),
-                    start,
-                    end: end_char,
-                });
-                i = end;
-            } else {
-                i += 1;
             }
         }
         entities
@@ -1390,7 +1374,10 @@ impl DatasetLoadReceipt {
         // public bytes independently of whether they came from a file, S3 or the publisher.
         const WIKIGOLD_SHA256: &str =
             "c797a64d0cf73ed058363f77671486bcfd413e70fda1726ad4a6ba624455225f";
-        if dataset.id == DatasetId::MoriscoNER && content_sha256 == morisco::GOLD_SHA256 {
+        if (dataset.id == DatasetId::MoriscoNER && content_sha256 == morisco::GOLD_SHA256)
+            || (dataset.id == DatasetId::WojoodPublicSample
+                && dataset.id.sha256() == Some(content_sha256.as_str()))
+        {
             dataset.metadata.split = Some("test".into());
             dataset.metadata.version = Some(format!("sha256:{content_sha256}"));
         }
@@ -1462,6 +1449,9 @@ impl LoadedDataset {
     /// Describe a coordinate convention that varies between releases of the same dataset.
     #[must_use]
     pub fn text_coordinate_note(&self) -> Option<&'static str> {
+        if self.id == DatasetId::WojoodPublicSample {
+            return Some("Released Wojood tokens joined with one ASCII space. Entity boundaries are half-open Unicode scalar offsets in the reconstructed segment.");
+        }
         if self.id != DatasetId::NorNE {
             return None;
         }
@@ -3504,7 +3494,10 @@ impl DatasetLoader {
         if !matches!(id, DatasetId::PreCo | DatasetId::MoriscoNER)
             && !matches!(
                 plan,
-                DatasetParsePlan::QxoRef | DatasetParsePlan::Tacred | DatasetParsePlan::SciErcJson
+                DatasetParsePlan::QxoRef
+                    | DatasetParsePlan::Tacred
+                    | DatasetParsePlan::SciErcJson
+                    | DatasetParsePlan::WojoodNestedBio
             )
             && self.is_hf_api_response(content)
         {
@@ -3529,6 +3522,7 @@ impl DatasetLoader {
             DatasetParsePlan::Agcner => self.parse_agcner(content),
             DatasetParsePlan::Norne => self.parse_norne(content),
             DatasetParsePlan::MoriscoNer => self.parse_morisco(content),
+            DatasetParsePlan::WojoodNestedBio => self.parse_wojood(content),
             DatasetParsePlan::JsonlNer => self.parse_jsonl_ner(content, id),
             DatasetParsePlan::WikiannJson => self.parse_wikiann_json(content, id),
             DatasetParsePlan::TweetNer7 => self.parse_tweetner7(content, id),
