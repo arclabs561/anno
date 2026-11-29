@@ -637,14 +637,19 @@ fn crf_without_an_override_uses_the_trained_bundle_or_requests_weights() {
         .unwrap()
     };
     let default = run(None);
+    #[cfg(not(feature = "bundled-crf-weights"))]
     if !default.status.success() {
         let error = String::from_utf8_lossy(&default.stderr);
-        assert!(!cfg!(feature = "bundled-crf-weights"), "{error}");
         assert!(error.contains("ANNO_CRF_MODEL_PATH"), "{error}");
         assert!(default.stdout.is_empty());
         return;
     }
 
+    assert!(
+        default.status.success(),
+        "{}",
+        String::from_utf8_lossy(&default.stderr)
+    );
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../anno/src/backends/crf_weights.json");
     let explicit = run(Some(&path));
