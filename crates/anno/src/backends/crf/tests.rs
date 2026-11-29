@@ -867,6 +867,53 @@ fn sentence_boundary_detection() {
 
 proptest::proptest! {
     #[test]
+    fn initials_survive_until_a_real_terminator(
+        initial in proptest::sample::select(vec!["D", "Á", "A\u{301}", "Ж", "Σ", "ǅ"]),
+        spacing in "[ \t\u{00a0}\u{2003}]{1,4}",
+        terminator in proptest::sample::select(vec!['.', '?', '!']),
+        prefix in "[🙂日 ]{0,5}",
+    ) {
+        let name = format!("Mira {initial}.{spacing}Noor");
+        let text = format!("{prefix}{name}{terminator}{spacing}Next");
+        let start = prefix.chars().count();
+        let end = start + name.chars().count();
+        proptest::prop_assert_eq!(super::sentence_boundary_offsets(&text), vec![end]);
+        let mut spans = vec![Entity::new(&text[prefix.len()..], EntityType::Person,
+                                         start, text.chars().count(), 0.7)];
+        super::clip_entities_at_sentence_boundaries(&text, &mut spans);
+        proptest::prop_assert_eq!(spans.len(), 1);
+        proptest::prop_assert_eq!((spans[0].start(), spans[0].end(), spans[0].text.as_str()),
+                                  (start, end, name.as_str()));
+    }
+}
+
+#[test]
+fn initial_period_is_distinct_from_an_ordinary_stop() {
+    for continuation in ["J. Smith", "U.S. Navy", "U.S . Navy", "(É. Noor"] {
+        assert!(
+            super::sentence_boundary_offsets(continuation).is_empty(),
+            "{continuation}"
+        );
+    }
+    for (left, gap) in [
+        ("Ada", " "),
+        ("UN", "\u{00a0}"),
+        ("3D", " "),
+        ("Sámi", "  "),
+        ("D", "\r\n"),
+        ("U.S", "\u{2029}"),
+    ] {
+        let text = format!("{left}.{gap}Next");
+        assert_eq!(
+            super::sentence_boundary_offsets(&text),
+            [left.chars().count()],
+            "{text}"
+        );
+    }
+}
+
+proptest::proptest! {
+    #[test]
     fn clipped_span_reopens_with_original_unicode_spacing(
         prefix in "[🌎Á中 ]{0,8}",
         separator in "[ \t\n\u{00a0}\u{2003}]{0,6}",
