@@ -87,8 +87,10 @@ for call in (anno_py.Extractor, lambda: anno_py.Extractor(backend="auto"),
     with pytest.raises(RuntimeError, match="backend='offline'") as error:
         call()
     assert "learned NER" in str(error.value)
-    if not anno_py.__onnx_enabled__:
-        assert "extension-module,onnx" in str(error.value)
+    if not (anno_py.__onnx_enabled__ or anno_py.__candle_enabled__):
+        assert "maturin develop" in str(error.value)
+    elif anno_py.__candle_enabled__:
+        assert "dslim/bert-base-NER" in str(error.value)
 """], check=True)
 
 

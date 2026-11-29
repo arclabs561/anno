@@ -260,10 +260,10 @@ fn offline_stack() -> StackedNER {
 
 fn auto_model(py: Python<'_>) -> PyResult<Box<dyn Model>> {
     py.detach(anno::auto).map_err(|error| {
-        let build_hint = if cfg!(feature = "onnx") {
+        let build_hint = if cfg!(any(feature = "onnx", feature = "candle")) {
             ""
         } else {
-            " For an ONNX-enabled build, run maturin develop --features extension-module,onnx from crates/anno-py."
+            " Build the standard CPU neural extension with maturin develop from crates/anno-py."
         };
         PyRuntimeError::new_err(format!(
             "backend='auto' could not load a learned NER model: {error}.{build_hint} \
@@ -680,6 +680,7 @@ fn extract(py: Python<'_>, text: &str) -> PyResult<Vec<Entity>> {
 /// Python module definition.
 #[pymodule]
 fn anno_py(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add("__candle_enabled__", cfg!(feature = "candle"))?;
     m.add("__onnx_enabled__", cfg!(feature = "onnx"))?;
     m.add("__fastino_enabled__", cfg!(feature = "fastino"))?;
     m.add_class::<Entity>()?;

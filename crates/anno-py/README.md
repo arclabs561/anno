@@ -4,8 +4,7 @@ Python bindings for [anno](https://github.com/arclabs561/anno).
 
 Offsets count Unicode code points and index Python strings directly. The
 released PyPI 0.1.0 wheel runs its default extractor offline. A checkout
-build requests a learned model by default and needs the `onnx` feature for
-that route.
+wheel built with Maturin uses CPU Candle for neural NER by default.
 
 ## Compare dates in two bulletins
 
@@ -42,12 +41,15 @@ bytes when copying the notices, including line endings.
 
 ## Install from a checkout
 
-To enable the checkout’s default learned extractor, configure ONNX Runtime
-and build the extension with `uv` and `maturin` from the repository root.
+From the repository root, build the standard CPU extension with `uv` and
+`maturin`. The first extraction can download the English BERT checkpoint.
+To prepare its cache ahead of time, run
+`hf download dslim/bert-base-NER --include config.json model.safetensors vocab.txt`.
+Set `ANNO_NO_DOWNLOADS=1` when running from the prepared cache.
 
 ```sh
 cd crates/anno-py
-uv venv && maturin develop --uv --features extension-module,onnx
+uv venv && maturin develop --uv
 ```
 
 To test the standard checkout wheel, which omits ONNX, run the following from the repository root. The wheel and test environment are created outside the source tree.
@@ -78,10 +80,9 @@ for e in ents:
 ```
 
 For repeated calls, reuse an extractor with `ex = anno_py.Extractor()`, then
-call `ex.extract(text)`. In a standard checkout wheel built without ONNX,
-choose an available backend explicitly, such as `anno_py.Extractor("crf")`
-for learned English entities or `anno_py.Extractor("offline")` for patterns
-and heuristics.
+call `ex.extract(text)`. With the standard wheel, this reuses the loaded
+`dslim/bert-base-NER` checkpoint. Choose `anno_py.Extractor("offline")`
+for pattern and heuristic extraction.
 
 In a checkout build, a contiguous entity has `e.segments == [(e.start, e.end)]`.
 For a discontinuous entity, `e.start` and `e.end` bound the whole mention,
@@ -98,9 +99,14 @@ when the backend did not record one; it is never inferred from a backend name.
 ## Select a model in a checkout build
 
 In a checkout build, `Extractor()`, `Extractor(backend="auto")` and
-`anno_py.extract(text)` use the Rust learned-model selector. An ONNX-enabled wheel tries cached
-BERT, NuNER and GLiNER checkpoints in that order. If needed, it can acquire
-the default BERT or GLiNER checkpoint. Set `ANNO_NO_DOWNLOADS=1` to
+`anno_py.extract(text)` use the Rust learned-model selector. The standard
+wheel uses CPU Candle with an English BERT token classifier (PER, ORG, LOC
+and MISC). Its safetensors file is 433,292,294 bytes and is downloaded
+separately from the wheel. Candle currently reports a fixed entity confidence
+of 0.9. [Verified checkpoint and MIT license](https://huggingface.co/dslim/bert-base-NER/tree/d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc)
+
+An ONNX-enabled build can also open BERT, NuNER and GLiNER ONNX
+checkpoints and acquire the default BERT or GLiNER checkpoint. Set `ANNO_NO_DOWNLOADS=1` to
 require a prepared cache. Model loading raises
 `RuntimeError` if no learned checkpoint can be loaded. For dates, email
 addresses and other structured patterns without model files, use
