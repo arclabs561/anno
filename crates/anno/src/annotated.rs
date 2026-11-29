@@ -9,7 +9,7 @@ use crate::{CorefChain, Entity, GroundedDocument, Language, Model, Relation, Res
 ///
 /// # Example
 ///
-/// ```rust
+/// ```no_run
 /// use anno::AnnotatedDoc;
 ///
 /// let doc = anno::annotate("Lynn Conway worked at IBM and Xerox PARC.")?;
@@ -50,7 +50,7 @@ impl AnnotatedDoc {
 
     /// Surface-form texts of every extracted entity, in extraction order.
     ///
-    /// ```rust
+    /// ```no_run
     /// # use anno::AnnotatedDoc;
     /// let doc = anno::annotate("Marie Curie won the Nobel Prize.")?;
     /// let texts = doc.entity_texts();
@@ -71,7 +71,7 @@ impl AnnotatedDoc {
 /// For control over backend selection or language hints, construct an [`AnnotatedDoc`]
 /// directly via [`AnnotatedDoc::new`].
 ///
-/// ```rust
+/// ```no_run
 /// let doc = anno::annotate("Grace Hopper invented COBOL at the US Navy.")?;
 /// assert!(!doc.entities.is_empty());
 /// assert!(doc.relations.is_empty()); // default backend has no RE
@@ -87,7 +87,7 @@ pub fn annotate(text: &str) -> Result<AnnotatedDoc> {
 /// The returned document contains one signal and singleton track for each extracted entity.
 /// Use [`annotate_grounded_with`] when reusing a model or supplying a language hint.
 ///
-/// ```rust
+/// ```no_run
 /// let doc = anno::annotate_grounded("bio-1", "Ada Lovelace wrote a program.")?;
 /// assert_eq!(doc.id(), "bio-1");
 /// assert_eq!(doc.text(), "Ada Lovelace wrote a program.");
@@ -194,20 +194,6 @@ fn grounded_documents_from_batch(
 mod tests {
     use super::*;
     use crate::{AnyModel, EntityType};
-
-    #[test]
-    fn annotate_returns_entities() {
-        let doc = annotate("Marie Curie won the Nobel Prize.").unwrap();
-        let marie = doc
-            .entities
-            .iter()
-            .find(|entity| entity.text == "Marie Curie")
-            .expect("should find 'Marie Curie'");
-        assert_eq!(marie.entity_type, EntityType::Person);
-        assert_eq!((marie.start(), marie.end()), (0, 11));
-        assert!(doc.relations.is_empty());
-        assert!(doc.coref_chains.is_empty());
-    }
 
     #[test]
     fn annotate_empty_text() {

@@ -1,19 +1,10 @@
-/// Quickstart: extract entities in one line.
+/// Quickstart using the learned backend selected by `anno::extract()`.
 ///
-/// Uses `anno::extract()` -- the simplest possible API.
+/// The default features allow model downloads. For an offline run, populate
+/// the default model cache first and set `ANNO_NO_DOWNLOADS=1`.
 ///
 /// ```sh
-/// cargo run -p anno --no-default-features --example quickstart
-/// ```
-///
-/// Output with the offline build above:
-///
-/// ```text
-/// Sophie Wilson [PER] (0,13) 0.60
-/// ARM [ORG] (27,30) 0.55
-///
-/// People: 1
-/// High-confidence: 0
+/// cargo run -p anno --example quickstart
 /// ```
 fn main() -> anno::Result<()> {
     // One-liner extraction
