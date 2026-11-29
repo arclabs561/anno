@@ -6,6 +6,7 @@ on:
       - .github/workflows/dataset-figures.yml
       - .github/workflows/verify-dataset-cache.yml
       - .github/workflows/norwegian-lowercase-neural.yml
+      - .github/workflows/nordic-place-review.yml
       - scripts/refresh_dataset_figures.py
       - scripts/genia_grounded_overlap.py
       - scripts/qa/test_refresh_dataset_figures.py
@@ -20,6 +21,9 @@ on:
       - scripts/qa/*agcner*.py
       - scripts/qa/*histnero*.py
       - scripts/qa/*norne*.py
+      - scripts/qa/*nordic*.py
+      - scripts/qa/*massive_place_familiarity*.py
+      - scripts/qa/*place_review_mix*.py
       - scripts/qa/*norwegian*.py
       - scripts/qa/*lowercase*.py
       - scripts/qa/confidence_replay.py
@@ -40,6 +44,7 @@ on:
       - scripts/figure_coverage_report.py
       - scripts/figure_catalog.py
       - docs/eval/figure-studies.csv
+      - docs/eval/massive-place-familiarity.csv
       - scripts/dataset_evidence_index.py
       - scripts/dataset_explorer.html.in
       - scripts/dataset_file_survey.py
@@ -78,6 +83,7 @@ on:
       - scripts/qa/joint_baseline/**
       - .github/workflows/dataset-figures.yml
       - .github/workflows/norwegian-lowercase-neural.yml
+      - .github/workflows/nordic-place-review.yml
       - scripts/refresh_dataset_figures.py
       - scripts/genia_grounded_overlap.py
       - scripts/qa/test_refresh_dataset_figures.py
@@ -92,6 +98,9 @@ on:
       - scripts/qa/*agcner*.py
       - scripts/qa/*histnero*.py
       - scripts/qa/*norne*.py
+      - scripts/qa/*nordic*.py
+      - scripts/qa/*massive_place_familiarity*.py
+      - scripts/qa/*place_review_mix*.py
       - scripts/qa/*norwegian*.py
       - scripts/qa/*lowercase*.py
       - scripts/qa/confidence_replay.py
@@ -112,6 +121,7 @@ on:
       - scripts/figure_coverage_report.py
       - scripts/figure_catalog.py
       - docs/eval/figure-studies.csv
+      - docs/eval/massive-place-familiarity.csv
       - scripts/dataset_evidence_index.py
       - scripts/dataset_explorer.html.in
       - scripts/dataset_file_survey.py
@@ -192,6 +202,11 @@ jobs:
           cmp "$RUNNER_TEMP/norwegian-lowercase-tradeoff.json" docs/eval/norwegian-lowercase-tradeoff.json
           python3 scripts/qa/norwegian_routing_paired.py --output "$RUNNER_TEMP/norwegian-routing-paired.json"
           cmp "$RUNNER_TEMP/norwegian-routing-paired.json" docs/eval/norwegian-routing-paired.json
+          python3 scripts/qa/nordic_place_review_figure.py --output "$RUNNER_TEMP/nordic-place-review-paired.json"
+          cmp "$RUNNER_TEMP/nordic-place-review-paired.json" docs/eval/nordic-place-review-paired.json
+          python3 -m unittest discover -s scripts/qa -p 'test_*nordic*.py'
+          python3 -m unittest discover -s scripts/qa -p test_massive_place_familiarity.py
+          python3 -m unittest discover -s scripts/qa -p 'test_*place_review_mix*.py'
           python3 -m unittest discover -s scripts/qa -p 'test_*norne*.py'
           for pattern in 'test_crossre_prompt*.py' 'test_*nuner*.py' test_native_gap_link_retention.py test_offline_native_cache.py 'test_agcner*.py' test_s3_destinations.py test_cache_source_evidence.py 'test_*vira*.py' 'test_*english_ner_source_replay.py' 'test_pack_*.py'; do
             python3 -m unittest discover -s scripts/qa -p "$pattern"
@@ -199,6 +214,7 @@ jobs:
       - name: Check publication, dataset evidence and GENIA measurements
         run: |
           uv run --python 3.12 --with-requirements scripts/refresh_dataset_figures.py python -m unittest discover -s scripts/qa -p test_refresh_dataset_figures.py
+          uv run --python 3.12 --with-requirements scripts/refresh_dataset_figures.py python -m unittest discover -s scripts/qa -p test_plot_massive_place_familiarity.py
           uv run --python 3.12 --with-requirements scripts/refresh_dataset_figures.py python -m unittest discover -s scripts/qa -p 'test_dataset_*.py'
           uv run --python 3.12 --with-requirements scripts/refresh_dataset_figures.py python -m unittest discover -s scripts/qa -p 'test_*histnero*.py'
           python3 -m unittest discover -s scripts/qa -p test_genia_nesting_counts.py
@@ -245,7 +261,10 @@ jobs:
           "$target/debug/anno" viz render wikigold-routing-paired -o "$RUNNER_TEMP/named.html"
           cmp "$RUNNER_TEMP/named.html" wikigold-routing-paired.html
           "$target/debug/anno" viz list --dataset MASSIVE --json > "$RUNNER_TEMP/assistant-figures.json"
-          python3 -c 'import json,sys; studies=json.load(open(sys.argv[1])); assert {"norwegian-lowercase-tradeoff", "norwegian-routing-paired"} <= {s["id"] for s in studies}' "$RUNNER_TEMP/assistant-figures.json"
+          python3 -c 'import json,sys; studies=json.load(open(sys.argv[1])); assert {"norwegian-lowercase-tradeoff", "norwegian-routing-paired", "nordic-place-review-paired"} <= {s["id"] for s in studies}' "$RUNNER_TEMP/assistant-figures.json"
+          "$target/debug/anno" viz render nordic-place-review-paired -o "$RUNNER_TEMP/nordic-paired.html"
+          cmp "$RUNNER_TEMP/nordic-paired.html" nordic-place-review-paired.html
+          cmp massive-place-familiarity.csv "$GITHUB_WORKSPACE/docs/eval/massive-place-familiarity.csv"
       - name: Read the native reports at phone and documentation widths
         run: uv run --python 3.12 --with playwright==1.62.0 python scripts/qa/check_native_figure_layout.py "$RUNNER_TEMP/dataset-figures" --require-explorer
       - name: Save the rendered images and measurements

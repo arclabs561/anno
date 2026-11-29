@@ -8,6 +8,7 @@ english-ner-source-paired,CoNLL04RE|SECFilingsNER,docs/eval/english-ner-source-r
 genia-span-overlap,GENIA|GENIANested,docs/EXTRACTION_WORKFLOWS.md#review-overlapping-highlights,
 native-gap-margin-tradeoff,GAP|Winogender,docs/eval/native-gap-link-retention.md,
 native-gap-retention-paired,GAP|Winogender,docs/eval/native-gap-link-retention.md,
+nordic-place-review-paired,MASSIVE,docs/eval/nordic-place-review.md,
 norne-place-tradeoff,NorNE,docs/eval/norne-source-replay.md#which-person-suggestions-should-a-reviewer-inspect-first,
 norne-source-paired,NorNE,docs/eval/norne-source-replay.md,
 norne-test-errors,NorNE,docs/eval/norne-source-replay.md,

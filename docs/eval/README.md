@@ -4,6 +4,8 @@ Start with the study closest to the decision you are making. Each study names wh
 
 ## Decisions for Anno
 
+- **Keep the 50-unfamiliar-place quota out of the default review queue.** On the full Danish test it recovered five more unfamiliar places in 200 paid reviews, while losing six familiar matches on balance. The coverage census across all 52 MASSIVE locales shows where an exact training dictionary could reach fewer than two-thirds of the marked test places. [Held-out decision, figures and source scope](nordic-place-review.md)
+
 - **Keep whole-request dictionary skipping out of the default.** On 2,974 lowercase Norwegian assistant requests it saved 188 NuNER calls while dropping 11 previously detected places and two people. At a review budget near 200, the dictionary recovered 170 marked places, all with familiar spellings. Ranking NuNER recovered 162, including 25 with unseen spellings. [Workload, paired losses and full replay](norwegian-lowercase-places.md)
 
 - **Prioritize flagged Norwegian person suggestions in human review.** On independent Wikipedia tests, 729/1,026 and 82/130 flags exactly matched marked places. A human-annotated synthetic clinical release yielded six locations and one first name among 11 flags. The heuristic emitted zero entities across 16,521 lowercase assistant utterances. The follow-up compares native dictionaries with confidence-ranked neural suggestions there. [Independent comparison and figure](norwegian-review-transfer.md) · [NorNE discovery](norne-source-replay.md)

@@ -15575,6 +15575,112 @@
       }
     },
     {
+      "id": "nordic-place-review-paired",
+      "datasets": [
+        "MASSIVE"
+      ],
+      "guide": "docs/eval/nordic-place-review.md",
+      "report": {
+        "schema": "anno.paired/v1",
+        "title": "Which MASSIVE place matches change within 200 reviews?",
+        "unit": "requests",
+        "baseline": "NuNER by confidence",
+        "candidate": "Mix chosen on Norwegian validation · target 50 reviews of unfamiliar spellings",
+        "rows": [
+          {
+            "label": "Danish · unfamiliar spellings",
+            "role": "Parallel test · 73 marked place slots",
+            "observations": 2974,
+            "gained": 5,
+            "lost": 0,
+            "baseline": {
+              "correct": 21,
+              "unmatched": 15
+            },
+            "candidate": {
+              "correct": 26,
+              "unmatched": 24
+            }
+          },
+          {
+            "label": "Danish · familiar spellings",
+            "role": "Parallel test · 209 marked place slots",
+            "observations": 2974,
+            "gained": 16,
+            "lost": 22,
+            "baseline": {
+              "correct": 141,
+              "unmatched": 23
+            },
+            "candidate": {
+              "correct": 135,
+              "unmatched": 15
+            }
+          },
+          {
+            "label": "Swedish · unfamiliar spellings",
+            "role": "Parallel test · 83 marked place slots",
+            "observations": 2974,
+            "gained": 5,
+            "lost": 0,
+            "baseline": {
+              "correct": 23,
+              "unmatched": 13
+            },
+            "candidate": {
+              "correct": 28,
+              "unmatched": 22
+            }
+          },
+          {
+            "label": "Swedish · familiar spellings",
+            "role": "Parallel test · 197 marked place slots",
+            "observations": 2974,
+            "gained": 17,
+            "lost": 26,
+            "baseline": {
+              "correct": 142,
+              "unmatched": 22
+            },
+            "candidate": {
+              "correct": 133,
+              "unmatched": 17
+            }
+          },
+          {
+            "label": "Norwegian · unfamiliar spellings",
+            "role": "Quota selection · 50 marked place slots",
+            "observations": 2033,
+            "gained": 0,
+            "lost": 0,
+            "baseline": {
+              "correct": 29,
+              "unmatched": 29
+            },
+            "candidate": {
+              "correct": 29,
+              "unmatched": 21
+            }
+          },
+          {
+            "label": "Norwegian · familiar spellings",
+            "role": "Quota selection · 159 marked place slots",
+            "observations": 2033,
+            "gained": 17,
+            "lost": 6,
+            "baseline": {
+              "correct": 118,
+              "unmatched": 24
+            },
+            "candidate": {
+              "correct": 129,
+              "unmatched": 21
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "norne-place-tradeoff",
       "datasets": [
         "NorNE"
