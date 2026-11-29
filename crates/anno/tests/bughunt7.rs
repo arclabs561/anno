@@ -269,19 +269,20 @@ mod gliner {
             std::fs::copy(source.join(name), dir.path().join(name)).unwrap();
         }
         let graph = dir.path().join("model_int8.onnx");
-        std::fs::copy(data("gliner_multi_output/model_int8.onnx"), &graph).unwrap();
-        assert!(GLiNEROnnx::local_assets_available(dir.path()));
-        let model = GLiNEROnnx::from_local(dir.path()).unwrap();
-        assert!(model.is_quantized());
-        let found = model
-            .extract("Call John Smith now", &["person"], 0.5)
-            .unwrap();
-        assert_eq!(found.len(), 1);
-        assert_eq!(
-            (found[0].text.as_str(), found[0].start(), found[0].end()),
-            ("John Smith", 5, 15)
-        );
-        drop(model);
+        for filename in ["model_int8.onnx", "unique_scores.onnx"] {
+            std::fs::copy(data("gliner_multi_output").join(filename), &graph).unwrap();
+            assert!(GLiNEROnnx::local_assets_available(dir.path()));
+            let model = GLiNEROnnx::from_local(dir.path()).unwrap();
+            assert!(model.is_quantized());
+            let found = model
+                .extract("Call John Smith now", &["person"], 0.5)
+                .unwrap();
+            assert_eq!(found.len(), 1);
+            assert_eq!(
+                (found[0].text.as_str(), found[0].start(), found[0].end()),
+                ("John Smith", 5, 15)
+            );
+        }
         std::fs::copy(data("gliner_multi_output/ambiguous.onnx"), graph).unwrap();
         assert!(GLiNEROnnx::from_local(dir.path())
             .err()

@@ -110,15 +110,15 @@ def quantized_gliner_outputs(root, span):
     inputs = onnx.load(os.path.join(snapshot, "onnx", "model.onnx")).graph.input
     out = os.path.join(root, "gliner_multi_output")
     os.makedirs(out, exist_ok=True)
+    tensors = [
+        numpy_helper.from_array(span.astype(np.int8), "weights"),
+        numpy_helper.from_array(np.array(1.0, np.float32), "scale"),
+        numpy_helper.from_array(np.array(0, np.int8), "zero"),
+    ]
     for filename, head in [("model_int8.onnx", "logits"), ("ambiguous.onnx", "unnamed_scores")]:
         nodes = [
             helper.make_node("DequantizeLinear", ["weights", "scale", "zero"], [head]),
             helper.make_node("Neg", [head], ["diagnostic"]),
-        ]
-        tensors = [
-            numpy_helper.from_array(span.astype(np.int8), "weights"),
-            numpy_helper.from_array(np.array(1.0, np.float32), "scale"),
-            numpy_helper.from_array(np.array(0, np.int8), "zero"),
         ]
         outputs = [helper.make_tensor_value_info(name, TensorProto.FLOAT, list(span.shape))
                    for name in ["diagnostic", head]]
@@ -127,6 +127,24 @@ def quantized_gliner_outputs(root, span):
         model.ir_version = 8
         onnx.checker.check_model(model)
         onnx.save(model, os.path.join(out, filename))
+
+    # Real exporters may expose both pooled diagnostics and integer index grids.
+    # Neither is a compatible classification tensor, despite being an FP32
+    # scalar or having the same dimensions as the float scores respectively.
+    head = "ner_scores"
+    nodes = [
+        helper.make_node("DequantizeLinear", ["weights", "scale", "zero"], [head]),
+        helper.make_node("ReduceMean", [head], ["mean"], keepdims=0),
+        helper.make_node("Cast", [head], ["indices"], to=TensorProto.INT64),
+    ]
+    outputs = [helper.make_tensor_value_info("mean", TensorProto.FLOAT, []),
+               helper.make_tensor_value_info("indices", TensorProto.INT64, list(span.shape)),
+               helper.make_tensor_value_info(head, TensorProto.FLOAT, list(span.shape))]
+    graph = helper.make_graph(nodes, "diagnostic_outputs", inputs, outputs, tensors)
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 14)])
+    model.ir_version = 8
+    onnx.checker.check_model(model)
+    onnx.save(model, os.path.join(out, "unique_scores.onnx"))
 
 
 def main(root):

@@ -152,8 +152,9 @@ impl GLiNEROnnx {
     /// Load a prepared GLiNER v1 uni-encoder from disk. The export must contain
     /// tokenizer.json and gliner_config.json at its root, and model.onnx,
     /// model_quantized.onnx, or model_int8.onnx at the root or under onnx/.
-    /// Supports span and token heads. A multi-output export must name its
-    /// classification output `logits`. Bi-encoder and joint relation graphs
+    /// Supports span and token heads. Uses the `logits` output when named;
+    /// otherwise the graph must have a single output compatible with the decoder.
+    /// Bi-encoder and joint relation graphs
     /// require their dedicated loading paths.
     pub fn from_local(dir: &std::path::Path) -> Result<Self> {
         Self::from_local_with_config(dir, GLiNERConfig::default())
@@ -316,22 +317,53 @@ impl GLiNEROnnx {
         // An ONNX graph may expose encoder features or diagnostics before the
         // classifier. Use its name both for validation and at inference.
         let outputs = session.outputs();
-        let head = match outputs.iter().find(|output| output.name() == "logits") {
-            Some(output) => output,
-            None if outputs.len() == 1 => &outputs[0],
-            // Preserve the historical first-output fallback for Hub models.
-            None if hub.is_some() && !outputs.is_empty() => &outputs[0],
-            None => {
+        let compatible = |dtype: &ort::value::ValueType| {
+            use ort::value::{TensorElementType, ValueType};
+            let ValueType::Tensor {
+                ty: TensorElementType::Float32,
+                shape,
+                ..
+            } = dtype
+            else {
+                return false;
+            };
+            // At construction ORT represents a dynamic dimension with -1.
+            !shape.contains(&0)
+                && match shape.as_ref() {
+                    [1 | -1, _, _] => true, // flattened span scores
+                    [1 | -1, _, _, last] => has_span_inputs || matches!(last, 3 | -1),
+                    _ => false,
+                }
+        };
+        let head = if let Some(named) = outputs.iter().find(|output| output.name() == "logits") {
+            if !compatible(named.dtype()) {
                 return Err(Error::ModelInit(format!(
-                    "{} needs one classification output or a named logits output",
+                    "{} has incompatible logits: {:?}",
+                    model_path.display(),
+                    named.dtype()
+                )));
+            }
+            named
+        } else {
+            let mut candidates = outputs.iter().filter(|output| compatible(output.dtype()));
+            match (candidates.next(), candidates.next()) {
+                (Some(head), None) => head,
+                (None, _) => {
+                    return Err(Error::ModelInit(format!(
+                        "{} has no compatible GLiNER classification output",
+                        model_path.display()
+                    )))
+                }
+                _ => return Err(Error::ModelInit(format!(
+                    "{} has multiple compatible classification outputs; name the classifier logits",
                     model_path.display()
-                )))
+                ))),
             }
         };
         let entity_output = head.name().to_owned();
         let token_head = !has_span_inputs
             && encoder_mode == config::EncoderMode::Uni
-            && matches!(head.dtype(), ort::value::ValueType::Tensor { shape, .. } if shape.len() == 4 && shape[3] == 3);
+            && matches!(head.dtype(), ort::value::ValueType::Tensor { shape, .. } if shape.len() == 4);
 
         if hub.is_none() {
             use ort::value::{TensorElementType, ValueType};
@@ -357,9 +389,7 @@ impl GLiNEROnnx {
                 };
                 expected.contains(&name) && matches!(input.dtype(), ValueType::Tensor {ty, shape, ..} if *ty == element && shape.len() == rank)
             });
-            let supported_head = matches!(head.dtype(), ValueType::Tensor { ty: TensorElementType::Float32, shape, .. }
-                if token_head || (has_span_inputs && matches!(shape.len(), 3 | 4)));
-            if !supported_inputs || encoder_mode != config::EncoderMode::Uni || !supported_head {
+            if !supported_inputs || encoder_mode != config::EncoderMode::Uni {
                 return Err(Error::ModelInit(format!(
                     "{} is not a supported GLiNER v1 uni-encoder span or token graph",
                     model_path.display()
