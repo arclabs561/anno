@@ -17,7 +17,7 @@ struct Expected {
 #[derive(serde::Deserialize)]
 #[allow(non_snake_case)]
 struct DocExpected {
-    #[cfg_attr(not(feature = "bundled-crf-weights"), allow(dead_code))]
+    #[cfg_attr(not(feature = "hub-crf-weights"), allow(dead_code))]
     min_entities: usize,
     #[serde(default)]
     must_find_PER: Vec<String>,
@@ -26,7 +26,7 @@ struct DocExpected {
     #[serde(default)]
     must_find_ORG: Vec<String>,
     #[serde(default)]
-    #[cfg_attr(not(feature = "bundled-crf-weights"), allow(dead_code))]
+    #[cfg_attr(not(feature = "hub-crf-weights"), allow(dead_code))]
     must_not_contain: Vec<String>,
 }
 
@@ -45,7 +45,7 @@ fn read_fixture(name: &str) -> String {
     })
 }
 
-#[cfg(feature = "bundled-crf-weights")]
+#[cfg(feature = "hub-crf-weights")]
 fn extract_from_fixture(name: &str) -> Vec<Entity> {
     let text = read_fixture(name);
     let ner = anno::StackedNER::default();
@@ -67,7 +67,7 @@ fn entity_texts_of_type(entities: &[Entity], ty: EntityType) -> Vec<String> {
 ///
 /// Requires bundled CRF weights -- without them, StackedNER falls back to
 /// pure heuristic which finds fewer entities than the thresholds expect.
-#[cfg(feature = "bundled-crf-weights")]
+#[cfg(feature = "hub-crf-weights")]
 #[test]
 fn fixture_documents_structure_and_min_counts() {
     let expected = load_expected();

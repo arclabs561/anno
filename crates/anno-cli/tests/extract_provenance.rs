@@ -503,7 +503,7 @@ fn offline_backends_ground_occurrences_in_the_same_multiscript_document() {
             command.env(
                 "ANNO_CRF_MODEL_PATH",
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../anno/src/backends/crf_weights.json"),
+                    .join("../anno/tests/fixtures/wikiann-en-crf.json"),
             );
         }
         let output = command
@@ -617,11 +617,14 @@ fn crf_checkpoint_drives_raw_extraction_and_reports_its_tokenizer() {
 }
 
 #[test]
-fn crf_without_an_override_uses_the_trained_bundle_or_requests_weights() {
+fn crf_offline_requires_the_pinned_snapshot_or_an_explicit_file() {
+    let home = tempfile::tempdir().unwrap();
     let run = |path: Option<&std::path::Path>| {
         let mut cmd = anno();
         cmd.env_remove("ANNO_CRF_MODEL_PATH")
-            .env("ANNO_NO_DOWNLOADS", "1");
+            .env("ANNO_NO_DOWNLOADS", "1")
+            .env("HF_HUB_CACHE", home.path())
+            .env("HF_HOME", home.path());
         if let Some(path) = path {
             cmd.env("ANNO_CRF_MODEL_PATH", path);
         }
@@ -637,31 +640,32 @@ fn crf_without_an_override_uses_the_trained_bundle_or_requests_weights() {
         .output()
         .unwrap()
     };
-    let default = run(None);
-    #[cfg(not(feature = "bundled-crf-weights"))]
-    if !default.status.success() {
-        let error = String::from_utf8_lossy(&default.stderr);
-        assert!(error.contains("ANNO_CRF_MODEL_PATH"), "{error}");
-        assert!(default.stdout.is_empty());
-        return;
-    }
-
-    assert!(
-        default.status.success(),
-        "{}",
-        String::from_utf8_lossy(&default.stderr)
-    );
+    let missing = run(None);
+    assert!(!missing.status.success());
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("ANNO_CRF_MODEL_PATH"));
+    assert!(missing.stdout.is_empty());
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../anno/src/backends/crf_weights.json");
+        .join("../anno/tests/fixtures/wikiann-en-crf.json");
     let explicit = run(Some(&path));
     assert!(
         explicit.status.success(),
         "{}",
         String::from_utf8_lossy(&explicit.stderr)
     );
-    let report: serde_json::Value = serde_json::from_slice(&default.stdout).unwrap();
     let pinned: serde_json::Value = serde_json::from_slice(&explicit.stdout).unwrap();
-    assert_eq!(report["provenance"]["runtime_model_version"], "bundled-v1");
-    assert!(!report["entities"].as_array().unwrap().is_empty());
-    assert_eq!(report["entities"], pinned["entities"]);
+    assert!(!pinned["entities"].as_array().unwrap().is_empty());
+    #[cfg(feature = "hub-crf-weights")]
+    {
+        let snapshot = home.path().join("models--arclabs561--anno-classical-ner/snapshots/d0432ebd218a5e1434f40a2d8903ae207729122a");
+        std::fs::create_dir_all(&snapshot).unwrap();
+        std::fs::copy(&path, snapshot.join("crf_weights.json")).unwrap();
+        let cached = run(None);
+        assert!(
+            cached.status.success(),
+            "{}",
+            String::from_utf8_lossy(&cached.stderr)
+        );
+        let cached: serde_json::Value = serde_json::from_slice(&cached.stdout).unwrap();
+        assert_eq!(cached["entities"], pinned["entities"]);
+    }
 }

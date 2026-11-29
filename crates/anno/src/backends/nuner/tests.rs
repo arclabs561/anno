@@ -38,6 +38,84 @@ fn test_nuner_with_model_auto_detects_4k() {
     assert_eq!(ner.max_input_chars(), super::MAX_INPUT_CHARS_512);
 }
 
+proptest::proptest! {
+    #[test]
+    fn configured_context_ignores_ancestor_names(parent in "[a-zA-Z0-9_-]{1,32}") {
+        for separator in ["/", "\\"] {
+            for (name, limit) in [
+                ("NuNER_Zero", super::MAX_INPUT_CHARS_512),
+                ("custom-NuNER-4K-onnx", super::MAX_INPUT_CHARS_4K),
+            ] {
+                let nested = format!("cache-4k{separator}{parent}{separator}{name}");
+                let equivalent = format!("{nested}{separator}old-4k{separator}child{separator}..{separator}..");
+                proptest::prop_assert_eq!(NuNER::with_model(nested).max_input_chars(), limit);
+                proptest::prop_assert_eq!(NuNER::with_model(equivalent).max_input_chars(), limit);
+                let hub_id = format!("{parent}-4K/{name}");
+                proptest::prop_assert_eq!(NuNER::with_model(hub_id).max_input_chars(), limit);
+            }
+        }
+    }
+}
+
+#[cfg(feature = "onnx-local")]
+#[test]
+fn loaded_export_uses_its_encoder_and_ignores_ancestor_names() {
+    let root = tempfile::tempdir().unwrap();
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/bughunt7_data/hf_home/hub/models--bh7--gliner-span/snapshots/fixture");
+    for (relative, encoder, expected) in [
+        ("ordinary/stock", None, super::MAX_INPUT_CHARS_512),
+        ("old-4k-job/stock", None, super::MAX_INPUT_CHARS_512),
+        ("ordinary/exported-4K", None, super::MAX_INPUT_CHARS_4K),
+        (
+            "exports/legacy-4K/inner/..",
+            None,
+            super::MAX_INPUT_CHARS_4K,
+        ),
+        (
+            "ordinary/stock",
+            Some("allenai/longformer-large-4096"),
+            super::MAX_INPUT_CHARS_4K,
+        ),
+        (
+            "old-4k-job/stock",
+            Some("allenai/longformer-large-4096"),
+            super::MAX_INPUT_CHARS_4K,
+        ),
+        (
+            "ordinary/exported-4K",
+            Some("microsoft/deberta-v3-large"),
+            super::MAX_INPUT_CHARS_512,
+        ),
+    ] {
+        let export = root.path().join(relative);
+        std::fs::create_dir_all(&export).unwrap();
+        std::fs::copy(fixture.join("onnx/model.onnx"), export.join("model.onnx")).unwrap();
+        std::fs::copy(
+            fixture.join("tokenizer.json"),
+            export.join("tokenizer.json"),
+        )
+        .unwrap();
+        let metadata = serde_json::json!({"max_width": 12, "model_name": encoder});
+        std::fs::write(export.join("gliner_config.json"), metadata.to_string()).unwrap();
+        let model = NuNER::from_pretrained(export.to_str().unwrap()).unwrap();
+        assert_eq!(
+            model.max_input_chars(),
+            expected,
+            "{relative} with {encoder:?}"
+        );
+    }
+    #[cfg(unix)]
+    {
+        // Resolving the symlink before `..` reaches the 4k export, while
+        // lexical cancellation alone would select the ordinary directory.
+        let alias = root.path().join("ordinary/alias");
+        std::os::unix::fs::symlink(root.path().join("exports/legacy-4K/inner"), &alias).unwrap();
+        let model = NuNER::from_pretrained(alias.join("..").to_str().unwrap()).unwrap();
+        assert_eq!(model.max_input_chars(), super::MAX_INPUT_CHARS_4K);
+    }
+}
+
 #[test]
 fn test_label_mapping() {
     assert_eq!(

@@ -47,7 +47,7 @@ fn fitted_projection_recovers_unpaired_inside_tags_without_retagging() {
             ("Lima Sur", &EntityType::Location, 20, 28),
         ]
     );
-    let legacy = load(&json!({}))
+    let legacy = load(&json!({"bias:O": 0.0}))
         .unwrap()
         .labels_to_entities(text, &tokens, &tags);
     assert_eq!(legacy.len(), 1);

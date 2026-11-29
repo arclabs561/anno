@@ -624,7 +624,7 @@ safety-report:
 # Run OpenGrep static analysis
 opengrep:
     @which opengrep > /dev/null || (echo "Install: curl -fsSL https://raw.githubusercontent.com/opengrep/opengrep/main/install.sh | bash" && exit 1)
-    opengrep scan --config auto --exclude crates/anno/src/backends/crf_weights.json --json --output opengrep-results.json crates/anno/
+    opengrep scan --config auto --json --output opengrep-results.json crates/anno/
     @echo "Results saved to opengrep-results.json"
     @if command -v jq > /dev/null; then \
         echo "Found $$(jq -r '.results | length' opengrep-results.json) issues"; \

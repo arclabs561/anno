@@ -234,14 +234,7 @@ fn check_assets(
             checkpoint_override.as_deref().map(std::path::Path::new).is_some_and(std::path::Path::is_file),
             "ANNO_CRF_MODEL_PATH selects a local JSON checkpoint. Its contents are validated at startup.",
         ),
-        Crf if anno::CrfNER::weights_available() => {
-            (true, "built_in", "Uses the bundled WikiANN English checkpoint.")
-        }
-        Crf => (
-            false,
-            "missing",
-            "This build requires a local CRF checkpoint. Set ANNO_CRF_MODEL_PATH.",
-        ),
+        Crf => hub(anno::CrfNER::weights_cached(), anno::CrfNER::weights_available()),
         Pattern | Minimal | Heuristic | HeuristicCrf | Hmm => {
             (true, "built_in", "Uses built-in rules or parameters.")
         }
