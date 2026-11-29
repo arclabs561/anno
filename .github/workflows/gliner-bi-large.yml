@@ -168,7 +168,6 @@ jobs:
             ${{ runner.temp }}/${{ env.BI_VARIANT }}-int8.json
           if-no-files-found: error
       - name: Evaluate the FP32 export on the fixed labeled CrossNER panel
-        if: env.BI_VARIANT == 'large'
         env:
           ANNO_NO_DOWNLOADS: '1'
           HF_HUB_OFFLINE: '1'
@@ -176,9 +175,8 @@ jobs:
           LD_LIBRARY_PATH: ${{ runner.temp }}/large-ort
         run: |
           python scripts/qa/gliner_bi_labeled.py --binary "$RUNNER_TEMP/anno" --export "$RUNNER_TEMP/${BI_VARIANT}-export" \
-            --data-dir "$RUNNER_TEMP/crossner-bi" --fetch --precision fp32 --output "$RUNNER_TEMP/large-labeled.json"
+            --data-dir "$RUNNER_TEMP/crossner-bi" --fetch --precision fp32 --output "$RUNNER_TEMP/${BI_VARIANT}-labeled.json"
       - name: Evaluate the INT8 export on the same offline CrossNER panel
-        if: env.BI_VARIANT == 'large'
         env:
           ANNO_NO_DOWNLOADS: '1'
           HF_HUB_OFFLINE: '1'
@@ -189,10 +187,9 @@ jobs:
           python scripts/qa/gliner_bi_labeled.py --binary "$RUNNER_TEMP/anno" --export "$RUNNER_TEMP/${BI_VARIANT}-export" \
             --data-dir "$RUNNER_TEMP/crossner-bi" --precision int8 --output "$RUNNER_TEMP/${BI_VARIANT}-int8-labeled.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: env.BI_VARIANT == 'large'
         with:
-          name: gliner-bi-large-labeled
+          name: gliner-bi-${{ env.BI_VARIANT }}-labeled
           path: |
-            ${{ runner.temp }}/large-labeled.json
+            ${{ runner.temp }}/${{ env.BI_VARIANT }}-labeled.json
             ${{ runner.temp }}/${{ env.BI_VARIANT }}-int8-labeled.json
           if-no-files-found: error
