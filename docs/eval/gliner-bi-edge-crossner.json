@@ -1,8 +1,9 @@
 {
+  "precision": "fp32",
   "dataset": "CrossNER",
   "dataset_revision": "2e7ba2a7798c961e3f29fbc51252c5a8d40224bf",
   "threshold": 0.5,
-  "binary_sha256": "da8391e99c63919f6d9764aec4948f277831c219283521441ff34447701da579",
+  "binary_sha256": "25ec8ef1c4bef126ed7ff68dabada3cb8e54df32045250deeefd316a1541482a",
   "export_sha256": {
     "gliner_config.json": "31f25b35c6a34046eebb32fe7033f738e167af3a3ee074674500a89192d543e3",
     "anno_poly_export.json": "0f02699625ae2df99a98a56963390b8f8c21d4062c6f65b4972a014ae101013b",
