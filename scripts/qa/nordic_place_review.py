@@ -22,6 +22,9 @@ from place_review_mix import QUOTAS, choose_quota, evaluate_split, fit_training
 
 METHOD = "cb5b1d5cc05f74809cb579cbe17627cc3682cdc1"
 SELECTION_COMMIT = "13b952d1f7ad6fc61e3859b0381cc99e9618a98a"
+FROZEN_SELECTION_SHA256 = (
+    "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a"
+)
 LOCALES = ("nb-NO", "da-DK", "sv-SE")
 TRANSFER = ("da-DK", "sv-SE")
 SPLITS = ("train", "validation", "test")
@@ -418,6 +421,10 @@ def check_lock(lock):
     ):
         if type(lock.get(key)) is not type(chosen) or lock[key] != chosen:
             raise ValueError(f"Recorded {key} does not follow the validation decision")
+    if lock["selection_sha256"] != FROZEN_SELECTION_SHA256:
+        raise ValueError(
+            f"Selection differs from the validation lock published at {SELECTION_COMMIT}"
+        )
 
 
 def apply_lock(raw, lock):

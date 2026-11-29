@@ -105,6 +105,20 @@ jobs:
               for name in ("nordic-place-review", "nordic-place-review-paired", "nordic-place-misses"):
                   json.loads((root / f"{name}.json").read_bytes())
           PY
+      - name: Recount marked place familiarity in all 52 publisher locales
+        if: matrix.locale == 'nb-NO'
+        shell: bash
+        run: |
+          python scripts/qa/massive_place_familiarity.py --fetch --output "$WORK/massive-place-familiarity.csv"
+          cmp docs/eval/massive-place-familiarity.csv "$WORK/massive-place-familiarity.csv"
+      - name: Save the verified all-language counts
+        if: matrix.locale == 'nb-NO'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: massive-place-familiarity
+          path: ${{ runner.temp }}/nordic/massive-place-familiarity.csv
+          if-no-files-found: error
+          retention-days: 30
       - name: Fetch the pinned publisher release and model
         shell: bash
         run: |

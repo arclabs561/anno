@@ -173,6 +173,9 @@ class StudyCommands(unittest.TestCase):
             study.main(["select", *cls.inputs, "--output", str(cls.lock_path)])
         cls.selection_access = [call.args[1:] for call in loads.call_args_list]
         cls.lock = study.read(cls.lock_path)
+        stack.enter_context(
+            patch.object(study, "FROZEN_SELECTION_SHA256", cls.lock["selection_sha256"])
+        )
         for locale in study.LOCALES:
             for split in study.SPLITS:
                 study.main(
@@ -252,6 +255,13 @@ class StudyCommands(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "decision"):
             study.check_lock(altered)
+        substituted = deepcopy(self.lock)
+        substituted["validation"]["decision_evidence_sha256"] = "1" * 64
+        substituted["selection_sha256"] = study.digest(
+            {k: v for k, v in substituted.items() if k != "selection_sha256"}
+        )
+        with self.assertRaisesRegex(ValueError, "published at"):
+            study.check_lock(substituted)
         raw = self.report["panels"]["da-DK-test"]
         with self.assertRaisesRegex(ValueError, "Norwegian validation"):
             study.lock_validation(raw)

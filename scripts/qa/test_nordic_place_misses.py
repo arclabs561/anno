@@ -240,6 +240,17 @@ class EmissionDiagnosis(unittest.TestCase):
             },
         )
 
+    def test_pure_neural_and_every_mixed_workload_use_the_same_unfamiliar_prefix(self):
+        for budget in range(8):
+            panel = self.panel_with_budget(budget, range(budget + 1), 0)
+            for queue in (panel["baseline"], *panel["quotas"].values()):
+                result = self.diagnose(panel={**panel, "selected": queue})
+                self.assertEqual(
+                    result["locked_queue"]["exact_loc_selected"],
+                    queue["correct_unseen"],
+                )
+                self.assertEqual(result["outcomes"]["exact_loc"], 2)
+
     def test_score_command_validates_the_study_panel_and_replays_the_private_file(self):
         lock = study.read(misses.LOCK)
         panel = self.panel_with_budget(
