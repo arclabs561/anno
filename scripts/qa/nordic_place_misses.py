@@ -216,7 +216,42 @@ def score(cache, directory, panel, locale, split, lock):
     return diagnose(rows, streams.read_records(rows, path), fitted, panel)
 
 
-def compare_ranked_arms(ranked, ids, gold, panel, quota):
+def unfamiliar_spelling_yield(rows, seen, gold, baseline, selected):
+    """After exact matching, count each locale's original lowercased spelling once per queue."""
+    forms = {}
+    for span in gold:
+        form = rows[span.row].text[span.start : span.end].lower()
+        if form not in seen:
+            forms[span] = form
+
+    def counts(frequencies):
+        return {
+            "correct_occurrences": frequencies.total(),
+            "distinct_spellings": len(frequencies),
+            "spellings_matched_more_than_once": sum(
+                n > 1 for n in frequencies.values()
+            ),
+        }
+
+    baseline_hits = forms.keys() & baseline
+    selected_hits = forms.keys() & selected
+    pure = Counter(forms[span] for span in baseline_hits)
+    mix = Counter(forms[span] for span in selected_hits)
+    return {
+        "marked_occurrences": len(forms),
+        "distinct_marked_spellings": len(set(forms.values())),
+        "pure_neural": counts(pure),
+        "locked_mix": counts(mix),
+        "spellings_gained": len(mix.keys() - pure.keys()),
+        "spellings_lost": len(pure.keys() - mix.keys()),
+        "spellings_retained": len(pure.keys() & mix.keys()),
+        "gained_occurrences_with_baseline_spelling": sum(
+            forms[span] in pure for span in selected_hits - baseline_hits
+        ),
+    }
+
+
+def compare_ranked_arms(ranked, ids, gold, panel, rows, seen, quota):
     """Compare the actual pure and mixed queues with neural ranking at the mixed lane sizes."""
     budget = panel["budget"]
     pure, mixed = ranked.select(budget, None), ranked.select(budget, quota)
@@ -271,8 +306,20 @@ def compare_ranked_arms(ranked, ids, gold, panel, quota):
         )
     mixed_familiar = exact["locked_mix"] - unfamiliar
     neural_familiar = exact["neural_at_locked_lane_sizes"] - unfamiliar
+    spellings = unfamiliar_spelling_yield(rows, seen, gold, pure, mixed)
+    if (
+        spellings["marked_occurrences"] != panel["reference"]["marked_places_unseen"]
+        or spellings["pure_neural"]["correct_occurrences"]
+        != panel["baseline"]["correct_unseen"]
+        or spellings["locked_mix"]["correct_occurrences"]
+        != panel["selected"]["correct_unseen"]
+    ):
+        raise ValueError(
+            "Source spelling counts differ from the frozen unfamiliar-place totals"
+        )
     evidence = {
         "arms": arms,
+        "unfamiliar_spelling_yield": spellings,
         "familiar_hits_in_mix_vs_lane_matched_neural": {
             "gained": len(mixed_familiar - neural_familiar),
             "lost": len(neural_familiar - mixed_familiar),
@@ -297,10 +344,10 @@ def pair_prompts(cache, directory, binary, panels, lock, confidence_reference=No
     gains, evidence = {}, {}
     select = lock["selected_quota"]
 
-    def compare_local(locale, ranked, ids, gold):
+    def compare_local(locale, rows, fitted, ranked, ids, gold):
         panel = panels[f"{locale}-test"]
         evidence[locale], gains[locale] = compare_ranked_arms(
-            ranked, ids, gold, panel, select
+            ranked, ids, gold, panel, rows, fitted.seen, select
         )
 
     test_panels = [panels[f"{loc}-test"] for loc in study.TRANSFER]
@@ -358,6 +405,7 @@ def pair_prompts(cache, directory, binary, panels, lock, confidence_reference=No
         "counterfactual": "Use only native neural candidates and preserve their within-lane order, buying the locked mix's actual familiar and unfamiliar review counts.",
         "unit": "One publisher test prompt with at least one additional exact unfamiliar place in that locale",
         "pairing": "Publisher prompt ID shared by the Danish and Swedish translations. Place identities and offsets are locale-specific.",
+        "spelling_unit": "One lowercase place spelling absent from that locale's marked training places. A queue counts it once across all prompts with an exact place_name match.",
         "selection_sha256": lock["selection_sha256"],
         "test_prompts": rows,
         "ordered_test_publisher_ids_sha256": ordered_ids,
@@ -473,7 +521,7 @@ python3 scripts/qa/nordic_place_misses.py pair-prompts --cache "$CACHE" --stream
     one.add_argument("--split", choices=("validation", "test"), required=True)
     pair = commands.add_parser(
         "pair-prompts",
-        help="Count shared translated test prompts with a newly recovered unfamiliar place",
+        help="Compare the frozen test queues by shared prompt and distinct unfamiliar spelling",
     )
     pair.add_argument(
         "--lexicon-panel",

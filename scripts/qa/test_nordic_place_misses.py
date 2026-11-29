@@ -73,7 +73,19 @@ class PairedPrompts(unittest.TestCase):
             "ordered_selection_sha256": ordered((*unfamiliar, second, extra)),
             "paired": {"gained_unseen": 2, "lost_unseen": 0},
         }
-        return ranked, ids, gold, {"budget": 4, "baseline": pure, "selected": mixed}
+        rows = [
+            row(identity, text)
+            for identity, text in zip(
+                ids, ("abcde", "abcdefghijklmn", "abcde"), strict=True
+            )
+        ]
+        panel = {
+            "budget": 4,
+            "baseline": pure,
+            "selected": mixed,
+            "reference": {"marked_places_unseen": len(unfamiliar)},
+        }
+        return ranked, ids, gold, panel, rows, {"a", "e"}
 
     def test_multiple_gained_slots_count_once_per_prompt_across_translations(self):
         danish = self.arm_fixture((Span(1, 1, 3), Span(1, 4, 7)))
@@ -113,11 +125,15 @@ class PairedPrompts(unittest.TestCase):
     def test_rejects_changed_paid_identities_unfillable_lanes_and_mismatched_prompt_sets(
         self,
     ):
-        ranked, ids, gold, panel = self.arm_fixture((Span(1, 1, 3), Span(1, 4, 7)))
+        ranked, ids, gold, panel, rows, seen = self.arm_fixture(
+            (Span(1, 1, 3), Span(1, 4, 7))
+        )
         forged = deepcopy(panel)
         forged["selected"]["ordered_selection_sha256"] = "a" * 64
         with self.assertRaisesRegex(ValueError, "Private selected identities"):
-            misses.compare_ranked_arms(ranked, ids, gold, forged, 2)
+            misses.compare_ranked_arms(ranked, ids, gold, forged, rows, seen, 2)
+        with self.assertRaisesRegex(ValueError, "frozen unfamiliar-place totals"):
+            misses.compare_ranked_arms(ranked, ids, gold, panel, rows, set(), 2)
         # The union has enough distinct candidates. Neural can supply only one familiar seat.
         extra_unfamiliar = (*ranked.unseen, Span(2, 4, 6))
         scarce = replace(
@@ -126,7 +142,7 @@ class PairedPrompts(unittest.TestCase):
             unseen=extra_unfamiliar,
         )
         with self.assertRaisesRegex(ValueError, "candidate supply"):
-            misses.compare_ranked_arms(scarce, ids, gold, panel, 2)
+            misses.compare_ranked_arms(scarce, ids, gold, panel, rows, seen, 2)
         panels = {
             f"{locale}-test": {
                 "rows": 3,
@@ -138,6 +154,50 @@ class PairedPrompts(unittest.TestCase):
             ValueError, "same complete ordered publisher prompt IDs"
         ):
             misses.pair_prompts(None, None, None, panels, {"selected_quota": 2})
+
+    def test_distinct_spellings_deduplicate_exact_hits_within_and_across_prompts(self):
+        rows = [row("one", "İA Ø Ø isle"), row("two", "ø Q q R Z")]
+        familiar = Span(0, 1, 2)
+        old_first, old_again, old_isle = Span(0, 3, 4), Span(0, 5, 6), Span(0, 7, 11)
+        same_form, new_first, new_again, old_r, new_z = (
+            Span(1, start, start + 1) for start in (0, 2, 4, 6, 8)
+        )
+        gold = {
+            familiar,
+            old_first,
+            old_again,
+            old_isle,
+            same_form,
+            new_first,
+            new_again,
+            old_r,
+            new_z,
+        }
+        partial = Span(0, 7, 9)
+        baseline = [familiar, old_first, old_again, old_isle, old_r, partial]
+        selected = [familiar, same_form, new_first, new_again, new_z, partial]
+        result = misses.unfamiliar_spelling_yield(rows, {"a"}, gold, baseline, selected)
+        self.assertEqual(
+            result,
+            {
+                "marked_occurrences": 8,
+                "distinct_marked_spellings": 5,
+                "pure_neural": {
+                    "correct_occurrences": 4,
+                    "distinct_spellings": 3,
+                    "spellings_matched_more_than_once": 1,
+                },
+                "locked_mix": {
+                    "correct_occurrences": 4,
+                    "distinct_spellings": 3,
+                    "spellings_matched_more_than_once": 1,
+                },
+                "spellings_gained": 2,
+                "spellings_lost": 2,
+                "spellings_retained": 1,
+                "gained_occurrences_with_baseline_spelling": 1,
+            },
+        )
 
 
 class EmissionDiagnosis(unittest.TestCase):
