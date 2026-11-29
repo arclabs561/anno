@@ -71,6 +71,20 @@ When requesting relations with `anno extract`, `--relation-threshold` overrides 
 
 ## CLI: extract entities
 
+In a checkout build, omitted `--model` and `--model auto` select trained
+NER for both `extract` and `batch`. See the choice your installation would
+try, then prepare the ordinary English BERT model for an offline run:
+
+```sh
+anno models explain extract
+anno models download bert-onnx
+ANNO_NO_DOWNLOADS=1 anno extract --text 'Lynn Conway worked at IBM.'
+```
+
+If no trained candidate loads, the command reports a setup error. For custom
+labels, run `anno models explain extract --extract-types musician,instrument`.
+The examples below select their own backends. [Model catalog and task defaults](BACKENDS.md#defaults-by-task)
+
 ```console
 $ ANNO_NO_DOWNLOADS=1 anno extract --model heuristic --text "Lynn Conway worked at IBM and Xerox PARC in California."
 PER:1 "Lynn Conway"
@@ -373,9 +387,7 @@ anno cross-doc ./docs --threshold 0.6 --format tree
 ## Library usage
 
 ```rust
-use anno::{Model, StackedNER};
-
-let ner = StackedNER::default();
+let ner = anno::auto()?;
 let entities = ner.extract_entities("Lynn Conway worked at IBM and Xerox PARC.", None)?;
 
 for e in entities {

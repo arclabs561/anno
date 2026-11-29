@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### General extraction defaults
+
+- Bare `anno extract`, `anno batch` and explicit `--model auto` select a learned backend. Eligible local checkpoints take precedence over downloads. For ordinary text, the preferred native checkpoint is BERT. With custom labels, prepared Otter Cross is first. Automatic relation extraction requires a prepared joint model. Use `anno models explain extract` to inspect the route. To reproduce the old mixed behavior, pass `--model stacked`. [Selection and fallback order](docs/BACKENDS.md#defaults-by-task)
+- Rust’s `anno::auto()`, `extract`, and `extract_batch`, plus the checkout Python bindings’ `Extractor()` and `extract()`, report a setup error when a learned model cannot load. Python callers who need the weight-free extractor can use `Extractor(backend="offline")`. [Python builds and selectors](crates/anno-py/README.md)
+- The opt-in GLiNER Bi backend and exporter default to Large v2. Prepared older exports remain usable. The model catalog includes all four v2 sizes and the MasqueNER French checkpoint. The ONNX-enabled Python bindings accept prepared Bi exports with `backend="gliner-poly"`. [Export guide](docs/BACKENDS.md#gliner-bi-checkpoints) · [Paired FP32 and INT8 measurements](docs/eval/ner-defaults-panel.md#split-encoder-gliner-bi-on-crossner)
+
 ### Classical NER migration
 
 - `--model crf` now fetches the pinned English WikiANN checkpoint on first use and reuses the verified cache offline. To choose another fitted JSON, set `ANNO_CRF_MODEL_PATH`. An empty offline cache produces an error with the pinned download command.
