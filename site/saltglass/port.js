@@ -242,6 +242,10 @@ function draw(rerun=false) {
   $('#berth').textContent=state.mission==='delivered'?'Vacant':'Kestrel';
   $('#ship-reader').textContent=catalog[state.reader][0];
   sprite($('#fitted-icon'),catalog[state.reader][1]);
+  const circuits=[['#reader-line',ready,'Reader online','Reader offline'],['#register-line',state.vessels,'Hull roll fitted','Hull roll out']];
+  for(const [id,active,on,off] of circuits){
+    const line=$(id);line.dataset.active=String(active);line.textContent=active?on:off;
+  }
   $('#port-fix').textContent=state.away?'On approach':'West berth';
   $('#ship-rail').dataset.outbound=String(state.mission==='delivered');
   if(state.away){
@@ -433,10 +437,12 @@ function drawBoard(content){
     if(state.notice==='posted'){feedback.textContent='Held at the mail hook. This is yesterday’s prediction. Find the observation from the flooded berth.';return;}
     if(!state.amendment){feedback.textContent='The clerk needs a named witness. Check the signature and the following pronoun.';return;}
     if(!spans.some(e=>category(e.label)==='vessel')){feedback.textContent=state.vessels?'Ship unverified. Fit Harbor pilot or Port gazetteer to read the hull register.':'Ship unverified. Fit the vessel register in the Outfitter to read the addressee.';return;}
-    state.mission='delivered';state.receipt=true;save();draw();$('#heading').focus();
+    state.mission='delivered';state.receipt=true;save();
+    screen='log';draw();$('#mail-reply').showModal();
   });
   send.disabled=!ready;content.append(send,feedback);
 }
+$('#mail-reply').addEventListener('close',()=>{screen='board';draw();$('#heading').focus();});
 function isFitted(id) {return id==='vessels'?state.vessels:state.reader===id;}
 function sprite(node,i){node.style.backgroundPosition=(i%4)*100/3+'% '+Math.floor(i/4)*50+'%';}
 function shop(){
@@ -538,6 +544,7 @@ $('#remove').onclick=()=>{state.vessels=false;benchSide=0;updateFit();};
 let shopEntry;
 function openShop(item){
   shopEntry=document.activeElement;
+  $('#bench-drawer').open=screen!=='log';
   selected=item;benchSide=Number(item==='vessels' && state.vessels);
   useNotice=screen==='board' && state.mission==='accepted';
   shop();$('#outfitter').showModal();$('#tile-'+item).focus();
