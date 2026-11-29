@@ -10,6 +10,7 @@ Choose the entry point for the question. Run commands and read repository docume
 | Task | First action |
 |---|---|
 | Verify a fitted CRF export | Set `ANNO_CRF_MODEL_PATH` to the JSON checkpoint and run `anno extract --model crf --format json --text …`. Record the runtime version. Compare `CrfNER::tag_tokens` with the trainer on identical publisher tokens, then check exact spans on original source text. Count gold spans whose endpoints the checkpoint tokenizer can express. |
+| Validate the Saltglass Reach browser demo | Use the [live port replay](references/saltglass.md) to check rendered output, Unicode offsets, negative cases and network cost. |
 | Inspect a nested-name, competing-antecedent or abstention case | Start with `just qa-coref-corpora list` for rights and pinned input formats. Use the [corpus replay guide](../../../docs/eval/coref-corpus-qa.md) for local checking, blinded inputs and source-bound scoring. |
 | Find or record a completed experiment | Open the [experiment records](../../../docs/eval/README.md) for paired notes, aggregate results and replay commands. Include the observed producer and language, gains and losses, and the decision supported by the run. |
 | Reproduce a named case | Run its fixed replay with the binary from the checkout being tested. For example, use `ANNO_BIN=target/debug/anno just qa-replay typed_spans currency-print-spacing`. |

@@ -1,0 +1,243 @@
+name: Nordic place review replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      measure_only:
+        description: Create aggregate references from fresh native streams
+        type: boolean
+        default: false
+      require_bitwise_confidence:
+        description: Require identical binary32 scores on this runner
+        type: boolean
+        default: false
+  pull_request:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+
+env:
+  MEASURE_ONLY: >-
+    ${{ github.event_name == 'workflow_dispatch' && inputs.measure_only ||
+        (github.event_name == 'pull_request' &&
+         contains(github.event.pull_request.body, '<!-- measure-nordic-place-review -->') &&
+         !contains(github.event.pull_request.body, '<!-- verify-nordic-place-review -->')) }}
+
+jobs:
+  replay:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       (github.event.action != 'edited' || github.event.changes.body) &&
+       ((contains(github.event.pull_request.body, '<!-- verify-nordic-place-review -->') &&
+         !contains(github.event.changes.body.from, '<!-- verify-nordic-place-review -->')) ||
+        (contains(github.event.pull_request.body, '<!-- measure-nordic-place-review -->') &&
+         !contains(github.event.changes.body.from, '<!-- measure-nordic-place-review -->'))))
+    name: Replay ${{ matrix.locale }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        locale: [nb-NO, da-DK, sv-SE]
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      ANNO_NO_DOWNLOADS: '1'
+      ANNO_S3_CACHE: '0'
+      OMP_NUM_THREADS: '1'
+      RAYON_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      LOCALE: ${{ matrix.locale }}
+      REQUIRE_BITWISE: ${{ github.event_name == 'workflow_dispatch' && inputs.require_bitwise_confidence }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Set up the private replay and verify the CPU runtime
+        shell: bash
+        run: |
+          umask 077
+          work="$RUNNER_TEMP/nordic"
+          mkdir -p "$work/ort" "$work/private/tmp" "$work/private/streams" "$work/output/panels" "$work/output/numeric" "$work/output/misses"
+          cd "$work/ort"
+          python -m pip download --no-deps --only-binary=:all: --retries 3 onnxruntime==1.24.2
+          wheel=onnxruntime-1.24.2-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+          echo "09aa6f8d766b4afc3cfba68dd10be39586b49f9462fbd1386c5d5644239461ca  $wheel" | sha256sum -c -
+          unzip -j "$wheel" 'onnxruntime/capi/libonnxruntime*.so*'
+          ln -s libonnxruntime.so.1.24.2 libonnxruntime.so
+          ln -s libonnxruntime.so.1.24.2 libonnxruntime.so.1
+          {
+            echo "WORK=$work"
+            echo "TMPDIR=$work/private/tmp"
+            echo "ANNO_CACHE_DIR=$work/private/anno-cache"
+            echo "ORT_LIB_LOCATION=$PWD"
+            echo "ORT_PREFER_DYNAMIC_LINK=1"
+            echo "LD_LIBRARY_PATH=$PWD"
+          } >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16
+        with:
+          shared-key: nordic-place-review
+          save-if: ${{ matrix.locale == 'nb-NO' }}
+      - name: Build the native CLI and lexicon reader
+        run: |
+          cargo build --locked -p anno-cli --no-default-features --features onnx,extractor-html2text
+          cargo build --locked -p anno --no-default-features --example lexicon_panel
+      - name: Check the native matcher and the frozen validation lock
+        shell: bash
+        run: |
+          python scripts/verification/check_lexicon_panel.py target/debug/examples/lexicon_panel
+          PYTHONPATH=scripts/qa python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from nordic_place_review import check_lock
+          from nordic_place_confidence import read_reference
+          root = Path("docs/eval")
+          check_lock(json.loads((root / "nordic-place-review-lock.json").read_bytes()))
+          if os.environ["MEASURE_ONLY"] != "true":
+              read_reference(root / "nordic-place-confidence.json")
+              for name in ("nordic-place-review", "nordic-place-review-paired", "nordic-place-misses"):
+                  json.loads((root / f"{name}.json").read_bytes())
+          PY
+      - name: Recount marked place familiarity in all 52 publisher locales
+        if: matrix.locale == 'nb-NO'
+        shell: bash
+        run: |
+          python scripts/qa/massive_place_familiarity.py --fetch --output "$WORK/massive-place-familiarity.csv"
+          cmp docs/eval/massive-place-familiarity.csv "$WORK/massive-place-familiarity.csv"
+      - name: Save the verified all-language counts
+        if: matrix.locale == 'nb-NO'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: massive-place-familiarity
+          path: ${{ runner.temp }}/nordic/massive-place-familiarity.csv
+          if-no-files-found: error
+          retention-days: 30
+      - name: Fetch the pinned publisher release and model
+        shell: bash
+        run: |
+          umask 077
+          for attempt in 1 2 3; do
+            if PYTHONPATH=scripts/qa python - "$WORK/private" "$LOCALE" <<'PY'
+          import sys
+          from pathlib import Path
+          from nordic_place_sources import fetch
+          from norwegian_nuner_places import checkpoint
+          root = Path(sys.argv[1])
+          fetch(root / "sources", [sys.argv[2]])
+          checkpoint(root / "checkpoint", fetch=True)
+          PY
+            then exit 0; fi
+            if [[ "$attempt" -lt 3 ]]; then sleep "$((attempt * 5))"; fi
+          done
+          exit 1
+      - name: Regenerate predictions and verify every score and queue
+        shell: bash
+        run: |
+          umask 077
+          sub="$WORK/private"
+          lock=docs/eval/nordic-place-review-lock.json
+          shared=(--cache "$sub/sources" --streams "$sub/streams" --panel target/debug/examples/lexicon_panel)
+          strict=()
+          if [[ "$REQUIRE_BITWISE" == true ]]; then strict=(--strict-bitwise); fi
+          for split in validation test train; do
+            id="$LOCALE-$split"
+            stem="$sub/streams/nuner-$id"
+            echo "Running stock NuNER on the complete $id split"
+            python scripts/qa/nordic_place_streams.py --locale "$LOCALE" --split "$split" \
+              --cache "$sub/sources" --anno target/debug/anno --checkpoint "$sub/checkpoint" \
+              --predictions "$stem.jsonl" --output "$stem.receipt.json" > "$sub/native-$split.log" 2>&1 || {
+                echo "::error::Native prediction or publisher alignment failed for $id."
+                exit 1
+              }
+            if [[ "$id" == nb-NO-validation ]]; then
+              python scripts/qa/nordic_place_review.py select "${shared[@]}" --output "$WORK/validation-lock.json"
+              cmp "$lock" "$WORK/validation-lock.json"
+            fi
+            python scripts/qa/nordic_place_review.py score "${shared[@]}" --locale "$LOCALE" \
+              --split "$split" --lock "$lock" --output "$WORK/output/panels/$id.json"
+            if [[ "$MEASURE_ONLY" == true ]]; then
+              python scripts/qa/nordic_place_confidence.py capture --streams "$sub/streams" \
+                 --locale "$LOCALE" --split "$split" --panel "$WORK/output/panels/$id.json" \
+                 --out "$WORK/output/numeric/$id.json"
+            else
+              python scripts/qa/nordic_place_confidence.py verify --streams "$sub/streams" \
+                 --reference docs/eval/nordic-place-confidence.json --locale "$LOCALE" --split "$split" \
+                 "${strict[@]}" --out "$WORK/output/numeric/$id.json"
+            fi
+            if [[ "$id" == nb-NO-validation || "$id" == da-DK-test || "$id" == sv-SE-test ]]; then
+              python scripts/qa/nordic_place_misses.py score --cache "$sub/sources" --streams "$sub/streams" \
+                 --locale "$LOCALE" --split "$split" --panel "$WORK/output/panels/$id.json" \
+                 --output "$WORK/output/misses/$id.json"
+            fi
+          done
+      - name: Save aggregate panels, score evidence and error counts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nordic-place-${{ matrix.locale }}
+          path: |
+            ${{ runner.temp }}/nordic/output/panels/${{ matrix.locale }}-train.json
+            ${{ runner.temp }}/nordic/output/panels/${{ matrix.locale }}-validation.json
+            ${{ runner.temp }}/nordic/output/panels/${{ matrix.locale }}-test.json
+            ${{ runner.temp }}/nordic/output/numeric/${{ matrix.locale }}-train.json
+            ${{ runner.temp }}/nordic/output/numeric/${{ matrix.locale }}-validation.json
+            ${{ runner.temp }}/nordic/output/numeric/${{ matrix.locale }}-test.json
+            ${{ runner.temp }}/nordic/output/misses/${{ matrix.locale }}-*.json
+          if-no-files-found: error
+          retention-days: 30
+
+  report:
+    needs: replay
+    name: Assemble nine panels and the figure
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: nordic-place-*
+          path: ${{ runner.temp }}/nordic-measurement
+          merge-multiple: true
+      - name: Compare the measured study and regenerate the chart input
+        shell: bash
+        run: |
+          work="$RUNNER_TEMP/nordic-measurement"
+          check=()
+          if [[ "$MEASURE_ONLY" != true ]]; then
+            check=(--confidence-reference docs/eval/nordic-place-confidence.json
+                   --confidence-proof-dir "$work/numeric" --expected docs/eval/nordic-place-review.json)
+          fi
+          python scripts/qa/nordic_place_review.py assemble --panels "$work/panels" \
+             --lock docs/eval/nordic-place-review-lock.json "${check[@]}" --output "$work/nordic-place-review.json"
+          python scripts/qa/nordic_place_misses.py assemble --panels "$work/misses" --output "$work/nordic-place-misses.json"
+          python scripts/qa/nordic_place_review_figure.py --input "$work/nordic-place-review.json" \
+             --output "$work/nordic-place-review-paired.json"
+          if [[ "$MEASURE_ONLY" == true ]]; then
+            python scripts/qa/nordic_place_confidence.py assemble --anchors "$work/numeric" \
+               --study "$work/nordic-place-review.json" --out "$work/nordic-place-confidence.json"
+          else
+            cmp docs/eval/nordic-place-review-paired.json "$work/nordic-place-review-paired.json"
+            cmp docs/eval/nordic-place-misses.json "$work/nordic-place-misses.json"
+          fi
+      - name: Save the measured study and portable figure input
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nordic-place-review
+          path: |
+            ${{ runner.temp }}/nordic-measurement/nordic-place-review.json
+            ${{ runner.temp }}/nordic-measurement/nordic-place-review-paired.json
+            ${{ runner.temp }}/nordic-measurement/nordic-place-misses.json
+            ${{ runner.temp }}/nordic-measurement/nordic-place-confidence.json
+          if-no-files-found: error
+          retention-days: 30

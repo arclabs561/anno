@@ -1,0 +1,131 @@
+{
+  "locked_unfamiliar_quota": 50,
+  "native_scope": "Stock NuNER emissions at the pinned 0.5 threshold on the original text. Overlap requires a shared Unicode character. Each slot takes the first applicable outcome.",
+  "panels": {
+    "da-DK-test": {
+      "locale": "da-DK",
+      "locked_queue": {
+        "exact_loc_outside_queue": 16,
+        "exact_loc_selected": 26,
+        "unfamiliar_reviews": 50
+      },
+      "marked_unfamiliar_places": 73,
+      "outcomes": {
+        "exact_loc": 42,
+        "exact_per_or_org": 3,
+        "no_overlap": 7,
+        "partial_loc": 18,
+        "partial_per_or_org": 3
+      },
+      "panel_decision_sha256": "3efaffb2ea4fcc0637c0b7eec4764b440c811d3aee5161a4ae7c29502c27a220",
+      "recall": {
+        "emitted_at_any_rank_of_marked": 0.575342,
+        "emitted_outside_queue_of_marked": 0.219178,
+        "selected_of_marked": 0.356164
+      },
+      "role": "transfer-test",
+      "schema": "anno.nordic-place-misses-split/v1",
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "29df4f5e464dfa2613b2d1b60fc1fd35f8536f12dbab4db13f65bc35dbbf3876",
+        "ordered_fields_sha256": "578c086ca3a700eae2ddd8d3ba84c33382db0271630635c98233025de4f16b7a",
+        "ordered_publisher_ids_sha256": "9dd3750bfc40f41d6ee1bd9abc813ab5e4255561916eff1044aaae538923624b",
+        "rows": 2974
+      },
+      "split": "test"
+    },
+    "nb-NO-validation": {
+      "locale": "nb-NO",
+      "locked_queue": {
+        "exact_loc_outside_queue": 8,
+        "exact_loc_selected": 29,
+        "unfamiliar_reviews": 50
+      },
+      "marked_unfamiliar_places": 50,
+      "outcomes": {
+        "exact_loc": 37,
+        "exact_per_or_org": 5,
+        "no_overlap": 1,
+        "partial_loc": 6,
+        "partial_per_or_org": 1
+      },
+      "panel_decision_sha256": "e22d216f8c6bd261ff9652a99830dc08c77649b14d62477be6982579bf8466cb",
+      "recall": {
+        "emitted_at_any_rank_of_marked": 0.74,
+        "emitted_outside_queue_of_marked": 0.16,
+        "selected_of_marked": 0.58
+      },
+      "role": "selection",
+      "schema": "anno.nordic-place-misses-split/v1",
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2",
+        "ordered_fields_sha256": "70f423b691388c91f627b28191933bb19bdf7c3d0752ad798589ba6f382a10ca",
+        "ordered_publisher_ids_sha256": "bdc5ed3bfa062c45faae11eb4deb5b0f7a396ef084c1e2568e427d596f5f83c3",
+        "rows": 2033
+      },
+      "split": "validation"
+    },
+    "sv-SE-test": {
+      "locale": "sv-SE",
+      "locked_queue": {
+        "exact_loc_outside_queue": 20,
+        "exact_loc_selected": 28,
+        "unfamiliar_reviews": 50
+      },
+      "marked_unfamiliar_places": 83,
+      "outcomes": {
+        "exact_loc": 48,
+        "exact_per_or_org": 11,
+        "no_overlap": 9,
+        "partial_loc": 13,
+        "partial_per_or_org": 2
+      },
+      "panel_decision_sha256": "74800d3557cf38e142059c49b19caf825c6ba933c3859a29cbef7d5772ec21ab",
+      "recall": {
+        "emitted_at_any_rank_of_marked": 0.578313,
+        "emitted_outside_queue_of_marked": 0.240964,
+        "selected_of_marked": 0.337349
+      },
+      "role": "transfer-test",
+      "schema": "anno.nordic-place-misses-split/v1",
+      "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a",
+      "source": {
+        "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+        "member_sha256": "eefb7dfc7eda3a84b4e5e94fd4981f9f34e726d097348ed112e3966188d3daf2",
+        "ordered_fields_sha256": "45b4e79270da45caaa36a8ab5caaa1c4b261da2d50c4de2692b18c1181422c99",
+        "ordered_publisher_ids_sha256": "9dd3750bfc40f41d6ee1bd9abc813ab5e4255561916eff1044aaae538923624b",
+        "rows": 2974
+      },
+      "split": "test"
+    }
+  },
+  "phase": "Exploratory, after freezing the review quota.",
+  "priority": [
+    {
+      "definition": "At least one emitted LOC has both marked boundaries.",
+      "outcome": "exact_loc"
+    },
+    {
+      "definition": "A PER or ORG has both boundaries.",
+      "outcome": "exact_per_or_org"
+    },
+    {
+      "definition": "A LOC shares characters with the slot and differs at either boundary.",
+      "outcome": "partial_loc"
+    },
+    {
+      "definition": "A PER or ORG shares characters with the slot and differs at either boundary.",
+      "outcome": "partial_per_or_org"
+    },
+    {
+      "definition": "No emitted native entity shares a character with the slot.",
+      "outcome": "no_overlap"
+    }
+  ],
+  "reference": "One publisher-marked place_name slot whose lowercase surface occurs in no marked training place from the same locale.",
+  "schema": "anno.nordic-place-misses/v1",
+  "selection_sha256": "f3cad994fa1fea98184bb72e8f11cd4279836e8ed503cc54cee8a2eeccc03a4a"
+}
