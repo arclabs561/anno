@@ -1,4 +1,4 @@
-"""Prepare the reviewed GLiNER Bi Large source and check its CPU split-graph export."""
+"""Prepare a pinned GLiNER Bi v2 release and check its CPU split-graph export."""
 import argparse
 import json
 import os
@@ -13,16 +13,22 @@ from _prepare_snapshot import matches, pinned_inputs, prepare
 from run import check_case, digest, verify_runtime
 
 
+MANIFESTS = {"large": HERE / "sources.json", "small": HERE / "sources-small.json",
+             "base": HERE / "sources-base.json"}
+
+
 def prepare_source(directory, specs, fetch):
-    if fetch:
+    if fetch and not directory.exists():
         directory.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=directory.parent) as scratch:
+            stage = Path(scratch) / "prepared"
             for group, spec in specs.items():
                 download = Path(scratch) / group
                 files = {name: {"sha256": sha} for name, sha in spec["files"].items()}
                 prepare(download, spec["repo"], spec["revision"], files)
-                target = directory if group == "source" else directory / group
+                target = stage if group == "source" else stage / group
                 pinned_inputs(download, target, spec["files"])
+            stage.rename(directory)
     allowed = set()
     for group, spec in specs.items():
         root = directory if group == "source" else directory / group
@@ -30,13 +36,13 @@ def prepare_source(directory, specs, fetch):
         for name, pin in files.items():
             path = root / name
             if path.is_symlink() or not matches(path, pin):
-                raise ValueError(f"Missing or incorrect Large export input: {path}")
+                raise ValueError(f"Missing or incorrect GLiNER Bi export input: {path}")
             allowed.add(path)
     # GLiNER discovers optional weights and config sidecars in its model directory.
     # Keep the source-only Actions cache free of those as well as Hub metadata.
     for path in directory.rglob("*"):
         if path.is_symlink() or (path.is_file() and path not in allowed):
-            raise ValueError(f"Unexpected Large export input: {path}")
+            raise ValueError(f"Unexpected GLiNER Bi export input: {path}")
 
 
 def integer_weight_matmuls(path):
@@ -53,7 +59,8 @@ def integer_weight_matmuls(path):
     return count
 
 
-def replay(binary, source, export, receipt, specs, quantized=False):
+def replay(binary, source, export, receipt, manifest, quantized=False):
+    specs = json.loads(manifest.read_text())
     verify_runtime(binary)
     inventory = json.loads((export / "anno_poly_export.json").read_text())
     cfg = json.loads((export / "gliner_config.json").read_text())
@@ -63,7 +70,7 @@ def replay(binary, source, export, receipt, specs, quantized=False):
             or inventory["label_input"] != "embeddings"
             or inventory["schema_version"] != (2 if quantized else 1)
             or inventory.get("quantized", False) is not quantized):
-        raise ValueError(f"Expected the width-12 Large {precision} split export")
+        raise ValueError(f"Expected the width-12 {precision} split export for {specs['source']['repo']}")
     suffix = "_quantized.onnx" if quantized else ".onnx"
     graphs = ["model" + suffix, "label_encoder" + suffix]
     matmuls = {name: integer_weight_matmuls(export / name) for name in graphs} if quantized else {}
@@ -77,7 +84,7 @@ def replay(binary, source, export, receipt, specs, quantized=False):
     ]
     # The runtime can only see the graphs selected by this inventory. In particular,
     # a fallback to the conventional FP32 filenames cannot pass the INT8 check.
-    with TemporaryDirectory(dir=export.parent, prefix=f"large-{precision}-") as isolated:
+    with TemporaryDirectory(dir=export.parent, prefix=f"gliner-bi-{precision}-") as isolated:
         runtime = Path(isolated).resolve()
         for name in files:
             rel = Path(name)
@@ -92,7 +99,7 @@ def replay(binary, source, export, receipt, specs, quantized=False):
     receipt.write_text(json.dumps({
         "sources": {name: spec["repo"] + "@" + spec["revision"] for name, spec in specs.items()},
         "precision": precision, "integer_weight_matmuls": matmuls,
-        "source_manifest_sha256": digest(HERE / "sources.json"), "binary_sha256": digest(binary),
+        "source_manifest_sha256": digest(manifest), "binary_sha256": digest(binary),
         "export_sha256": {name: digest(export / name) for name in sorted(files)},
         "cases": [{"labels": case["labels"], **result} for case, result in zip(cases, observations, strict=True)],
     }, indent=2) + "\n")
@@ -100,7 +107,9 @@ def replay(binary, source, export, receipt, specs, quantized=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--variant", choices=MANIFESTS, default="large")
     sub = parser.add_subparsers(dest="operation", required=True)
+    sub.add_parser("manifest", help="Print the source manifest path relative to the repository root")
     prep = sub.add_parser("prepare")
     prep.add_argument("source", type=Path)
     prep.add_argument("--fetch", action="store_true")
@@ -109,8 +118,10 @@ if __name__ == "__main__":
         run.add_argument(name, type=Path)
     run.add_argument("--quantized", action="store_true")
     args = parser.parse_args()
-    specs = json.loads((HERE / "sources.json").read_text())
-    if args.operation == "prepare":
-        prepare_source(args.source, specs, args.fetch)
+    manifest = MANIFESTS[args.variant]
+    if args.operation == "manifest":
+        print(manifest.relative_to(HERE.parents[2]))
+    elif args.operation == "prepare":
+        prepare_source(args.source, json.loads(manifest.read_text()), args.fetch)
     else:
-        replay(args.binary, args.source, args.export, args.receipt, specs, args.quantized)
+        replay(args.binary, args.source, args.export, args.receipt, manifest, args.quantized)

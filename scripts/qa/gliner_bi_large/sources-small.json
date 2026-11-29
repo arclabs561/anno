@@ -1,0 +1,24 @@
+{
+  "source": {
+    "repo": "knowledgator/gliner-bi-small-v2.0",
+    "revision": "3d74c1bf459b8b1c0be1ecbddd679416ce005418",
+    "files": {
+      "gliner_config.json": "7b3fa8ff03f76f37ef8306606e9b70f359e6ebd27f4451c497ce4bf1087b2276",
+      "pytorch_model.bin": "63a0dbbdc1937a2e34babe83f8bc8ab3303b240fe85f33dccffab95ee1f0a25e",
+      "special_tokens_map.json": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049",
+      "tokenizer.json": "bc2788d5ddc9e2ced5d7a6aa695b30bb0c56751e60fd65ac595b16b9f0784812",
+      "tokenizer_config.json": "9461a659e1103fb18ddc5fd0696137b0ff9891b15c8e9c79ef069d294846c278"
+    }
+  },
+  "labels_tokenizer": {
+    "repo": "sentence-transformers/all-MiniLM-L12-v2",
+    "revision": "a50ef00143b4d5391434df20ae11632588ac25be",
+    "files": {
+      "config.json": "bc451f333af67312ba0de5018ef1c9ba663cb18549443e568f0bd35262dc1c48",
+      "special_tokens_map.json": "303df45a03609e4ead04bc3dc1536d0ab19b5358db685b6f3da123d05ec200e3",
+      "tokenizer.json": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
+      "tokenizer_config.json": "fba7637034542f691ef4b1ad735d664971e8d9723012a1973d4ee985742e8e72",
+      "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+    }
+  }
+}

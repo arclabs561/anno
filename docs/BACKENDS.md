@@ -643,15 +643,34 @@ Cross-encoder GLiNER models (e.g. `gliner_small-v2.1`) encode entity type labels
 jointly with the input text. For large label sets, measure the chosen model and
 batch labels when that fits the workload.
 
-Use `anno extract --model gliner-poly` for the GLiNER Bi v2 edge and large
-checkpoints. Both pair an Ettin text encoder with a separate label encoder.
-The edge checkpoint uses all-MiniLM-L6-v2 for labels, and the large checkpoint
-uses BGE-base-en-v1.5. The manual ONNX exporter writes the text and span scorer
+Use `anno extract --model gliner-poly` for the GLiNER Bi v2 Edge, Small, Base
+and Large checkpoints. Each pairs an Ettin text encoder with a separate label
+encoder. Edge uses all-MiniLM-L6-v2, Small uses all-MiniLM-L12-v2, Base uses
+BGE-small-en-v1.5, and Large uses BGE-base-en-v1.5. The manual ONNX exporter writes the text and span scorer
 to `model.onnx` and the label encoder to `label_encoder.onnx`. Set
 `GLINER_POLY_MODEL_PATH` to the complete export directory. The
 `gliner_candle` loader implements a single text encoder and a prompt projection.
 [Edge configuration](https://huggingface.co/knowledgator/gliner-bi-edge-v2.0/blob/3a401e4902d93df04971c795fb1f42f37801aced/gliner_config.json) ·
 [Large configuration](https://huggingface.co/knowledgator/gliner-bi-large-v2.0/blob/71eec1d5fe57684cd6669ad8a1e1e3e7401a9a55/gliner_config.json)
+
+To prepare Small or Base from the pinned publisher release and its matching
+label tokenizer, set `variant` to `small` or `base`. Keep the prepared source
+and exported graph directories separate.
+
+```sh
+variant=small
+uv run --python 3.12 --with huggingface_hub scripts/qa/gliner_bi_large/replay.py \
+  --variant "$variant" prepare "gliner-bi-$variant-source" --fetch
+HF_HUB_OFFLINE=1 uv run scripts/export_gliner_poly_onnx.py \
+  --model "$PWD/gliner-bi-$variant-source" --output "gliner-bi-$variant-onnx" --strategy manual --max-width 12
+GLINER_POLY_MODEL_PATH="$PWD/gliner-bi-$variant-onnx" anno extract --model gliner-poly \
+  --extract-types person,location --text 'Marie Curie worked in Paris.'
+```
+
+The hosted CPU replay accepts the same variant and records predictions for
+FP32 and INT8 exports. [Small pins](../scripts/qa/gliner_bi_large/sources-small.json) ·
+[Base pins](../scripts/qa/gliner_bi_large/sources-base.json) ·
+[Export and replay workflow](../.github/workflows/gliner-bi-large.yml)
 
 ## Backend setup (export scripts and weights)
 
