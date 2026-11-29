@@ -6,8 +6,13 @@
     "vocab.txt": {"remote": "vocab.txt", "sha256": "eeaa9875b23b04b4c54ef759d03db9d1ba1554838f8fb26c5d96fa551df93d02"},
     "model.safetensors": {"remote": "model.safetensors", "sha256": "b04492186cfb45a64908487a17a9f8d6ddec3a403ef39db5bca688f0fa702a34"}
   },
-  "case": {
+  "cases": [{
     "text": "🧪 My name is Wolfgang and I live in Berlin.",
-    "entities": [["Wolfgang", "PER", 13, 21], ["Berlin", "LOC", 36, 42]]
-  }
+    "entities": [["Wolfgang", "PER", 13, 21], ["Berlin", "LOC", 36, 42]],
+    "confidence": [0.999131, 0.999528]
+  }, {
+    "text": "🧪 Marie Curie worked in Paris.",
+    "entities": [["Marie Curie", "PER", 2, 13], ["Paris", "LOC", 24, 29]],
+    "confidence": [0.996899, 0.999658]
+  }]
 }

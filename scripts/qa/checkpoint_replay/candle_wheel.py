@@ -1,6 +1,7 @@
 """Prepare a pinned, dedicated HF_HOME and optionally replay an installed CPU Candle wheel."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 
@@ -20,7 +21,7 @@ def prepare(home, spec, fetch):
     ref.write_text(spec["revision"], encoding="ascii")
 
 
-def replay(home, case):
+def replay(home, cases):
     os.environ.update({
         "HF_HOME": str(home), "HF_HUB_CACHE": str(home / "hub"),
         "HUGGINGFACE_HUB_CACHE": str(home / "hub"), "HF_HUB_OFFLINE": "1",
@@ -30,13 +31,21 @@ def replay(home, case):
 
     if not anno_py.__candle_enabled__ or anno_py.__onnx_enabled__:
         raise RuntimeError("Expected the standard CPU Candle wheel without ONNX Runtime")
-    text = case["text"]
+    checks = []
     for name, extract in (("Extractor()", anno_py.Extractor().extract),
                           ("extract()", anno_py.extract)):
-        result = [[e.text, e.label, e.start, e.end] for e in extract(text)]
-        if result != case["entities"] or any(text[start:end] != surface for surface, _, start, end in result):
-            raise ValueError(f"Unexpected {name} typed Unicode spans: {result!r}")
-    return result
+        for case in cases:
+            text = case["text"]
+            entities = extract(text)
+            spans = [[e.text, e.label, e.start, e.end] for e in entities]
+            if spans != case["entities"] or any(text[e.start:e.end] != e.text for e in entities):
+                raise ValueError(f"Unexpected {name} typed Unicode spans: {spans!r}")
+            scores = [e.confidence for e in entities]
+            if len(scores) != len(case["confidence"]) or not all(math.isclose(score, expected, abs_tol=0.0001)
+                       for score, expected in zip(scores, case["confidence"])):
+                raise ValueError(f"Unexpected {name} span confidence: {scores!r}")
+            checks.append({"api": name, "text": text, "entities": spans, "confidence": scores})
+    return checks
 
 
 def main():
@@ -49,8 +58,8 @@ def main():
     home = args.hf_home.resolve()
     prepare(home, spec, args.fetch)
     if args.replay:
-        result = replay(home, spec["case"])
-        print(json.dumps({"repo": spec["repo"], "revision": spec["revision"], "entities": result}))
+        result = replay(home, spec["cases"])
+        print(json.dumps({"repo": spec["repo"], "revision": spec["revision"], "checks": result}))
 
 
 if __name__ == "__main__":
