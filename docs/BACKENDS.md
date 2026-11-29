@@ -315,10 +315,12 @@ hf download BAAI/bge-base-en-v1.5 \
     --include config.json tokenizer.json tokenizer_config.json special_tokens_map.json vocab.txt
 HF_HUB_OFFLINE=1 uv run --with 'gliner==0.2.30' scripts/export_gliner_poly_onnx.py \
     --model /tmp/gliner-bi-large-source --output ~/.cache/anno/models/gliner-poly \
-    --strategy manual --max-width 12 --quantize
+    --strategy manual --max-width 12
 ```
 
-With `--quantize`, the export inventory selects `model_quantized.onnx` and
+The hosted FP32 replay regenerated both Large graphs offline. It found “Marie Curie” and “Paris” with person and location labels, then returned only “Paris” with the location label. [Hosted result](https://github.com/arclabs561/anno/actions/runs/46211778111/job/141186882490)
+
+On Bi Edge, the INT8 export reproduced both spans with different confidence scores. With `--quantize`, the export inventory selects `model_quantized.onnx` and
 `label_encoder_quantized.onnx` for local inference. Anno reports the loaded
 precision in the model version. Export again without the flag to select FP32 in
 the same directory. Refreshing an existing inventory with `--inventory-only`
@@ -582,14 +584,16 @@ The deterministic path was exercised with Codex CLI 0.172.0-alpha.2.
 
 ### Classical (no feature gate)
 
-A linear-chain conditional random field (CRF) combines token scores from features or a neural encoder with transition scores between adjacent labels. Anno’s `crf` uses feature weights and can load fitted CRFsuite checkpoints exported as JSON, while `heuristic_crf` uses fixed rules for both token and transition scores.
+A linear-chain conditional random field (CRF) combines token scores from features or a neural encoder with transition scores between adjacent labels.
 
 | Backend | Method | Status | Notes |
 |---------|--------|--------|-------|
 | `crf` | Conditional random field | stable | Loads fitted JSON from `ANNO_CRF_MODEL_PATH`. Built-in weights are available. |
 | `hmm` | Hidden Markov Model | stable | Historical baseline; optional bundled trained params |
-| `heuristic_crf` | CRF + heuristic emissions | stable | CRF sequence labeling with gazetteer/word-shape features |
+| `heuristic_crf` | Fixed feature and transition scores | stable | Gazetteer and word-shape rules with a dedicated Viterbi decoder |
 | `ensemble` | Weighted voting across backends | beta | Combines multiple backend outputs |
+
+`--model crf` selects the classical linear-chain CRF. With a fitted JSON checkpoint, it uses the learned feature and transition weights to choose a BIO label sequence. The default stack composes its own available NER backends. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
 
 **Status**:
 

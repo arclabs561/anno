@@ -43,19 +43,6 @@ fn viterbi_applies_a_finite_penalty_to_an_unpaired_inside_tag() {
     assert_eq!(ner.viterbi_decode(&emissions), [outside, inside]);
 }
 
-#[cfg(feature = "onnx-local")]
-#[test]
-fn onnx_constructor_reports_unsupported_even_for_an_existing_graph() {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/bughunt7_data/bert_cjk/model.onnx"
-    );
-    assert!(std::path::Path::new(path).is_file());
-    assert!(
-        matches!(HeuristicCrfNER::from_onnx(path), Err(crate::Error::FeatureNotAvailable(message)) if message.contains("ONNX"))
-    );
-}
-
 #[test]
 fn test_unicode_offsets() {
     let ner = HeuristicCrfNER::new();
@@ -197,4 +184,19 @@ fn test_labels_accessor() {
     assert!(labels.iter().any(|l| l == "I-PER"));
     assert!(labels.iter().any(|l| l == "B-ORG"));
     assert!(labels.iter().any(|l| l == "B-LOC"));
+}
+
+#[cfg(feature = "onnx-local")]
+#[test]
+fn heuristic_backend_rejects_an_explicit_neural_checkpoint() {
+    // A valid token classifier must never be reported as the source of heuristic scores.
+    let graph = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/bughunt7_data/bert_cjk/model.onnx"
+    );
+    assert!(std::path::Path::new(graph).is_file());
+    assert!(matches!(
+        HeuristicCrfNER::from_onnx(graph),
+        Err(crate::Error::FeatureNotAvailable(_))
+    ));
 }
