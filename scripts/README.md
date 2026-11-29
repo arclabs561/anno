@@ -45,6 +45,8 @@ The generator includes those same inputs in `docs/eval/figure-catalog.json` and 
 
 The MASSIVE studies illustrate the two steps. The source replays measure dictionary and neural suggestions on complete publisher splits. The figure generators turn the aggregate counts into portable charts. Use `anno viz list --dataset MASSIVE` to find the review-budget, routing and cross-language review comparisons. [Norwegian source replay](../docs/eval/norwegian-lowercase-places.md#reproduce-and-inspect) · [Danish and Swedish transfer test and offline commands](../docs/eval/nordic-place-review.md#reproduce-the-study-and-figure)
 
+For MIT Restaurant and ATIS, `qa/place_boundary_review.py` scores the original and expanded location queues against every held-out query. Its `figure` subcommand redraws the paired report from the checked-in aggregate. Use `anno viz render place-boundary-review-paired -o boundary.html` for the standalone comparison. [Complete replay and source scope](../docs/eval/place-boundary-review.md#reproduce-the-comparison)
+
 | View | Portable input | What the report shows |
 |---|---|---|
 | `paired` | `anno.paired/v1`, or two `anno eval --json` streams with `--against` | Exact matches gained, lost and retained on the same inputs, total suggestions, and measured calls or latency. |

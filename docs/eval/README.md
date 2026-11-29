@@ -4,7 +4,9 @@ Start with the study closest to the decision you are making. Each study names wh
 
 ## Decisions for Anno
 
-- **Keep the 50-unfamiliar-place quota out of the default review queue.** On the full Danish test it recovered five more unfamiliar places in 200 paid reviews, while losing six familiar matches on balance. The coverage census across all 52 MASSIVE locales shows where an exact training dictionary could reach fewer than two-thirds of the marked test places. [Held-out decision, figures and source scope](nordic-place-review.md)
+- **Reject joining NuNER locations across `i` or `in` in the review queue.** The change produced ten new suggestions across all 1,521 restaurant and 893 flight-query test rows. Zero matched a marked place at any rank. On MIT Restaurant, 620 of 812 marked locations still had no exact candidate. Generating complete location constraints is the engineering bottleneck there. [Decision, paired figure and source replay](place-boundary-review.md)
+
+- **Keep the 50-unfamiliar-place quota out of the default review queue.** It recovered five additional distinct unfamiliar spellings in each held-out language. At 200 reviews, total exact matches fell by one in Danish and four in Swedish. The coverage census across all 52 MASSIVE locales shows how much test vocabulary each training dictionary covers. [Held-out decision, figures and source scope](nordic-place-review.md)
 
 - **Keep whole-request dictionary skipping out of the default.** On 2,974 lowercase Norwegian assistant requests it saved 188 NuNER calls while dropping 11 previously detected places and two people. At a review budget near 200, the dictionary recovered 170 marked places, all with familiar spellings. Ranking NuNER recovered 162, including 25 with unseen spellings. [Workload, paired losses and full replay](norwegian-lowercase-places.md)
 

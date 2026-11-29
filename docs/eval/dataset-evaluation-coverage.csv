@@ -16,7 +16,8 @@ ARFFiction,fiction,No independent measurement,,,,,,,,,No indexed evaluation,,,,,
 ARRAU,mixed,No independent measurement,coref|bridging|discourse_deixis,train|dev|test,,,,,,,No indexed evaluation,,,,,,,,,,,,
 ARRAU3,mixed,No independent measurement,,,,,,,,,No indexed evaluation,,,,,,,,,,,,
 ASN,news,No independent measurement,,,,,,,,,No indexed evaluation,,,,,,,,,,,,
-ATISFlightBooking,travel,Tagged-token counts,,,,,,,,,No indexed evaluation,,,,,,,,,,,,
+ATISFlightBooking,travel,Tagged-token counts,,,place review,nuner,nuner,test,study or execution receipt,"Secondary test · JointSLU city, state and country name slots · stock confidence",Scored,893,query rows,"200 distinct spans reviewed at a cap of 200, 1552 marked slots across the complete test split",,exact marked slots in the paid queue,189,checksum-verified local test file,744bc272bce1c6a828df7b5580b47a4aee2ad2019e5d2376c348bea1c15f0d6e,2652fec57f932bec9f0bbaced072356975c4524d11ccf657624214fcff77fc5d,place-boundary-review.json,,secondary.paid.baseline
+ATISFlightBooking,travel,Tagged-token counts,,,place review,nuner,nuner,test,study or execution receipt,"Secondary test · JointSLU city, state and country name slots · stock confidence with joined spans",Scored,893,query rows,"200 distinct spans reviewed at a cap of 200, 1552 marked slots across the complete test split",,exact marked slots in the paid queue,189,checksum-verified local test file,744bc272bce1c6a828df7b5580b47a4aee2ad2019e5d2376c348bea1c15f0d6e,2652fec57f932bec9f0bbaced072356975c4524d11ccf657624214fcff77fc5d,place-boundary-review.json,,secondary.paid.candidate
 AerospaceNERDataset,aerospace,No independent measurement,,,,,,,,,No indexed evaluation,,,,,,,,,,,,
 AfriQA,wikipedia,Other corpus counts,qa,train|dev|test,,,,,,,No indexed evaluation,,,,,,,,,,,,
 AfriSenti,social_media,Other corpus counts,sentiment,train|validation|test,,,,,,,No indexed evaluation,,,,,,,,,,,,
@@ -661,7 +662,8 @@ MedievalCzechCharters,historical,No independent measurement,,,,,,,,,No indexed e
 MentionResolutionLLM,literature,Other corpus counts,coref,test,,,,,,,No indexed evaluation,,,,,,,,,,,,
 MewsliX,news,Other corpus counts,el|entity_linking|ned,test,,,,,,,No indexed evaluation,,,,,,,,,,,,
 MitMovie,entertainment,Tagged-token counts,ner|slot_filling,,,,,,,,No indexed evaluation,,,,,,,,,,,,
-MitRestaurant,restaurant,Tagged-token counts,ner|slot_filling,,,,,,,,No indexed evaluation,,,,,,,,,,,,
+MitRestaurant,restaurant,Tagged-token counts,ner|slot_filling,,place review,nuner,nuner,test,study or execution receipt,"Primary test · MIT SLS Location slots, including proximity phrases · stock confidence",Scored,1521,query rows,"200 distinct spans reviewed at a cap of 200, 812 marked slots across the complete test split",,exact marked slots in the paid queue,114,checksum-verified local test file,09809dd126a3781c4205d06e721752054e51a10b1c98f3495ef17cd723f25ce2,0a31216b0497976d04520eabd0fa6154a1a9629eb31ad61f686388369c3fd4c4,place-boundary-review.json,,confirmation.paid.baseline
+MitRestaurant,restaurant,Tagged-token counts,ner|slot_filling,,place review,nuner,nuner,test,study or execution receipt,"Primary test · MIT SLS Location slots, including proximity phrases · stock confidence with joined spans",Scored,1521,query rows,"200 distinct spans reviewed at a cap of 200, 812 marked slots across the complete test split",,exact marked slots in the paid queue,114,checksum-verified local test file,09809dd126a3781c4205d06e721752054e51a10b1c98f3495ef17cd723f25ce2,0a31216b0497976d04520eabd0fa6154a1a9629eb31ad61f686388369c3fd4c4,place-boundary-review.json,,confirmation.paid.candidate
 MixRED,mixed,Other corpus counts,,,,,,,,,No indexed evaluation,,,,,,,,,,,,
 MoriscoNER,Moroccan Darija in Latin script,Tagged-token counts,ner,test,,,,,,,No indexed evaluation,,,,,,,,,,,,
 MovieCoref,literature,Other corpus counts,coref,all,,,,,,,No indexed evaluation,,,,,,,,,,,,

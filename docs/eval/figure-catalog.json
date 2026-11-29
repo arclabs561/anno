@@ -216,7 +216,46 @@
       "coverage_action": "Inspect measured scope",
       "declared_tasks": [],
       "declared_splits": [],
-      "records": []
+      "records": [
+        {
+          "task": "place review",
+          "backend": "nuner",
+          "reported_backend": "nuner",
+          "split": "test",
+          "split_evidence": "study or execution receipt",
+          "scope": "Secondary test · JointSLU city, state and country name slots · stock confidence",
+          "status": "Scored",
+          "examples": 893,
+          "unit": "query rows",
+          "detail": "200 distinct spans reviewed at a cap of 200, 1552 marked slots across the complete test split",
+          "metric": "exact marked slots in the paid queue",
+          "metric_value": 189.0,
+          "read_source": "checksum-verified local test file",
+          "source_digest": "744bc272bce1c6a828df7b5580b47a4aee2ad2019e5d2376c348bea1c15f0d6e",
+          "panel_digest": "2652fec57f932bec9f0bbaced072356975c4524d11ccf657624214fcff77fc5d",
+          "source": "place-boundary-review.json",
+          "record": "secondary.paid.baseline"
+        },
+        {
+          "task": "place review",
+          "backend": "nuner",
+          "reported_backend": "nuner",
+          "split": "test",
+          "split_evidence": "study or execution receipt",
+          "scope": "Secondary test · JointSLU city, state and country name slots · stock confidence with joined spans",
+          "status": "Scored",
+          "examples": 893,
+          "unit": "query rows",
+          "detail": "200 distinct spans reviewed at a cap of 200, 1552 marked slots across the complete test split",
+          "metric": "exact marked slots in the paid queue",
+          "metric_value": 189.0,
+          "read_source": "checksum-verified local test file",
+          "source_digest": "744bc272bce1c6a828df7b5580b47a4aee2ad2019e5d2376c348bea1c15f0d6e",
+          "panel_digest": "2652fec57f932bec9f0bbaced072356975c4524d11ccf657624214fcff77fc5d",
+          "source": "place-boundary-review.json",
+          "record": "secondary.paid.candidate"
+        }
+      ]
     },
     {
       "id": "AerospaceNERDataset",
@@ -9931,7 +9970,46 @@
         "slot_filling"
       ],
       "declared_splits": [],
-      "records": []
+      "records": [
+        {
+          "task": "place review",
+          "backend": "nuner",
+          "reported_backend": "nuner",
+          "split": "test",
+          "split_evidence": "study or execution receipt",
+          "scope": "Primary test · MIT SLS Location slots, including proximity phrases · stock confidence",
+          "status": "Scored",
+          "examples": 1521,
+          "unit": "query rows",
+          "detail": "200 distinct spans reviewed at a cap of 200, 812 marked slots across the complete test split",
+          "metric": "exact marked slots in the paid queue",
+          "metric_value": 114.0,
+          "read_source": "checksum-verified local test file",
+          "source_digest": "09809dd126a3781c4205d06e721752054e51a10b1c98f3495ef17cd723f25ce2",
+          "panel_digest": "0a31216b0497976d04520eabd0fa6154a1a9629eb31ad61f686388369c3fd4c4",
+          "source": "place-boundary-review.json",
+          "record": "confirmation.paid.baseline"
+        },
+        {
+          "task": "place review",
+          "backend": "nuner",
+          "reported_backend": "nuner",
+          "split": "test",
+          "split_evidence": "study or execution receipt",
+          "scope": "Primary test · MIT SLS Location slots, including proximity phrases · stock confidence with joined spans",
+          "status": "Scored",
+          "examples": 1521,
+          "unit": "query rows",
+          "detail": "200 distinct spans reviewed at a cap of 200, 812 marked slots across the complete test split",
+          "metric": "exact marked slots in the paid queue",
+          "metric_value": 114.0,
+          "read_source": "checksum-verified local test file",
+          "source_digest": "09809dd126a3781c4205d06e721752054e51a10b1c98f3495ef17cd723f25ce2",
+          "panel_digest": "0a31216b0497976d04520eabd0fa6154a1a9629eb31ad61f686388369c3fd4c4",
+          "source": "place-boundary-review.json",
+          "record": "confirmation.paid.candidate"
+        }
+      ]
     },
     {
       "id": "MixRED",
@@ -15582,10 +15660,55 @@
       "guide": "docs/eval/nordic-place-review.md",
       "report": {
         "schema": "anno.paired/v1",
-        "title": "Which MASSIVE place matches change within 200 reviews?",
+        "title": "MASSIVE place matches within 200 reviews",
         "unit": "requests",
         "baseline": "NuNER by confidence",
-        "candidate": "Mix chosen on Norwegian validation · target 50 reviews of unfamiliar spellings",
+        "candidate": "Mix chosen on Norwegian validation · target 50 reviews for spellings absent from marked training places",
+        "overview": {
+          "title": "Held-out tests · 2,974 shared prompts",
+          "columns": [
+            "All marked places",
+            "Unfamiliar places"
+          ],
+          "rows": [
+            {
+              "label": "Danish",
+              "cells": [
+                {
+                  "cohorts": [
+                    "Danish · unfamiliar spellings",
+                    "Danish · familiar spellings"
+                  ],
+                  "reference": 282
+                },
+                {
+                  "cohorts": [
+                    "Danish · unfamiliar spellings"
+                  ],
+                  "reference": 73
+                }
+              ]
+            },
+            {
+              "label": "Swedish",
+              "cells": [
+                {
+                  "cohorts": [
+                    "Swedish · unfamiliar spellings",
+                    "Swedish · familiar spellings"
+                  ],
+                  "reference": 280
+                },
+                {
+                  "cohorts": [
+                    "Swedish · unfamiliar spellings"
+                  ],
+                  "reference": 83
+                }
+              ]
+            }
+          ]
+        },
         "rows": [
           {
             "label": "Danish · unfamiliar spellings",
@@ -16210,6 +16333,69 @@
         "schema": "anno.paired/v1",
         "title": "What did a fourth NuNER prompt change?",
         "unit": "sentences"
+      }
+    },
+    {
+      "id": "place-boundary-review-paired",
+      "datasets": [
+        "MitRestaurant",
+        "ATISFlightBooking",
+        "MASSIVE"
+      ],
+      "guide": "docs/eval/place-boundary-review.md",
+      "report": {
+        "baseline": "Stock NuNER locations",
+        "candidate": "Stock locations plus spans joined by i or in",
+        "rows": [
+          {
+            "baseline": {
+              "correct": 114,
+              "unmatched": 86
+            },
+            "candidate": {
+              "correct": 114,
+              "unmatched": 86
+            },
+            "gained": 0,
+            "label": "MIT Restaurant · English",
+            "lost": 0,
+            "observations": 1521,
+            "role": "Primary held-out queries · 0 of 6 new spans exact · 0 in 200 reviews · 5/812 marked slots contain the connective"
+          },
+          {
+            "baseline": {
+              "correct": 189,
+              "unmatched": 11
+            },
+            "candidate": {
+              "correct": 189,
+              "unmatched": 11
+            },
+            "gained": 0,
+            "label": "ATIS · English",
+            "lost": 0,
+            "observations": 893,
+            "role": "Secondary held-out queries · 0 of 4 new spans exact · 0 in 200 reviews · 0/1,552 marked slots contain the connective"
+          },
+          {
+            "baseline": {
+              "correct": 147,
+              "unmatched": 53
+            },
+            "candidate": {
+              "correct": 148,
+              "unmatched": 52
+            },
+            "gained": 1,
+            "label": "MASSIVE · Norwegian Bokmål",
+            "lost": 0,
+            "observations": 2033,
+            "role": "Rule discovery · 2 of 6 new spans exact · 1 in 200 reviews · 4/209 marked slots contain the connective"
+          }
+        ],
+        "schema": "anno.paired/v1",
+        "title": "Joining place names adds no exact matches on either test",
+        "unit": "requests"
       }
     },
     {

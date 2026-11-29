@@ -24,6 +24,9 @@ on:
       - scripts/qa/*nordic*.py
       - scripts/qa/*massive_place_familiarity*.py
       - scripts/qa/*place_review_mix*.py
+      - scripts/qa/*place_boundary*.py
+      - scripts/qa/*mit_restaurant_places*.py
+      - scripts/qa/*atis_boundary_source*.py
       - scripts/qa/*norwegian*.py
       - scripts/qa/*lowercase*.py
       - scripts/qa/confidence_replay.py
@@ -101,6 +104,9 @@ on:
       - scripts/qa/*nordic*.py
       - scripts/qa/*massive_place_familiarity*.py
       - scripts/qa/*place_review_mix*.py
+      - scripts/qa/*place_boundary*.py
+      - scripts/qa/*mit_restaurant_places*.py
+      - scripts/qa/*atis_boundary_source*.py
       - scripts/qa/*norwegian*.py
       - scripts/qa/*lowercase*.py
       - scripts/qa/confidence_replay.py
@@ -204,6 +210,11 @@ jobs:
           cmp "$RUNNER_TEMP/norwegian-routing-paired.json" docs/eval/norwegian-routing-paired.json
           python3 scripts/qa/nordic_place_review_figure.py --output "$RUNNER_TEMP/nordic-place-review-paired.json"
           cmp "$RUNNER_TEMP/nordic-place-review-paired.json" docs/eval/nordic-place-review-paired.json
+          python3 scripts/qa/place_boundary_review.py figure --input docs/eval/place-boundary-review.json --output "$RUNNER_TEMP/place-boundary-review-paired.json"
+          cmp "$RUNNER_TEMP/place-boundary-review-paired.json" docs/eval/place-boundary-review-paired.json
+          for pattern in 'test_place_boundary*.py' test_mit_restaurant_places.py test_atis_boundary_source.py; do
+            python3 -m unittest discover -s scripts/qa -p "$pattern"
+          done
           python3 -m unittest discover -s scripts/qa -p 'test_*nordic*.py'
           python3 -m unittest discover -s scripts/qa -p test_massive_place_familiarity.py
           python3 -m unittest discover -s scripts/qa -p 'test_*place_review_mix*.py'
@@ -255,6 +266,7 @@ jobs:
       - name: Discover recorded inputs and render a named study from the artifact
         run: |
           target=$(cargo metadata --locked --format-version=1 --no-deps | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+          echo "ANNO_FIGURE_CLI=$target/debug/anno" >> "$GITHUB_ENV"
           cd "$RUNNER_TEMP/dataset-figures"
           "$target/debug/anno" dataset evidence WikiGold --status scored --json > "$RUNNER_TEMP/scored.json"
           python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["matched_ids"] == 1 and d["datasets"][0]["records"]' "$RUNNER_TEMP/scored.json"
@@ -264,9 +276,13 @@ jobs:
           python3 -c 'import json,sys; studies=json.load(open(sys.argv[1])); assert {"norwegian-lowercase-tradeoff", "norwegian-routing-paired", "nordic-place-review-paired"} <= {s["id"] for s in studies}' "$RUNNER_TEMP/assistant-figures.json"
           "$target/debug/anno" viz render nordic-place-review-paired -o "$RUNNER_TEMP/nordic-paired.html"
           cmp "$RUNNER_TEMP/nordic-paired.html" nordic-place-review-paired.html
+          "$target/debug/anno" dataset evidence ATISFlightBooking --status scored --json > "$RUNNER_TEMP/atis-evidence.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["matched_ids"] == 1 and any(r["examples"] == 893 for r in d["datasets"][0]["records"])' "$RUNNER_TEMP/atis-evidence.json"
+          "$target/debug/anno" viz render place-boundary-review-paired -o "$RUNNER_TEMP/boundary-paired.html"
+          cmp "$RUNNER_TEMP/boundary-paired.html" place-boundary-review-paired.html
           cmp massive-place-familiarity.csv "$GITHUB_WORKSPACE/docs/eval/massive-place-familiarity.csv"
       - name: Read the native reports at phone and documentation widths
-        run: uv run --python 3.12 --with playwright==1.62.0 python scripts/qa/check_native_figure_layout.py "$RUNNER_TEMP/dataset-figures" --require-explorer
+        run: uv run --python 3.12 --with playwright==1.62.0 python scripts/qa/check_native_figure_layout.py "$RUNNER_TEMP/dataset-figures" --require-explorer --anno "$ANNO_FIGURE_CLI"
       - name: Save the rendered images and measurements
         if: ${{ !cancelled() && steps.figures.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

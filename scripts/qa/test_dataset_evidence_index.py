@@ -120,6 +120,81 @@ class MatrixReceiptsTest(unittest.TestCase):
     importlib.util.find_spec("matplotlib"), "explorer uses the figure generator"
 )
 class EvidenceIndexTest(unittest.TestCase):
+    def test_boundary_review_indexes_the_two_full_query_splits_and_the_actual_paid_queues(
+        self,
+    ):
+        from dataset_evidence_index import boundary_review_outcomes, receipt
+
+        study = receipt(EVAL, "place-boundary-review.json")
+        rows = list(boundary_review_outcomes(EVAL))
+        expected = {
+            "MitRestaurant": ("confirmation", 1521),
+            "ATISFlightBooking": ("secondary", 893),
+        }
+        self.assertCountEqual(
+            [(row["id"], row["record"]) for row in rows],
+            [
+                (ident, f"{key}.paid.{arm}")
+                for ident, (key, _) in expected.items()
+                for arm in ("baseline", "candidate")
+            ],
+        )
+        for row in rows:
+            key, count = expected[row["id"]]
+            panel = study[key]
+            arm = row["record"].split(".")[-1]
+            paid = panel["paid"][arm]
+            self.assertEqual(
+                (row["examples"], row["unit"], row["split"]), (count, "query rows", "test")
+            )
+            self.assertEqual(
+                (row["task"], row["reported_backend"]), ("place review", "nuner")
+            )
+            self.assertEqual(
+                (row["metric"], row["metric_value"]),
+                ("exact marked slots in the paid queue", paid["correct"]),
+            )
+            self.assertIn(
+                f"{paid['suggestions']} distinct spans reviewed", row["detail"]
+            )
+            self.assertIn(f"{panel['marked_places']} marked slots", row["detail"])
+            self.assertEqual(
+                row["source_digest"], panel["native_evidence"]["source"]["sha256"]
+            )
+
+    def test_boundary_review_rejects_partial_input_or_invented_yield(self):
+        from dataset_evidence_index import boundary_review_outcomes, receipt
+
+        name = "place-boundary-review.json"
+        for failure in (
+            "incomplete file",
+            "unverified URL",
+            "different stream",
+            "invented exact match",
+        ):
+            with self.subTest(failure=failure):
+                changed = receipt(EVAL, name)
+                panel = changed["confirmation"]
+                if failure == "incomplete file":
+                    panel["rows"] -= 1
+                    panel["native_evidence"]["source"]["rows"] = panel["rows"]
+                    panel["native_evidence"]["rows"] = panel["rows"]
+                elif failure == "unverified URL":
+                    panel["native_evidence"]["source"]["url"] = (
+                        "https://example.org/test"
+                    )
+                elif failure == "different stream":
+                    panel["native_evidence"]["ordered_output_sha256"] = "e" * 64
+                else:
+                    baseline = panel["paid"]["baseline"]
+                    baseline["correct"] += 1
+                    baseline["unmatched"] -= 1
+                with (
+                    patch("dataset_evidence_index.receipt", return_value=changed),
+                    self.assertRaises(ValueError),
+                ):
+                    list(boundary_review_outcomes(EVAL))
+
     def test_registry_addition_cannot_disappear_from_a_frozen_inventory(self):
         from dataset_evidence_index import assemble
 
