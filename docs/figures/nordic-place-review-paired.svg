@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="1226" viewBox="0 0 520 1226" role="img" aria-labelledby="paired-title paired-desc">
+<title id="paired-title">Which MASSIVE place matches change within 200 reviews?</title><desc id="paired-desc">Baseline NuNER by confidence compared with candidate Mix chosen on Norwegian validation · target 50 reviews of unfamiliar spellings on the same inputs. Total suggestions include exact and unmatched predictions. Danish · unfamiliar spellings. Parallel test · 73 marked place slots · 2,974 requests. +5 net exact matches · 21 → 26. Gained 5 · lost 0. Retained 21 of 21 baseline matches (100.0%). Change in total suggestions is +14 (36 to 50). Change in unmatched is +9 (15 to 24). Danish · familiar spellings. Parallel test · 209 marked place slots · 2,974 requests. −6 net exact matches · 141 → 135. Gained 16 · lost 22. Retained 119 of 141 baseline matches (84.4%). Change in total suggestions is −14 (164 to 150). Change in unmatched is −8 (23 to 15). Swedish · unfamiliar spellings. Parallel test · 83 marked place slots · 2,974 requests. +5 net exact matches · 23 → 28. Gained 5 · lost 0. Retained 23 of 23 baseline matches (100.0%). Change in total suggestions is +14 (36 to 50). Change in unmatched is +9 (13 to 22). Swedish · familiar spellings. Parallel test · 197 marked place slots · 2,974 requests. −9 net exact matches · 142 → 133. Gained 17 · lost 26. Retained 116 of 142 baseline matches (81.7%). Change in total suggestions is −14 (164 to 150). Change in unmatched is −5 (22 to 17). Norwegian · unfamiliar spellings. Quota selection · 50 marked place slots · 2,033 requests. 0 net exact matches · 29 → 29. Gained 0 · lost 0. Retained 29 of 29 baseline matches (100.0%). Change in total suggestions is −8 (58 to 50). Change in unmatched is −8 (29 to 21). Norwegian · familiar spellings. Quota selection · 159 marked place slots · 2,033 requests. +11 net exact matches · 118 → 129. Gained 17 · lost 6. Retained 112 of 118 baseline matches (94.9%). Change in total suggestions is +8 (142 to 150). Change in unmatched is −3 (24 to 21).</desc>
+<style>text{font-family:"DejaVu Sans",sans-serif;fill:#183541;font-size:17px}.heading{font-size:25px;font-weight:700}.cohort{font-size:20px;font-weight:700}.score{font-size:17px;font-weight:700;fill:#00675c}.measure{font-size:17px;font-weight:600}.tick,.scope{font-size:17px;fill:#415e66}</style>
+<rect width="100%" height="100%" fill="white"/><text x="18" y="32" class="heading">Which MASSIVE place matches</text>
+<text x="18" y="61" class="heading">change within 200 reviews?</text>
+<text x="18" y="90" class="scope">Baseline · NuNER by confidence → Candidate · Mix</text>
+<text x="18" y="110" class="scope">chosen on Norwegian validation · target 50 reviews</text>
+<text x="18" y="130" class="scope">of unfamiliar spellings</text>
+<text x="18" y="150" class="scope">Net exact matches · −11 to +11 · center is zero</text>
+<path d="M18 170H502" stroke="#bdcec9"/>
+<text x="18" y="195" class="cohort">Danish · unfamiliar spellings</text>
+<text x="18" y="219" class="scope">Parallel test · 73 marked place slots · 2,974</text>
+<text x="18" y="239" class="scope">requests</text>
+<path d="M390 256H494" stroke="#d2deda"/><path d="M442 246v20" stroke="#688079"/>
+<circle cx="465.64" cy="256" r="6" fill="#00675c" stroke="white" stroke-width="1.2"/>
+<text x="18" y="261" class="score">+5 net exact matches · 21 → 26</text>
+<text x="18" y="283" class="scope">Gained 5 · lost 0 · retained 21/21 (100.0%)</text>
+<text x="18" y="303" class="measure">Total suggestions</text>
+<text x="18" y="322" class="scope">36 → 50 (change +14)</text>
+<text x="267" y="303" class="measure">Unmatched</text>
+<text x="267" y="322" class="scope">15 → 24 (change +9)</text>
+<path d="M18 346H502" stroke="#bdcec9"/>
+<text x="18" y="371" class="cohort">Danish · familiar spellings</text>
+<text x="18" y="395" class="scope">Parallel test · 209 marked place slots · 2,974</text>
+<text x="18" y="415" class="scope">requests</text>
+<path d="M390 432H494" stroke="#d2deda"/><path d="M442 422v20" stroke="#688079"/>
+<circle cx="413.64" cy="432" r="6" fill="#00675c" stroke="white" stroke-width="1.2"/>
+<text x="18" y="437" class="score">−6 net exact matches · 141 → 135</text>
+<text x="18" y="459" class="scope">Gained 16 · lost 22 · retained 119/141 (84.4%)</text>
+<text x="18" y="479" class="measure">Total suggestions</text>
+<text x="18" y="498" class="scope">164 → 150 (change −14)</text>
+<text x="267" y="479" class="measure">Unmatched</text>
+<text x="267" y="498" class="scope">23 → 15 (change −8)</text>
+<path d="M18 522H502" stroke="#bdcec9"/>
+<text x="18" y="547" class="cohort">Swedish · unfamiliar spellings</text>
+<text x="18" y="571" class="scope">Parallel test · 83 marked place slots · 2,974</text>
+<text x="18" y="591" class="scope">requests</text>
+<path d="M390 608H494" stroke="#d2deda"/><path d="M442 598v20" stroke="#688079"/>
+<circle cx="465.64" cy="608" r="6" fill="#00675c" stroke="white" stroke-width="1.2"/>
+<text x="18" y="613" class="score">+5 net exact matches · 23 → 28</text>
+<text x="18" y="635" class="scope">Gained 5 · lost 0 · retained 23/23 (100.0%)</text>
+<text x="18" y="655" class="measure">Total suggestions</text>
+<text x="18" y="674" class="scope">36 → 50 (change +14)</text>
+<text x="267" y="655" class="measure">Unmatched</text>
+<text x="267" y="674" class="scope">13 → 22 (change +9)</text>
+<path d="M18 698H502" stroke="#bdcec9"/>
+<text x="18" y="723" class="cohort">Swedish · familiar spellings</text>
+<text x="18" y="747" class="scope">Parallel test · 197 marked place slots · 2,974</text>
+<text x="18" y="767" class="scope">requests</text>
+<path d="M390 784H494" stroke="#d2deda"/><path d="M442 774v20" stroke="#688079"/>
+<circle cx="399.45" cy="784" r="6" fill="#00675c" stroke="white" stroke-width="1.2"/>
+<text x="18" y="789" class="score">−9 net exact matches · 142 → 133</text>
+<text x="18" y="811" class="scope">Gained 17 · lost 26 · retained 116/142 (81.7%)</text>
+<text x="18" y="831" class="measure">Total suggestions</text>
+<text x="18" y="850" class="scope">164 → 150 (change −14)</text>
+<text x="267" y="831" class="measure">Unmatched</text>
+<text x="267" y="850" class="scope">22 → 17 (change −5)</text>
+<path d="M18 874H502" stroke="#bdcec9"/>
+<text x="18" y="899" class="cohort">Norwegian · unfamiliar spellings</text>
+<text x="18" y="923" class="scope">Quota selection · 50 marked place slots · 2,033</text>
+<text x="18" y="943" class="scope">requests</text>
+<path d="M390 960H494" stroke="#d2deda"/><path d="M442 950v20" stroke="#688079"/>
+<circle cx="442.00" cy="960" r="6" fill="#00675c" stroke="white" stroke-width="1.2"/>
+<text x="18" y="965" class="score">0 net exact matches · 29 → 29</text>
+<text x="18" y="987" class="scope">Gained 0 · lost 0 · retained 29/29 (100.0%)</text>
+<text x="18" y="1007" class="measure">Total suggestions</text>
+<text x="18" y="1026" class="scope">58 → 50 (change −8)</text>
+<text x="267" y="1007" class="measure">Unmatched</text>
+<text x="267" y="1026" class="scope">29 → 21 (change −8)</text>
+<path d="M18 1050H502" stroke="#bdcec9"/>
+<text x="18" y="1075" class="cohort">Norwegian · familiar spellings</text>
+<text x="18" y="1099" class="scope">Quota selection · 159 marked place slots · 2,033</text>
+<text x="18" y="1119" class="scope">requests</text>
+<path d="M390 1136H494" stroke="#d2deda"/><path d="M442 1126v20" stroke="#688079"/>
+<circle cx="494.00" cy="1136" r="6" fill="#00675c" stroke="white" stroke-width="1.2"/>
+<text x="18" y="1141" class="score">+11 net exact matches · 118 → 129</text>
+<text x="18" y="1163" class="scope">Gained 17 · lost 6 · retained 112/118 (94.9%)</text>
+<text x="18" y="1183" class="measure">Total suggestions</text>
+<text x="18" y="1202" class="scope">142 → 150 (change +8)</text>
+<text x="267" y="1183" class="measure">Unmatched</text>
+<text x="267" y="1202" class="scope">24 → 21 (change −3)</text>
+</svg>

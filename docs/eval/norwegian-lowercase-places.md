@@ -34,7 +34,7 @@ NorSynthClinical-PHI has only nine marked locations. NuNER found all nine in 100
 
 The two complete queues shared 150 exact place slots. Another 20 appeared only in the majority dictionary, 79 only in stock NuNER, and 31 in neither. Adding the 39 dictionary-only LOC suggestions to the whole neural queue would put 249 of 280 marked places within reach at 673 reviews. That is the upper bound for any ranking of these combined candidates on this test.
 
-**Next engineering test.** Keep neural predictions from the whole request when a familiar place is present. Test whether a 200-review queue can combine high-confidence unfamiliar locations with dictionary hits. Pin a new locale or held-out corpus before fitting the ranking rule and count both exact person conflicts and unfamiliar-place recovery. The present Norwegian test has already informed that design.
+**Follow-up on review ranking.** The next study kept neural predictions from every request, used Norwegian validation to select a mixed queue and froze its choice before scoring Danish and Swedish. It compares 200 paid reviews per language and identifies which unfamiliar names were missing from the model’s candidate list. [Nordic results, full-release spelling coverage and paired figure](nordic-place-review.md)
 
 ## Comparison fixed before candidate test inference
 

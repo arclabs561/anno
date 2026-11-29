@@ -186,6 +186,7 @@ def render(directory, config, anno):
         ("plot_wnut_native.py", EVAL / "wnut-native-comparison.json", directory),
         ("plot_histnero_person_errors.py", EVAL / "histnero-ner-scoring.json", directory),
         ("plot_norwegian_review_transfer.py", EVAL / "norwegian-review-transfer.json", directory),
+        ("plot_massive_place_familiarity.py", EVAL / "massive-place-familiarity.csv", directory),
         ("plot_nuner_routing.py", EVAL / "nuner-fallback-routing.json", directory),
         ("plot_s3_source_evidence.py", EVAL / "s3-source-coverage.json", directory),
         (
@@ -316,10 +317,11 @@ def main():
             artifacts = {p for p in results if p.parent == directory}
             artifacts.update(p.with_suffix(".svg") for p in pngs)
             artifacts.update(p.with_suffix(".json") for p in native_svgs)
+            artifacts.add(directory / "massive-place-familiarity.csv")
             for path in sorted(artifacts):
                 publish(path, output / path.name)
             print(
-                f"Wrote {len(pngs)} PNG/SVG pairs, {len(native_svgs)} native inputs and HTML reports, the dataset explorer, CLI catalog and {len(SUMMARIES)} CSVs to {output}"
+                f"Wrote {len(pngs)} PNG/SVG pairs, {len(native_svgs)} native inputs and HTML reports, the dataset explorer, CLI catalog, {len(SUMMARIES)} derived CSVs and the MASSIVE spelling census to {output}"
             )
             if not (args.update or args.check):
                 return
