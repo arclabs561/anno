@@ -28,7 +28,7 @@ When preparing a checkpoint inside this checkout, use the ignored top-level `mod
 | Request | Selection when you omit `--model` |
 |---|---|
 | `anno extract` with ordinary text or an output filter such as `--types PER` | Uses the Stacked backend. Compiled features and available weights determine which layers run. |
-| `anno extract --extract-types 'musician,instrument'` | Tries prepared Otter Cross, configured GLiNEREL, then prepared Otter Bi. Next it tries native GLiNER when the build and download settings allow it. If none can run, the command explains how to prepare a schema-capable model. |
+| `anno extract --extract-types 'musician,instrument'` | Tries prepared Otter Cross, configured GLiNEREL, then prepared Otter Bi. With `gliner2-fastino`, a prepared local GLiNER2.5 checkpoint is the next candidate. Then it tries native GLiNER when the build and download settings allow it. If none can run, the command explains how to prepare a schema-capable model. |
 | `anno extract --extract-relations` | Prefers configured GLiNEREL or a prepared joint GLiNER-RelEx export. Otherwise uses the normal extraction and relation fallback. JSON output identifies the selected model and relation producer. |
 | `anno privacy --types CONTACT` | Uses a prepared GLiNER2-PII with local contact rules. A build or installation without that checkpoint uses the local rules. This route does no model downloads. [Contact masking results](models/gliner2-pii.md) |
 

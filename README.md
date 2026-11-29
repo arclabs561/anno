@@ -4,7 +4,54 @@ Anno finds named entities in text, links mentions, and extracts relations.
 Use the Rust library in an application or the `anno` command on a directory
 of documents. Each mention points back to the words in its source.
 
-[Rust](#find-mentions-in-rust) · [CLI](#extract-a-directory) · [Python](#compare-two-notices-in-python) · [Models](#choose-what-to-extract) · [API](https://docs.rs/anno)
+[CLI](#extract-a-directory) · [Rust](#find-mentions-in-rust) · [Python](#compare-two-notices-in-python) · [Models](#choose-what-to-extract) · [API](https://docs.rs/anno)
+
+## Extract a directory
+
+Who attended Babbage’s meetings in Turin and later appeared in his account of
+Lovelace’s translation? Build a person index over two excerpts from chapter VIII
+of Charles Babbage’s *Passages from the Life of a Philosopher* (1864). The
+excerpts use the public-domain English text with line wraps joined and the
+footnote marker omitted. [Source transcription](https://github.com/GITenberg/Passages-from-the-Life-of-a-Philosopher_57532/blob/a311ed9b4f4c17563b77751c5900403031e1d2eb/57532-0.txt#L4679-L4896) ·
+[Inspect the inputs](docs/examples/computing-history/babbage)
+
+From the repository root, install the checkout CLI and download the pinned
+GLiNER2.5 checkpoint with the Hugging Face CLI (`hf`). The FP32 encoder is
+about 1 GiB. Once the weights are on disk, extraction runs locally.
+
+```sh
+cargo install --locked --path crates/anno-cli --features gliner2-fastino
+export GLINER25_MODEL_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/anno/gliner25-3de2c11"
+hf download jugaadsrl/gliner2.5-multi-v1-onnx \
+  --revision 3de2c11f55853b7919f985a59bfc8df27b5ec991 \
+  --include 'fp32_25/*' --local-dir "$GLINER25_MODEL_DIR"
+anno batch --model gliner25 --dir docs/examples/computing-history/babbage \
+  --format jsonl > mentions.jsonl
+```
+
+Find person names that occur in both files and print the source range for
+each mention:
+
+```sh
+jq -sr '
+  [.[] | .id as $doc | .entities[] | select(.type == "PER")
+   | {name: .text, doc: $doc, start, end}]
+  | group_by(.name)[] | select((map(.doc) | unique | length) > 1)
+  | .[] | [.name, .doc, .start, .end] | @tsv
+' mentions.jsonl
+```
+
+| Name | Excerpt | Start | End |
+| --- | --- | ---: | ---: |
+| Menabrea | translation | 185 | 193 |
+| Menabrea | translation | 434 | 442 |
+| Menabrea | turin | 204 | 212 |
+
+The Turin passage lists Menabrea among Babbage’s guests. The translation
+passage identifies him as the author of the memoir Lovelace translated.
+The query groups exact spellings. In the translation passage the model also
+returns *Countess of Lovelace* and *Lovelace* as separate mentions.
+[Export the passages and spans for review](docs/EXTRACTION_WORKFLOWS.md#saving-and-converting-annotations)
 
 ## Find mentions in Rust
 
@@ -32,38 +79,6 @@ IBM [ORG] 22..25
 Count from zero: the letters in `IBM` occupy positions 22, 23, and 24.
 The range ends just before the period. Anno counts Unicode scalar values.
 [Using these ranges in Rust](docs/CONTRACT.md#source-text-and-offsets)
-
-## Extract a directory
-
-Lynn Conway co-wrote a textbook on chip design. Years later, she used her
-website to share other trans women’s stories. Which notes in a computing
-history collection mention her? From the root of this checkout, build an
-index of names across three short catalog notes.
-
-```sh
-cargo install --locked --path crates/anno-cli \
-  --no-default-features --features extractor-readability
-anno batch --dir docs/examples/computing-history --model heuristic --format jsonl |
-  jq -r '.id as $doc | .entities[] | select(.type == "PER") |
-         [$doc, .text, .start, .end] | @tsv'
-```
-
-| Document | Person | Character range |
-| --- | --- | --- |
-| `archives/trans-history` | Lynn Conway | `0..11` |
-| `books/chip-design` | Lynn Conway | `0..11` |
-| `books/chip-design` | Carver Mead | `16..27` |
-| `processors/arm` | Sophie Wilson | `0..13` |
-| `processors/arm` | Steve Furber | `18..30` |
-
-The sample notes draw on [Conway’s own collection](https://ai.eecs.umich.edu/people/conway/TSsuccesses/TSsuccesses.html)
-and the Computer History Museum’s accounts of [the textbook](https://www.computerhistory.org/revolution/digital-logic/12/287/1613)
-and [the first ARM processor](https://computerhistory.org/profile/sophie-wilson/).
-
-For your own archive, pass `--dir notes --output results` to save one
-annotation file per document. A source at `notes/letters/bio.txt` becomes
-`results/letters/bio.json`. The published 0.15 CLI scans only the top level.
-[Batch processing](docs/QUICKSTART.md#cli-batch-processing)
 
 ## Choose what to extract
 

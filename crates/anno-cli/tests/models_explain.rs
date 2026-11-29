@@ -12,6 +12,7 @@ fn command(root: &Path, args: &[&str]) -> Command {
         .env("ANNO_NO_DOWNLOADS", "1")
         .env("HF_HUB_OFFLINE", "1")
         .env_remove("GLINER_MODEL_DIR")
+        .env_remove("GLINER25_MODEL_DIR")
         .env("ANNO_GLINEREL_MODEL_DIR", root.join("glinerel"))
         .env("ANNO_GLINEREL_PYTHON", root.join("missing-python"))
         .env("OTTER_CROSS_MODEL_DIR", root.join("otter-cross"))

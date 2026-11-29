@@ -16,6 +16,10 @@ pub(super) fn extract_candidates(custom_schema: bool, relations: bool) -> Vec<Mo
             candidates.push(Glinerel72m);
         }
         candidates.push(OtterBi);
+        #[cfg(feature = "gliner2-fastino")]
+        if !relations {
+            candidates.push(Gliner25);
+        }
         #[cfg(feature = "onnx-local")]
         candidates.push(Gliner);
         #[cfg(feature = "candle")]
