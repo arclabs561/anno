@@ -5,18 +5,18 @@ const log = "From the landing field at Saltglass Reach you can usually see two o
 const dispatch = 'Iona Vale brought the Kestrel into Low Bell for the Brackwater Packet Company. The passenger and his crate stayed aboard.';
 let arrivalCopy = dispatch;
 const landing = [
-  'At Saltglass Reach you can see two moons from the landing field. For the third, stand on the white mark beside the mail shed. Captain Vale touches it up every spring.',
-  'The Kestrel brought the new tide tables in this morning. According to the tables, the mail road stayed dry until noon. The passenger who walked in at eleven has left his socks on the radio.'
+  'Saltglass Reach grew up around a tide station on the Low Bell mail run. There is little deep water on this side of the flats, and the packet company pays the station keeper more for a morning sounding than the observatory pays her for a week of watching the moons. You can see all three from the mail shed if you stand on the white mark Captain Vale painted on the step.',
+  'The Kestrel is in with the new tide tables. They give the mail road another hour. A passenger is drying his socks on the harbor radio.'
 ];
 const catalog = {
-  vessels: ['Vessel register', 6, 'A brass index of hulls licensed at Low Bell. The clerk has filed the Kestrel under K, despite three requests from the captain to file her under “boats that float.”'],
-  neural:['Survey receiver',9,'Tune the receiver to the kinds of names you want to find. Its GLiNER-small-v2 cartridge runs locally on the survey bench.'],
-  tide:['Tide comparator',5,'Two recording heads read the same dispatch. A split line on the tape tells the clerk where to check a name by hand.'],
-  pilot: ['Harbor pilot', 7, 'Splices the port index and stamp reader into the CRF feed. A registered name gets first claim on its span.'],
-  crf: ['CRF reader', 2, 'Reads a name by its neighbors. Uses Anno’s hand-tuned sequence rules. Try moving the same signature between two sentences.'],
-  registry: ['Port gazetteer', 0, 'A drum index of local names. The clerk cut a second groove for Vale under her surname.'],
-  heuristic: ['Heuristic reader', 1, 'Picks names from capitals and nearby words. The carbon-copy test drops the case from an incoming wire.'],
-  patterns: ['Pattern reader', 4, 'Finds dates and contact marks in the mail. Pull the privacy shutter to see what survives on a public copy.']
+  vessels: ['Vessel register', 6, 'The brass roll carries the names of hulls licensed at Low Bell. Once it is seated in the reader, the clerk can enter the Kestrel as a vessel on an incoming slip. A visiting ship has to wait until someone cuts a groove for her.'],
+  neural:['Survey receiver',9,'Survey crews take this set to ports that have never filed a register. The operator supplies the kinds of names to listen for. The first sounding brings the GLiNER-small-v2 cartridge aboard. After that the ship does its own listening.'],
+  tide:['Tide comparator',5,'Two recording heads take the same wire. Where their readings differ the machine divides the tape, leaving the clerk two entries to settle by hand. Both heads can agree on a bad reading.'],
+  pilot: ['Harbor pilot', 7, 'A common fitting on the Low Bell packets. The pilot consults the port index before taking a reading from the context drum. It can settle a familiar signature even when the rest of the wire is garbled.'],
+  crf: ['CRF reader', 2, 'This early context drum works from a set of hand-cut rules. A word on either side of a signature can change the reading. Clerks keep the surrounding sentence on file for just this reason.'],
+  registry: ['Port gazetteer', 0, 'The drum has a groove for every name on the port list. Captain Vale acquired a second groove under her surname after the packet office tired of sending her mail back unsigned.'],
+  heuristic: ['Heuristic reader', 1, 'A cheap mail-room set that takes its bearings from capitals and nearby words. It gives a fair account of a typed wire. The old relay at Low Bell sends everything in lower case.'],
+  patterns: ['Pattern reader', 4, 'The mail office uses this fitting to pick dates and addresses out of incoming wires. A shutter blanks the marked passages when the clerk makes a copy for the public board.']
 };
 const readers = ['pilot','crf','registry','heuristic','patterns'];
 const benchCards = {
@@ -207,7 +207,7 @@ function showAnalysis(result,text,report){
 function arrivalSlip(entities){
   const sheet=el('section',undefined,'ledger-sheet');
   const header=el('div',undefined,'slip-head');
-  const name=arrivalCopy===dispatch?'West berth · arrivals':'West berth · clerk’s copy';
+  const name=arrivalCopy===dispatch?'West berth · arrivals':'West berth · clerk’s\u00a0copy';
   const edit=action('Amend slip',()=>{
     const form=el('form',undefined,'slip-edit');
     const label=el('label','Clerk’s copy · this visit');label.htmlFor='arrival-copy';
@@ -229,7 +229,7 @@ function arrivalSlip(entities){
     }
     reading.hidden=true;edit.hidden=true;sheet.append(form);input.focus();
   });
-  edit.id='amend-slip';edit.disabled=!ready;
+  edit.id='amend-slip';edit.setAttribute('aria-label','Amend slip');edit.disabled=!ready;
   const reading=annotated(arrivalCopy,entities,true,true);
   header.append(el('strong',name,'bench-label'),edit);sheet.append(header,reading);
   return sheet;
@@ -262,9 +262,9 @@ function draw(rerun=false) {
   const formatLabel = {brat:'Download .ann',conll:'Download BIO'};
   $('#export').textContent=screen==='board'?(state.receipt?'Export receipt':'Export dispatch'):(screen==='lab' && formatLabel[experiment])||'Export log';
   if(screen==='log'){
-    content.append(el('p',landing[0]),el('p',state.mission==='delivered'
+    content.append(el('p',landing[0],'port-prose'),el('p',state.mission==='delivered'
       ? 'There is a pale rectangle on the radio where the passenger dried his socks. Low Bell has wired to say the Kestrel made the crossing. Someone has pencilled a small tick beside the west channel in the tide book.'
-      : landing[1]));
+      : landing[1],'port-prose'));
   }
   if(screen==='ledger'){
     const entities=ready?read(arrivalCopy,'pilot',state.vessels):[];
