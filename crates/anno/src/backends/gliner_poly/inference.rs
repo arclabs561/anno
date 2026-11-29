@@ -108,12 +108,14 @@ impl GLiNERPoly {
         use crate::backends::hf_loader::{create_onnx_session, OnnxSessionConfig};
 
         let receipt = Export::read(dir)?;
-        let model_path = dir.join("model.onnx");
+        let is_quantized = receipt.as_ref().is_some_and(|export| export.quantized);
+        let (model_file, label_file) = Export::graphs(is_quantized);
+        let model_path = dir.join(model_file);
         let tokenizer_path = dir.join("tokenizer.json");
 
         if !model_path.exists() {
             return Err(Error::Retrieval(format!(
-                "model.onnx not found in {}",
+                "{model_file} not found in {}",
                 dir.display()
             )));
         }
@@ -142,7 +144,7 @@ impl GLiNERPoly {
         }
         let label_encoder = if split {
             Some(Mutex::new(create_onnx_session(
-                &dir.join("label_encoder.onnx"),
+                &dir.join(label_file),
                 options(),
             )?))
         } else {
@@ -155,10 +157,6 @@ impl GLiNERPoly {
         // Load label tokenizer from gliner_config.json -> labels_encoder field.
         let configured_encoder = Self::configured_label_encoder(&dir.join("gliner_config.json"))?;
         let label_tokenizer = Self::load_label_tokenizer(dir, configured_encoder.as_deref())?;
-
-        let is_quantized = model_path
-            .file_name()
-            .is_some_and(|n| n.to_string_lossy().contains("quantized"));
 
         log::info!(
             "[GLiNERPoly] Loaded from {} (quantized={})",
