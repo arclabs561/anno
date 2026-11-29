@@ -198,7 +198,11 @@ word, including punctuation. Offsets count Unicode characters in the original
 text. Long inputs use complete-word windows, and a BIO span can cross a window
 boundary. A single word that exceeds the model window produces an error.
 The policy appears in the model version in extraction JSON provenance.
-The default is `native`.
+The default is `native`. When a BIO run covers only part of a tokenizer word,
+this policy can extend it across adjacent alphanumeric pieces with the same
+word ID. If several runs produce the same start, end and type, the reader
+returns one entity with the strongest confidence among them. Pieces that
+support different types can still yield competing candidates on the same span.
 
 Rust callers can select the policy per instance using
 `BertNEROnnx::with_config(path, config)?.with_aggregation(BertAggregation::FirstWhitespace)`.
