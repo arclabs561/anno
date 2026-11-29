@@ -118,6 +118,22 @@ def check_contact_rules(cli, env):
             raise ValueError(f"Unexpected CONTACT-only redaction for {selector}")
 
 
+def check_mixed_privacy(cli, env):
+    text = "Marie Curie worked in Paris. 1990-05-04. ada@example.org."
+    types = ["--types", "PERSON,DOB,CONTACT"]
+    plan = json.loads(subprocess.check_output(
+        [cli.resolve(), "models", "explain", "privacy", *types, "--json"], env=env, text=True, timeout=30))
+    if plan["planned_first_attempt"] != "bert-onnx":
+        raise ValueError(f"Unexpected automatic mixed privacy preflight: {plan}")
+    expected = "[PERSON_1] worked in Paris. [DOB_1]. [CONTACT_1].\n"
+    for categories in ([], types):
+        redacted = subprocess.check_output(
+            [cli.resolve(), "privacy", "--action", "redact", *categories, "--text", text],
+            env=env, text=True, timeout=180)
+        if redacted != expected:
+            raise ValueError(f"Unexpected automatic BERT and rules redaction for {categories}")
+
+
 def source_spans(record, text):
     spans = []
     for entity in record["entities"]:
@@ -190,6 +206,8 @@ def main():
             case = cases[0]
             automatic_model = "bert-onnx" if bert else "nuner"
             check_plain_route(args.cli, case, env, automatic_model)
+            if bert:
+                check_mixed_privacy(args.cli, env)
             record = extract_with_explained_stack(
                 args.cli, case["text"], env, [layer for layer, _ in rows[0]["layers"]])
             runtime = record["provenance"]["runtime_model"]
@@ -217,6 +235,8 @@ def main():
             report["runs"][name] = {"layers": rows, "fallback_layers": fallback_rows,
                                    "cli_runtime": runtime, "cli_spans": spans}
         report["runs"][name]["automatic_model"] = automatic_model
+        if bert:
+            report["runs"][name]["mixed_privacy_redaction_cases"] = 2
     args.receipt.write_text(json.dumps(report, indent=2) + "\n")
 
 

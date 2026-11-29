@@ -46,6 +46,9 @@ fn auto_preserves_command_and_profile_sources_while_using_the_automatic_plan() {
         vec!["extract", "--extract-types", "musician,instrument"],
         vec!["extract", "--extract-relations"],
         vec!["privacy", "--types", "CONTACT"],
+        vec!["privacy", "--types", "CONTACT,ID_NUMBER"],
+        vec!["privacy", "--types", "PERSON,CONTACT"],
+        vec!["privacy"],
     ] {
         let mut args = vec!["models", "explain", "--json"];
         args.extend(operation);
@@ -362,6 +365,64 @@ fn local_gliner_directory_routes_schema_requests_independently_of_the_stock_stac
         .unwrap();
     assert_eq!(layer["eligible"], false);
     assert!(layer.get("checkpoint_override").is_none());
+}
+
+#[test]
+fn automatic_privacy_requires_trained_person_detection_and_preserves_structured_masks() {
+    let dir = tempdir().unwrap();
+    let text = "Marie Curie. 1990-05-04. 10 Main Street. ada@example.org. 123-45-6789.";
+    let target = dir.path().join("redacted");
+    fs::write(&target, "previous output").unwrap();
+    for types in [None, Some("person"), Some("CONTACT,PERSON")] {
+        let mut operation = vec!["privacy"];
+        if let Some(types) = types {
+            operation.extend(["--types", types]);
+        }
+        let args = ["models", "explain", "--json"];
+        let mut explanation = args.to_vec();
+        explanation.extend(&operation);
+        let mut explain = command(dir.path(), &explanation);
+        let mut redact = command(dir.path(), &operation);
+        for cmd in [&mut explain, &mut redact] {
+            cmd.env("BERT_ONNX_MODEL_PATH", dir.path().join("missing-bert"))
+                .env("NUNER_MODEL_PATH", dir.path().join("missing-nuner"))
+                .env("GLINER_POLY_MODEL_PATH", dir.path().join("missing-poly"));
+        }
+        assert!(read_plan(&mut explain)["planned_first_attempt"].is_null());
+        let result = redact
+            .args(["--text", text, "--action", "redact", "--output"])
+            .arg(&target)
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("requires a trained neural model"));
+        assert_eq!(fs::read_to_string(&target).unwrap(), "previous output");
+    }
+    let categories = "dob,ADDRESS,CONTACT,ID_NUMBER";
+    let planned = plan(
+        dir.path(),
+        &[
+            "models", "explain", "privacy", "--types", categories, "--json",
+        ],
+    );
+    assert_eq!(planned["planned_first_attempt"], "pattern");
+    let result = command(
+        dir.path(),
+        &[
+            "privacy", "--types", categories, "--action", "redact", "--text", text,
+        ],
+    )
+    .output()
+    .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(result.stdout).unwrap().trim_end(),
+        "Marie Curie. [DOB_1]. [ADDRESS_1]. [CONTACT_1]. [ID_NUMBER_1]."
+    );
 }
 
 #[test]

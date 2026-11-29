@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use super::super::output::color;
 use super::super::parser::ModelBackend;
+use super::model_routing::{privacy_route, PrivacyRoute};
 use anno::pii::{
     classify_entity as classify_pii, scan_patterns as scan_structured_pii, PiiEntity as PIIEntity,
     PiiReport as PIIReport,
@@ -42,8 +43,8 @@ pub struct PrivacyArgs {
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
-    /// Model backend. Defaults to stacked, or prepared GLiNER2-PII plus
-    /// local contact rules for an explicit CONTACT-only request.
+    /// Entity model. Automatic PERSON and all-category requests require trained NER.
+    /// Structured-only requests use local rules. CONTACT alone adds a prepared PII model.
     #[arg(short, long)]
     pub model: Option<ModelBackend>,
 
@@ -93,33 +94,31 @@ pub fn run(args: PrivacyArgs) -> Result<(), String> {
         return Err("No input provided. Use --input or --text".into());
     };
 
-    let pii_entities = if super::model_routing::automatic_contact_rules(args.model, &args.types) {
-        default_contacts(&text, args.quiet)?
-    } else {
-        let model = super::model_routing::specific_backend(args.model)
-            .unwrap_or_default()
-            .create_model()?;
-        let entities = model
-            .extract_entities(&text, None)
-            .map_err(|e| format!("Extraction failed: {e}"))?;
-        let mut pii = scan_structured_pii(&text);
-        for entity in entities.iter().filter_map(classify_pii) {
-            if !pii
-                .iter()
-                .any(|existing| existing.start <= entity.start && existing.end >= entity.end)
-            {
-                pii.push(entity);
+    let route = privacy_route(args.model, &args.types);
+    let pii_entities = match route {
+        PrivacyRoute::Contacts => default_contacts(&text, args.quiet)?,
+        _ => {
+            let mut pii = scan_structured_pii(&text);
+            // General NER checkpoints such as BERT have no DATE label. Keep the
+            // regex date and contact detectors in automatic multi-category runs.
+            if !matches!(route, PrivacyRoute::Entities(Some(_))) {
+                add_model_detections(&text, &anno::RegexNER::new(), &mut pii)?;
             }
+            if let PrivacyRoute::Entities(requested) = route {
+                let (_, model) =
+                    super::extract::load_general_model(requested.unwrap_or(ModelBackend::Auto))?;
+                add_model_detections(&text, model.as_ref(), &mut pii)?;
+            }
+            pii.sort_by_key(|entity| entity.start);
+            pii.retain(|entity| {
+                args.types.is_empty()
+                    || args
+                        .types
+                        .iter()
+                        .any(|t| t.eq_ignore_ascii_case(&entity.pii_type))
+            });
+            pii
         }
-        pii.sort_by_key(|entity| entity.start);
-        pii.retain(|entity| {
-            args.types.is_empty()
-                || args
-                    .types
-                    .iter()
-                    .any(|t| t.eq_ignore_ascii_case(&entity.pii_type))
-        });
-        pii
     };
 
     // Generate report
@@ -270,6 +269,25 @@ fn write_pii_map(mut file: fs::File, content: &str) -> std::io::Result<()> {
     }
     file.set_len(0)?;
     file.write_all(content.as_bytes())
+}
+
+fn add_model_detections(
+    text: &str,
+    model: &dyn Model,
+    pii: &mut Vec<PIIEntity>,
+) -> Result<(), String> {
+    let entities = model
+        .extract_entities(text, None)
+        .map_err(|e| format!("Extraction failed: {e}"))?;
+    for entity in entities.iter().filter_map(classify_pii) {
+        if !pii
+            .iter()
+            .any(|existing| existing.start <= entity.start && existing.end >= entity.end)
+        {
+            pii.push(entity);
+        }
+    }
+    Ok(())
 }
 
 /// Contact-only defaults combine local rule protections with any prepared

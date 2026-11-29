@@ -2,7 +2,7 @@
 #[cfg(feature = "onnx-local")]
 use crate::cli::commands::model_routing::stacked_layer_preflight;
 use crate::cli::commands::model_routing::{
-    automatic_contact_rules, extract_candidates, preflight, specific_backend, Preflight,
+    extract_candidates, preflight, privacy_route, specific_backend, Preflight, PrivacyRoute,
 };
 use crate::cli::parser::ModelBackend;
 use clap::{Args, Subcommand};
@@ -127,37 +127,53 @@ fn plan(args: &ExplainArgs) -> Plan {
                     .collect::<Vec<_>>(),
             )
         }
-        Operation::Privacy { model, types } if automatic_contact_rules(*model, types) => {
-            #[cfg(feature = "gliner2-fastino")]
-            let pii = preflight(ModelBackend::Gliner2Pii, false, false);
-            #[cfg(not(feature = "gliner2-fastino"))]
-            let pii = Preflight {
-                checkpoint_override: None,
-                model: "gliner2-pii",
-                eligible: false,
-                local_assets: "not_checked",
-                reason: "The gliner2-fastino Cargo feature is disabled.",
-            };
-            let rules = Preflight {
-                checkpoint_override: None,
-                model: "contact-rules",
-                eligible: true,
-                local_assets: "built_in",
-                reason:
-                    "Structured and regex contact rules run on every automatic CONTACT request.",
-            };
-            notes.push("Prepared PII predictions supplement the contact rules. A model load or inference failure leaves the rules available.");
-            ("privacy", None, vec![pii, rules])
-        }
-        Operation::Privacy { model, .. } => {
-            let model = specific_backend(*model);
-            notes.push("Structured privacy rules also run. The requested categories filter the resulting PII spans.");
-            (
-                "privacy",
-                model,
-                vec![preflight(model.unwrap_or_default(), model.is_some(), false)],
-            )
-        }
+        Operation::Privacy { model, types } => match privacy_route(*model, types) {
+            PrivacyRoute::Contacts => {
+                #[cfg(feature = "gliner2-fastino")]
+                let pii = preflight(ModelBackend::Gliner2Pii, false, false);
+                #[cfg(not(feature = "gliner2-fastino"))]
+                let pii = Preflight {
+                    checkpoint_override: None,
+                    model: "gliner2-pii",
+                    eligible: false,
+                    local_assets: "not_checked",
+                    reason: "The gliner2-fastino Cargo feature is disabled.",
+                };
+                let rules = Preflight {
+                    checkpoint_override: None,
+                    model: "contact-rules",
+                    eligible: true,
+                    local_assets: "built_in",
+                    reason:
+                        "Structured and regex contact rules run on every automatic CONTACT request.",
+                };
+                notes.push("Prepared PII predictions supplement the contact rules. A model load or inference failure leaves the rules available.");
+                ("privacy", None, vec![pii, rules])
+            }
+            PrivacyRoute::Structured => {
+                notes.push("Structured PII scanning and regex extraction run locally for these categories.");
+                (
+                    "privacy",
+                    None,
+                    vec![preflight(ModelBackend::Pattern, false, false)],
+                )
+            }
+            PrivacyRoute::Entities(model) => {
+                notes.push("The selected categories filter the resulting PII spans. Structured PII scanning also runs.");
+                if model.is_none() {
+                    notes.push("Person detection uses the trained NER selection for ordinary text. Local rules retain structured PII such as dates and contact details.");
+                }
+                let choices = model.map_or_else(|| extract_candidates(false, false), |m| vec![m]);
+                (
+                    "privacy",
+                    model,
+                    choices
+                        .into_iter()
+                        .map(|m| preflight(m, model.is_some(), false))
+                        .collect(),
+                )
+            }
+        },
     };
     let planned = if let Some(model) = requested {
         notes.push("An explicit model is attempted directly, including when its local files are missing. Startup errors propagate to the caller.");
@@ -170,7 +186,7 @@ fn plan(args: &ExplainArgs) -> Plan {
             .push("Automatic selection tries the next eligible candidate if initialization fails.");
     }
     if planned.is_none() {
-        notes.push("No eligible schema-capable default was found. Prepare a checkpoint with 'anno models checkpoints'.");
+        notes.push("No eligible trained model was found. Prepare a checkpoint with 'anno models checkpoints'.");
     }
     let mut stacked_layers = Vec::new();
     if candidates

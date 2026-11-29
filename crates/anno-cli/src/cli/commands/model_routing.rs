@@ -39,12 +39,22 @@ pub(super) fn extract_candidates(_custom_schema: bool, relations: bool) -> Vec<M
     candidates
 }
 
-pub(super) fn automatic_contact_rules(model: Option<ModelBackend>, categories: &[String]) -> bool {
-    specific_backend(model).is_none()
-        && !categories.is_empty()
-        && categories
-            .iter()
-            .all(|category| category.eq_ignore_ascii_case("CONTACT"))
+pub(super) enum PrivacyRoute {
+    Contacts,
+    Structured,
+    Entities(Option<ModelBackend>),
+}
+
+pub(super) fn privacy_route(model: Option<ModelBackend>, categories: &[String]) -> PrivacyRoute {
+    if let Some(explicit) = specific_backend(model) {
+        PrivacyRoute::Entities(Some(explicit))
+    } else if categories.is_empty() || categories.iter().any(|s| s.eq_ignore_ascii_case("PERSON")) {
+        PrivacyRoute::Entities(None)
+    } else if categories.iter().all(|s| s.eq_ignore_ascii_case("CONTACT")) {
+        PrivacyRoute::Contacts
+    } else {
+        PrivacyRoute::Structured
+    }
 }
 
 /// A caller can request automatic routing explicitly or leave the selector unset.
