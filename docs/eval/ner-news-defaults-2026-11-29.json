@@ -1,0 +1,100 @@
+{
+  "date": "2026-11-29",
+  "anno_revision": "5d439f910fea6651363c2397328480d7f4b817f5",
+  "worker": "crates/anno/examples/ner_defaults_panel.rs",
+  "worker_feature": "onnx-local",
+  "worker_sha256": "26121774cc156e829cf4627e2ea8a1fea6e47764764047829ab67ed465426e9c",
+  "onnx_runtime": {
+    "version": "1.24.2",
+    "cpu_library_sha256": "7d5242d7bfbb8b0a2c6ae4d4883adac34c883129c8091f74f3e1bc9f740b1d62"
+  },
+  "scorer": "scripts/qa/ner_defaults_panel.py",
+  "scorer_arms": [
+    "stacked",
+    "bert-onnx"
+  ],
+  "cpu_affinity": [
+    0
+  ],
+  "enrollment": {
+    "news": {
+      "documents": 128,
+      "gold": 189,
+      "ordered_text_sha256": "b7c5992b4c6860dcc1fb477133f543db84a6ccab29831c63b7faf5ba39553549",
+      "source_sha256": "18d9d738defc506ebc5d6748cb580245327ef5c4357b026d7d9ba7c6e55fe841"
+    }
+  },
+  "checkpoints": {
+    "bert-onnx": {
+      "source": "protectai/bert-base-NER-onnx@84d28ab2bc28401b4353b26033eb043c8c8a0739",
+      "sha256": {
+        "model.onnx": "e2165e300f6e0016c1f295bcdee36e084371e1f4f3564cd7e47cb833b58a75b7",
+        "tokenizer.json": "cb26b43c98e8266ae3e99c2a583cf8315d73b33a17e6b20b4df7ff1f22392d34",
+        "config.json": "e3cc09261a1c73bda961e030563585b2be563bef339a78e11c802c3377b98d66"
+      }
+    },
+    "nuner": {
+      "source": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+      "sha256": {
+        "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+        "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1",
+        "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659"
+      }
+    }
+  },
+  "arms": {
+    "stacked": {
+      "layers": [
+        "bert-onnx",
+        "nuner",
+        "regex",
+        "heuristic"
+      ],
+      "layer_outcomes": {
+        "bert-onnx:ran": 128,
+        "nuner:ran": 90,
+        "regex:ran": 128,
+        "heuristic:ran": 128,
+        "nuner:skipped": 38
+      },
+      "performance": {
+        "cold_ready_s": 9.323,
+        "cold_first_result_s": 10.118,
+        "warm_median_ms": 729.46,
+        "warm_p95_ms": 1388.81,
+        "peak_tree_rss_mib": 3065.0
+      },
+      "overall": {
+        "tp": 173,
+        "fp": 63,
+        "fn": 16,
+        "f1": 0.8141176470588235
+      }
+    },
+    "bert-onnx": {
+      "layers": [
+        "bert-onnx"
+      ],
+      "layer_outcomes": {},
+      "performance": {
+        "cold_ready_s": 0.8,
+        "cold_first_result_s": 0.879,
+        "warm_median_ms": 115.7,
+        "warm_p95_ms": 459.85,
+        "peak_tree_rss_mib": 505.4
+      },
+      "overall": {
+        "tp": 172,
+        "fp": 34,
+        "fn": 17,
+        "f1": 0.8708860759493671
+      }
+    }
+  },
+  "paired_f1_difference_95pct": {
+    "stacked minus bert-onnx": [
+      -0.10508,
+      -0.01735
+    ]
+  }
+}

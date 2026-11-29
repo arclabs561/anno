@@ -20,7 +20,7 @@ Otter Cross had the highest aggregate exact typed-span F1. Its paired advantage 
 
 Before the native GLiNER time-label correction, a request for `time` produced nine `DATE` spans outside the supplied schema. The corrected arm returned only requested types. Both builds scored 216 exact matches, 138 false positives and 124 misses on the same documents. Unrequested predictions count as false positives. To repeat the earlier measurement, revert commit `1bd2924206fa` in a separate checkout, build the same worker and run the replay with `--arms gliner`.
 
-On ordinary English news, BERT produced 174 exact matches, 32 false positives and 15 misses, for **88.10% F1**. The fully prepared Stacked backend produced 171 exact matches, 65 false positives and 18 misses, for **80.47% F1**. Its BERT, regex and heuristic layers processed all 128 sentences. NuNER ran on 90 and the stock scheduler skipped it on 38. BERT’s paired advantage was 7.63 points (95% interval 4.07 to 12.20). This supports preferring BERT for comparable English news. The panel covers three labels in one domain.
+In the original English news run, BERT produced 174 exact matches, 32 false positives and 15 misses, for **88.10% F1**. The fully prepared Stacked backend produced 171 exact matches, 65 false positives and 18 misses, for **80.47% F1**. Its BERT, regex and heuristic layers processed all 128 sentences. NuNER ran on 90 and the stock scheduler skipped it on 38. BERT’s paired advantage was 7.63 points (95% interval 4.07 to 12.20). This supports preferring BERT for comparable English news. The panel covers three labels in one domain.
 
 | Backend | Cold first result | Warm median | Warm p95 | Peak worker-tree RSS |
 |---|---:|---:|---:|---:|
@@ -32,6 +32,17 @@ On ordinary English news, BERT produced 174 exact matches, 32 false positives an
 | BERT ONNX | 1.98 s | 173.2 ms | 816.7 ms | 570 MiB |
 
 The four prompted backends processed the same 80 inputs. Stacked and BERT processed the same 128 news inputs. Compare latency within each group. [Counts, timing and paired intervals](ner-defaults-panel.json)
+
+## English news replay on 2026-11-29
+
+After the native BERT word-boundary changes, **BERT scored 87.09% F1 and the fully prepared Stacked backend scored 81.41%** on the same 128 CoNLL news sentences. The stack found one more exact mention. BERT produced 29 fewer false positives. BERT’s F1 advantage narrowed to 5.68 points (paired 95% bootstrap interval 1.74 to 10.51 points). The 189 gold mentions cover person, organization and location. [Replay receipt](ner-news-defaults-2026-11-29.json)
+
+| Backend | Exact matches | False positives | Misses | Exact typed-span micro F1 |
+|---|---:|---:|---:|---:|
+| BERT ONNX | 172 | 34 | 17 | 87.09% |
+| Stacked | 173 | 63 | 16 | 81.41% |
+
+BERT, regex and heuristic layers ran on all 128 sentences. NuNER ran on 90 and skipped 38, matching the original schedule. To reproduce this comparison, use revision `5d439f910fea6651363c2397328480d7f4b817f5` and the panel command below with `--arms stacked bert-onnx`. Arm order enables the scorer’s paired bootstrap. The receipt records the ordered input hash, checkpoint file hashes and ONNX Runtime identity. [Panel setup](#evaluation-design) · [Scorer](../../scripts/qa/ner_defaults_panel.py)
 
 ## Split-encoder GLiNER Bi on CrossNER
 

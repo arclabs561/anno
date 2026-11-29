@@ -34,7 +34,7 @@ When preparing a checkpoint inside this checkout, use the ignored top-level `mod
 | `anno privacy --types DOB,ADDRESS,CONTACT,ID_NUMBER` or a subset other than CONTACT alone | Uses local patterns for potential birth dates, street addresses, contacts and identifier formats. Filtering follows the requested categories. |
 | `anno privacy --types CONTACT` | Uses a prepared GLiNER2-PII with local contact rules. A build or installation without that checkpoint uses the local rules. This route does no model downloads. [Contact masking results](models/gliner2-pii.md) |
 
-On 80 custom-schema sentences from CrossNER music and politics and English and Russian MultiNERD, Otter Cross led the four tested backends at 69.97% exact typed-span F1. GLiNEREL used the least memory and had the lowest warm latency. On 128 English CoNLL news sentences, BERT scored 88.10% F1 versus 80.47% for the fully prepared Stacked backend. That comparison counted only person, organization and location mentions. [Paired results, source coverage and timing](eval/ner-defaults-panel.md)
+On 80 custom-schema sentences from CrossNER music and politics and English and Russian MultiNERD, Otter Cross led the four tested backends at 69.97% exact typed-span F1. GLiNEREL used the least memory and had the lowest warm latency. In the 2026-11-29 replay on 128 English CoNLL news sentences, BERT scored 87.09% F1 versus 81.41% for the fully prepared Stacked backend. That comparison counted only person, organization and location mentions. [Paired results, source coverage and timing](eval/ner-defaults-panel.md)
 
 An active profile can supply the model when the CLI selector is omitted.
 Passing `--model auto` explicitly requests task-aware selection. Within each
