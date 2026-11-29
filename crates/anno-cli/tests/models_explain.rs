@@ -38,6 +38,71 @@ fn read_plan(cmd: &mut Command) -> Value {
 }
 
 #[test]
+fn auto_preserves_command_and_profile_sources_while_using_the_automatic_plan() {
+    let dir = tempdir().unwrap();
+    fs::write(dir.path().join("saved.toml"), "model = \"auto\"\n").unwrap();
+    for operation in [
+        vec!["extract"],
+        vec!["extract", "--extract-types", "musician,instrument"],
+        vec!["extract", "--extract-relations"],
+        vec!["privacy", "--types", "CONTACT"],
+    ] {
+        let mut args = vec!["models", "explain", "--json"];
+        args.extend(operation);
+        let automatic = plan(dir.path(), &args);
+        let mut profiled = vec!["--config", "saved"];
+        profiled.extend(&args);
+        let saved = plan(dir.path(), &profiled);
+        args.extend(["--model", "auto"]);
+        let explicit = plan(dir.path(), &args);
+        assert_eq!(automatic["selection_source"], "automatic");
+        assert_eq!(saved["selection_source"], "profile");
+        assert_eq!(explicit["selection_source"], "command_line");
+        for field in [
+            "planned_first_attempt",
+            "candidates",
+            "notes",
+            "stacked_layers",
+        ] {
+            assert_eq!(saved[field], automatic[field], "{args:?}: {field}");
+            assert_eq!(explicit[field], automatic[field], "{args:?}: {field}");
+        }
+    }
+}
+
+#[test]
+fn auto_custom_labels_cannot_silently_emit_heuristic_locations() {
+    let dir = tempdir().unwrap();
+    fs::write(dir.path().join("saved.toml"), "model = \"auto\"\n").unwrap();
+    for mut args in [
+        vec!["extract"],
+        vec!["extract", "--model", "auto"],
+        vec!["--config", "saved", "extract"],
+    ] {
+        args.extend([
+            "--text",
+            "Mira plays cello in London.",
+            "--extract-types",
+            "musician,instrument",
+            "--quiet",
+            "--format",
+            "json",
+        ]);
+        let output = command(dir.path(), &args).output().unwrap();
+        assert!(
+            !output.status.success(),
+            "{args:?}: unexpected successful extraction"
+        );
+        assert!(output.stdout.is_empty(), "{args:?}: unexpected entities");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Custom entity labels require a zero-shot model"),
+            "{args:?}: {stderr}"
+        );
+    }
+}
+
+#[test]
 fn explains_empty_and_prepared_schema_routes_without_starting_workers() {
     let dir = tempdir().unwrap();
     let args = [

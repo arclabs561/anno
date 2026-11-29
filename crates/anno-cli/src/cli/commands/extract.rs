@@ -409,8 +409,9 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
 
     // If relations are requested and the backend supports `RelationExtractor`, prefer the joint
     // path so entity/relation indices remain consistent.
+    let requested = super::model_routing::specific_backend(args.model);
     let (model, backend) = load_extract_model(
-        args.model,
+        requested,
         extract_types
             .as_ref()
             .is_some_and(|labels| !labels.is_empty()),
@@ -422,7 +423,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
     let mut ran_joint = false;
     let mut relation_provenance = None;
     let (mut entities, mut relation_triples) = if args.extract_relations {
-        let entity_schema: Vec<&str> = match (&extract_types, args.model, model) {
+        let entity_schema: Vec<&str> = match (&extract_types, requested, model) {
             (None, None, ModelBackend::Glinerel72m) => backend
                 .as_zero_shot()
                 .map(|ner| ner.default_types().to_vec())

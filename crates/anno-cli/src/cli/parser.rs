@@ -270,7 +270,7 @@ pub enum ModelBackend {
     Heuristic,
     /// Minimal heuristic (low complexity experiment)
     Minimal,
-    /// Automatic backend selection (currently stacked)
+    /// Follow the command's automatic model selection
     Auto,
     /// Default stack combines pattern and heuristic layers with available ONNX models
     #[default]

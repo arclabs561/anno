@@ -2,7 +2,7 @@
 #[cfg(feature = "onnx-local")]
 use crate::cli::commands::model_routing::stacked_layer_preflight;
 use crate::cli::commands::model_routing::{
-    automatic_contact_rules, extract_candidates, preflight, Preflight,
+    automatic_contact_rules, extract_candidates, preflight, specific_backend, Preflight,
 };
 use crate::cli::parser::ModelBackend;
 use clap::{Args, Subcommand};
@@ -70,6 +70,14 @@ struct Plan {
 
 fn plan(args: &ExplainArgs) -> Plan {
     let mut notes = Vec::new();
+    let (Operation::Extract { model, .. } | Operation::Privacy { model, .. }) = &args.operation;
+    let source = if args.from_profile {
+        "profile"
+    } else if model.is_some() {
+        "command_line"
+    } else {
+        "automatic"
+    };
     let (operation, requested, candidates) = match &args.operation {
         Operation::Extract {
             model,
@@ -80,6 +88,7 @@ fn plan(args: &ExplainArgs) -> Plan {
             let custom = extract_types
                 .as_deref()
                 .is_some_and(|s| s.split(',').any(|label| !label.trim().is_empty()));
+            let model = specific_backend(*model);
             let choices = model.map_or_else(
                 || extract_candidates(custom, *extract_relations),
                 |model| vec![model],
@@ -104,7 +113,7 @@ fn plan(args: &ExplainArgs) -> Plan {
             }
             (
                 "extract",
-                *model,
+                model,
                 choices
                     .into_iter()
                     .map(|b| preflight(b, model.is_some(), *extract_relations))
@@ -134,20 +143,14 @@ fn plan(args: &ExplainArgs) -> Plan {
             ("privacy", None, vec![pii, rules])
         }
         Operation::Privacy { model, .. } => {
+            let model = specific_backend(*model);
             notes.push("Structured privacy rules also run. The requested categories filter the resulting PII spans.");
             (
                 "privacy",
-                *model,
+                model,
                 vec![preflight(model.unwrap_or_default(), model.is_some(), false)],
             )
         }
-    };
-    let source = if args.from_profile {
-        "profile"
-    } else if requested.is_some() {
-        "command_line"
-    } else {
-        "automatic"
     };
     let planned = if let Some(model) = requested {
         notes.push("An explicit model is attempted directly, including when its local files are missing. Startup errors propagate to the caller.");

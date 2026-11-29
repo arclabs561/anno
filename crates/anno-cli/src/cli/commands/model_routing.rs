@@ -31,11 +31,16 @@ pub(super) fn extract_candidates(custom_schema: bool, relations: bool) -> Vec<Mo
 }
 
 pub(super) fn automatic_contact_rules(model: Option<ModelBackend>, categories: &[String]) -> bool {
-    model.is_none()
+    specific_backend(model).is_none()
         && !categories.is_empty()
         && categories
             .iter()
             .all(|category| category.eq_ignore_ascii_case("CONTACT"))
+}
+
+/// A caller can request automatic routing explicitly or leave the selector unset.
+pub(super) fn specific_backend(model: Option<ModelBackend>) -> Option<ModelBackend> {
+    model.filter(|backend| !matches!(backend, ModelBackend::Auto))
 }
 
 #[derive(Serialize)]

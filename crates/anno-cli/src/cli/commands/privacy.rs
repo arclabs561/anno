@@ -96,7 +96,9 @@ pub fn run(args: PrivacyArgs) -> Result<(), String> {
     let pii_entities = if super::model_routing::automatic_contact_rules(args.model, &args.types) {
         default_contacts(&text, args.quiet)?
     } else {
-        let model = args.model.unwrap_or_default().create_model()?;
+        let model = super::model_routing::specific_backend(args.model)
+            .unwrap_or_default()
+            .create_model()?;
         let entities = model
             .extract_entities(&text, None)
             .map_err(|e| format!("Extraction failed: {e}"))?;
