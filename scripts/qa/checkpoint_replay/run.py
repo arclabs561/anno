@@ -6,7 +6,6 @@ import math
 import os
 from pathlib import Path
 import platform
-import resource
 import shutil
 import subprocess
 import tempfile
@@ -115,6 +114,8 @@ def verify_runtime(binary):
 
 
 def main():
+    import resource  # Only the Linux replay records child RSS.
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--models", type=Path, required=True, help="Model cache directory")

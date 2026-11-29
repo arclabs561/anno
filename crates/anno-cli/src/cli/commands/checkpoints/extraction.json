@@ -17,11 +17,11 @@
   },
   {
     "id": "bert-large",
-    "command": "anno extract --model bert-onnx",
+    "command": "BERT_ONNX_MODEL_PATH=.generated/models/bert-large anno extract --model bert-onnx",
     "source": "https://huggingface.co/protectai/bert-large-NER-onnx/tree/b7e9629704356133c212014d9729639884ee6d56",
-    "preparation": "scripts/qa/checkpoint_replay/models.json",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
     "guide": "scripts/qa/checkpoint_replay/README.md",
-    "notes": "The replay pins the full BERT-large graph. Set BERT_ONNX_MODEL_PATH to its prepared directory."
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py bert-large --models .generated/models --fetch. Loads the full BERT-large graph."
   },
   {
     "id": "bert-onnx",
@@ -153,19 +153,19 @@
   },
   {
     "id": "gliner2-pii",
-    "command": "anno extract --model gliner2-pii",
+    "command": "GLINER2_PII_MODEL_DIR=.generated/models/gliner2-pii anno extract --model gliner2-pii",
     "source": "https://huggingface.co/jugaadsrl/gliner2-privacy-filter-PII-multi-onnx/tree/e594898629d452e8311796f5f329c7edbeda907c",
-    "preparation": "scripts/export_gliner2_pii_onnx.py",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
     "guide": "docs/models/gliner2-pii.md",
-    "notes": "The gliner2-fastino feature loads the eight FP32 graphs from the pinned release or an export in GLINER2_PII_MODEL_DIR."
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py gliner2-pii --models .generated/models --fetch. The gliner2-fastino feature loads the eight published FP32 graphs. scripts/export_gliner2_pii_onnx.py can also convert the source checkpoint."
   },
   {
     "id": "gliner25",
-    "command": "anno extract --model gliner25",
+    "command": "GLINER25_MODEL_DIR=.generated/models/gliner25 anno extract --model gliner25",
     "source": "https://huggingface.co/jugaadsrl/gliner2.5-multi-v1-onnx/tree/3de2c11f55853b7919f985a59bfc8df27b5ec991",
-    "preparation": "scripts/qa/checkpoint_replay/models.json",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
     "guide": "scripts/qa/checkpoint_replay/README.md",
-    "notes": "Set GLINER25_MODEL_DIR to the pinned FP32 boundary export. This native NER route requires gliner2-fastino and a shared 512-token text and schema budget."
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py gliner25 --models .generated/models --fetch. The native FP32 boundary extractor requires gliner2-fastino and has a shared 512-token text and schema budget."
   },
   {
     "id": "gliner25-pytorch",
@@ -209,11 +209,11 @@
   },
   {
     "id": "modernbert",
-    "command": "anno extract --model bert-onnx",
+    "command": "BERT_ONNX_MODEL_PATH=.generated/models/modernbert anno extract --model bert-onnx",
     "source": "https://huggingface.co/onnx-community/modernbert-ner-conll2003-ONNX/tree/feac2551592e650f9d952fe23839ca052b6fa096",
-    "preparation": "scripts/qa/checkpoint_replay/models.json",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
     "guide": "scripts/qa/checkpoint_replay/README.md",
-    "notes": "The replay pins the quantized graph. Set BERT_ONNX_MODEL_PATH to the prepared ModernBERT directory."
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py modernbert --models .generated/models --fetch. Loads the quantized ModernBERT graph."
   },
   {
     "id": "nuner",
@@ -241,11 +241,11 @@
   },
   {
     "id": "nuner-span",
-    "command": "anno extract --model nuner",
+    "command": "NUNER_MODEL_PATH=.generated/models/nuner-span anno extract --model nuner",
     "source": "https://huggingface.co/onnx-community/NuNER_Zero-span/tree/d1d6eec6228f60f75b3ffdea099b6841c0b16b56",
-    "preparation": "scripts/qa/checkpoint_replay/models.json",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
     "guide": "scripts/qa/checkpoint_replay/README.md",
-    "notes": "The replay pins the INT8 span classifier. Set NUNER_MODEL_PATH to the directory containing its graph, tokenizer and gliner_config.json."
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py nuner-span --models .generated/models --fetch. Loads the INT8 span classifier."
   },
   {
     "id": "otter-bi",
