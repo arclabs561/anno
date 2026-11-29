@@ -1,0 +1,13 @@
+# Wojood public nested Arabic test sample
+
+`WojoodPublicSample` evaluates the 357 test segments published in SinaLab's ArabicNER repository. They contain 5,344 tokens, 1,925 tokens inside at least one annotation and **870 mentions** across 17 of the 21 source types. There are 711 outermost mentions, 137 at the next depth and 22 at the third depth. The 159 inner mentions include five nested inside another mention of the same type. The 83 segments with no entity remain available for counting false positives. These figures describe the published sample. The paper reports 22.5% nested mentions across the larger full corpus, which the authors distribute by request. [Pinned test file](https://raw.githubusercontent.com/SinaLab/ArabicNER/ef3a7f4e806a2d909b9107d757c5f65545ae83dc/data/test.txt) · [Publisher description](https://github.com/SinaLab/ArabicNER/blob/ef3a7f4e806a2d909b9107d757c5f65545ae83dc/README.md) · [Wojood paper](https://arxiv.org/abs/2205.09651)
+
+`anno dataset eval --dataset WojoodPublicSample --model heuristic --task ner` uses the native loader. Each blank-delimited segment supplies one surface token and one or more outer-to-inner BIO labels per line. The loader reconstructs the segment with a single ASCII space between tokens and retains literal publisher tokens such as `$#$`. Offsets use half-open Unicode scalar positions in that reconstructed text. The gold entity's `original_label` preserves every source type, including the distinction between 219 GPE and four LOC mentions. Its `entity_type` exposes the ordinary normalized Anno type. Token consumers can read outer BIO tags from `ner_tag` and additional aligned streams from `inner_bio_layers()`. Span consumers can use `entities()` or `to_test_cases()` for every depth. [Native loader and release test](../../crates/anno-eval/src/eval/loader/wojood.rs)
+
+The release regression verifies the test file's SHA-256, checks the negative count and reopens every span. A second digest covers the entire ordered sequence of reconstructed texts, span counts and sorted (start, end, original label, surface) tuples. Its reference was computed independently from the printed BIO columns. A 64-bit little-endian byte length precedes each UTF-8 string, and integer fields use 64-bit little-endian encoding. The data file stays outside version control. [Independent projection and digest](../../scripts/qa/wojood_sample_counts.py)
+
+```sh
+python scripts/qa/wojood_sample_counts.py /path/to/official/test.txt
+ANNO_WOJOOD_SAMPLE_TEST=/path/to/official/test.txt cargo test -p anno-eval --features eval \
+  --lib wojood_public_test_matches_source_stream -- --ignored
+```

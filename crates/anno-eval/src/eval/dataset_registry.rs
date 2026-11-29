@@ -3579,6 +3579,26 @@ define_datasets! {
     // =========================================================================
     // Code-Switching Datasets
     // =========================================================================
+    WojoodPublicSample {
+        name: "Wojood public test sample",
+        description: "Publisher-released sample of manually annotated, nested named entities in Modern Standard and dialectal Arabic.",
+        url: "https://raw.githubusercontent.com/SinaLab/ArabicNER/ef3a7f4e806a2d909b9107d757c5f65545ae83dc/data/test.txt",
+        entity_types: ["PERS", "NORP", "OCC", "ORG", "GPE", "LOC", "FAC", "EVENT", "DATE", "TIME", "LANGUAGE", "WEBSITE", "LAW", "PRODUCT", "CARDINAL", "ORDINAL", "PERCENT", "QUANTITY", "UNIT", "MONEY", "CURR"],
+        language: "ar",
+        domain: "mixed-domain Arabic",
+        citation: "Jarrar, Khalilia and Ghanem (2022). Wojood: Nested Arabic Named Entity Corpus and Recognition using BERT. LREC.",
+        paper_url: "https://arxiv.org/abs/2205.09651",
+        year: 2022,
+        format: "NestedBIO",
+        annotation_scheme: "outer-to-inner BIO columns",
+        size_hint: "357 public test segments, 5,344 token rows and 870 source mentions",
+        notes: "Only data/test.txt from the public repository sample. Reconstruct text with one ASCII space between tokens. The full corpus is available from the authors by request. The repository MIT software license does not separately specify sample data terms.",
+        splits: ["test"],
+        tasks: ["ner"],
+        sha256: "28b02687c1619df1edacbbd4f9fdc43dddfa01f4221b633300fe47459f900a42",
+        access_status: Public,
+        categories: [ner, nested_ner],
+    },
     MoriscoNER {
         name: "MoriscoNER",
         description: "Native-validated Moroccan Darija Arabizi named entities in the Darija Open Dataset gold test sentences.",

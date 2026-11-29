@@ -1004,6 +1004,7 @@ Wnut17,social_media,Tagged-token counts,ner,,ner,stacked,,test,study or executio
 Wnut17,social_media,Tagged-token counts,ner,,ner,stacked,nuner,test,study or execution receipt,"stock · 3 NuNER prompts, BERT absent",Scored,1287,sentences,992 sentences called NuNER via stock routing,,exact typed matches,476,,2aa79b764e56ec9264a1b30fdd9b70195bd00ff400b62edd8f399d5f13c178f0,4aa1f7e39526269175156dc0493abed2e5c9b6ae6cdf3e77c8a16fb9a820c5b8,nuner-misc-prompt.json,,
 Wnut17,social_media,Tagged-token counts,ner,,ner,stacked,,test,study or execution receipt,stock · with bert,Scored,1287,sentences,,,,,,2aa79b764e56ec9264a1b30fdd9b70195bd00ff400b62edd8f399d5f13c178f0,,nuner-fallback-routing.json,,
 Wnut17,social_media,Tagged-token counts,ner,,ner,stacked,,test,study or execution receipt,stock · without bert,Scored,1287,sentences,,,,,,2aa79b764e56ec9264a1b30fdd9b70195bd00ff400b62edd8f399d5f13c178f0,,nuner-fallback-routing.json,,
+WojoodPublicSample,mixed-domain Arabic,Tagged-token counts,ner,test,,,,,,,No indexed evaluation,,,,,,,,,,,,
 WoodworkingNER,crafts,No independent measurement,,,,,,,,,No indexed evaluation,,,,,,,,,,,,
 YahooAnswers,qa,Other corpus counts,text_classification,train|test,,,,,,,No indexed evaluation,,,,,,,,,,,,
 ZELDA,wikipedia,Tagged-token counts,el|ner,test,,,,,,,No indexed evaluation,,,,,,,,,,,,

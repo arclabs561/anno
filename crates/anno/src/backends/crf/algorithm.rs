@@ -4,6 +4,193 @@
 //! All methods are on `impl CrfNER` and require the struct definition from `super`.
 
 use super::*;
+use std::path::Path;
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FittedCheckpoint {
+    #[serde(rename = "format")]
+    _format: String,
+    tokenization: CrfTokenization,
+    labels: Vec<String>,
+    #[serde(deserialize_with = "fitted_weights")]
+    weights: HashMap<String, f64>,
+}
+
+// The default serde_json decimal converter can lose an ULP. Parsing the original
+// numeric literal preserves every binary64 weight without changing v1 loading.
+fn fitted_weights<'de, D>(input: D) -> std::result::Result<HashMap<String, f64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::{de::Error, Deserialize};
+    let literals = HashMap::<String, &'de serde_json::value::RawValue>::deserialize(input)?;
+    literals
+        .into_iter()
+        .map(|(key, literal)| {
+            let weight = literal.get().parse::<f64>().map_err(D::Error::custom)?;
+            if !weight.is_finite() {
+                return Err(D::Error::custom(format!("non-finite CRF weight {key:?}")));
+            }
+            Ok((key, weight))
+        })
+        .collect()
+}
+
+enum Checkpoint {
+    Fitted(FittedCheckpoint),
+    Legacy(HashMap<String, f64>),
+}
+
+impl Checkpoint {
+    fn parse(content: &str) -> Result<Self> {
+        #[derive(serde::Deserialize)]
+        struct Header {
+            format: String,
+        }
+
+        let fitted = serde_json::from_str::<Header>(content)
+            .is_ok_and(|header| header.format == "anno-crf-v2");
+        let checkpoint = if fitted {
+            serde_json::from_str(content).map(Self::Fitted)
+        } else {
+            serde_json::from_str(content).map(Self::Legacy)
+        }
+        .map_err(|e| {
+            crate::Error::invalid_input(format!("Failed to parse CRF checkpoint JSON: {e}"))
+        })?;
+        if let Self::Fitted(FittedCheckpoint {
+            labels, weights, ..
+        }) = &checkpoint
+        {
+            let mut seen = std::collections::HashSet::new();
+            let valid = |label: &str| {
+                label == "O"
+                    || label
+                        .strip_prefix("B-")
+                        .or_else(|| label.strip_prefix("I-"))
+                        .is_some_and(|kind| {
+                            !kind.is_empty()
+                                && !kind.contains(':')
+                                && !kind.contains("->")
+                                && !kind.chars().any(|c| c.is_whitespace() || c.is_control())
+                        })
+            };
+            if labels.is_empty()
+                || labels
+                    .iter()
+                    .any(|label| !valid(label) || !seen.insert(label.as_str()))
+            {
+                return Err(crate::Error::invalid_input(
+                    "CRF v2 requires a nonempty, ordered inventory of unique BIO labels",
+                ));
+            }
+            for (key, weight) in weights {
+                let valid_key = if let Some(pair) = key.strip_prefix("trans:") {
+                    pair.split_once("->")
+                        .is_some_and(|(a, b)| seen.contains(a) && seen.contains(b))
+                } else {
+                    key.rsplit_once(':')
+                        .is_some_and(|(attr, label)| !attr.is_empty() && seen.contains(label))
+                };
+                if !weight.is_finite() || !valid_key {
+                    return Err(crate::Error::invalid_input(format!(
+                        "Invalid CRF v2 weight {key:?}"
+                    )));
+                }
+            }
+        }
+        Ok(checkpoint)
+    }
+
+    fn parts(self) -> (HashMap<String, f64>, CrfTokenization, Option<Vec<String>>) {
+        match self {
+            Self::Legacy(weights) => (weights, CrfTokenization::Whitespace, None),
+            Self::Fitted(FittedCheckpoint {
+                tokenization,
+                weights,
+                labels,
+                ..
+            }) => (weights, tokenization, Some(labels)),
+        }
+    }
+}
+
+impl CrfScoring {
+    /// Python's isdigit includes decimal and digit values, but excludes other
+    /// numeric characters such as fractions. Rust char::is_digit checks ASCII.
+    fn is_digit(self, c: char) -> bool {
+        use icu_properties::{props::NumericType, CodePointMapData};
+        if self == Self::Legacy || c.is_ascii() {
+            return c.is_ascii_digit();
+        }
+        matches!(
+            CodePointMapData::<NumericType>::new().get(c),
+            NumericType::Decimal | NumericType::Digit
+        )
+    }
+
+    /// Compress adjacent copies of the same casing or digit marker.
+    fn word_shape(self, word: &str) -> String {
+        let mut shape = String::new();
+        let mut previous = None;
+        for c in word.chars() {
+            let marker = if c.is_uppercase() {
+                'X'
+            } else if c.is_lowercase() {
+                'x'
+            } else if self.is_digit(c) {
+                '0'
+            } else {
+                c
+            };
+            if previous != Some(marker) {
+                shape.push(marker);
+                previous = Some(marker);
+            }
+        }
+        shape
+    }
+
+    // Python titlecase restarts after every uncased scalar. Uppercase words
+    // may contain uncased scalars, but must contain at least one cased one.
+    fn case_flags(self, word: &str) -> (bool, bool) {
+        if self == Self::Legacy {
+            return (
+                word.chars().next().is_some_and(char::is_uppercase)
+                    && word.chars().skip(1).all(char::is_lowercase),
+                word.chars().all(char::is_uppercase),
+            );
+        }
+        use icu_properties::{props::GeneralCategory, CodePointMapData};
+        let mut has_cased = false;
+        let mut previous_cased = false;
+        let mut is_title = true;
+        let mut is_upper = true;
+        for c in word.chars() {
+            let upper = c.is_uppercase();
+            let lower = c.is_lowercase();
+            let title = !c.is_ascii()
+                && !upper
+                && !lower
+                && CodePointMapData::<GeneralCategory>::new().get(c)
+                    == GeneralCategory::TitlecaseLetter;
+            if upper || title || lower {
+                has_cased = true;
+                is_upper &= upper;
+                is_title &= if previous_cased {
+                    lower
+                } else {
+                    upper || title
+                };
+                previous_cased = true;
+            } else {
+                previous_cased = false;
+            }
+        }
+        (has_cased && is_title, has_cased && is_upper)
+    }
+}
 
 impl CrfNER {
     /// Create a new CRF NER model with default features.
@@ -173,6 +360,9 @@ impl CrfNER {
 
         Self {
             weights,
+            tokenization: CrfTokenization::Whitespace,
+            scoring: CrfScoring::Legacy,
+            fitted_version: None,
             gazetteers,
             labels,
             templates,
@@ -219,20 +409,57 @@ impl CrfNER {
     /// }
     /// ```
     pub fn load_weights(path: &str) -> Result<HashMap<String, f64>> {
-        let content = std::fs::read_to_string(path).map_err(|e| {
-            crate::Error::invalid_input(format!("Failed to read weights file: {}", e))
-        })?;
-        let weights: HashMap<String, f64> = serde_json::from_str(&content).map_err(|e| {
-            crate::Error::invalid_input(format!("Failed to parse weights JSON: {}", e))
-        })?;
-        Ok(weights)
+        Ok(
+            Checkpoint::parse(&Self::checkpoint_content(Path::new(path))?)?
+                .parts()
+                .0,
+        )
     }
 
-    /// Create CRF model with weights from a file.
+    fn checkpoint_content(path: &Path) -> Result<String> {
+        std::fs::read_to_string(path).map_err(|e| {
+            crate::Error::invalid_input(format!(
+                "Failed to read CRF checkpoint {}: {e}",
+                path.display()
+            ))
+        })
+    }
+
+    /// Load a historical plain weight table or an explicit `anno-crf-v2` checkpoint.
+    ///
+    /// Fitted checkpoints carry their tokenizer, ordered BIO states and unshifted
+    /// CRFsuite scores. Plain weight tables retain the original decoder defaults.
     pub fn with_weights(path: &str) -> Result<Self> {
-        let weights = Self::load_weights(path)?;
+        Self::from_file(Path::new(path))
+    }
+
+    /// Load the checkpoint configured by `ANNO_CRF_MODEL_PATH`, or use the built-in model.
+    pub fn from_env() -> Result<Self> {
+        match std::env::var_os("ANNO_CRF_MODEL_PATH") {
+            Some(path) => Self::from_file(Path::new(&path)),
+            None => Ok(Self::new()),
+        }
+    }
+
+    fn from_file(path: &Path) -> Result<Self> {
+        let content = Self::checkpoint_content(path)?;
+        let (weights, tokenization, fitted_labels) = Checkpoint::parse(&content)?.parts();
         let mut model = Self::new();
         model.weights = weights;
+        model.tokenization = tokenization;
+        if let Some(labels) = fitted_labels {
+            model.labels = labels;
+            model.scoring = CrfScoring::Fitted;
+            let policy = match tokenization {
+                CrfTokenization::Whitespace => "whitespace",
+                CrfTokenization::WordPunct => "word_punct",
+                CrfTokenization::WordPunctHan => "word_punct_han",
+            };
+            model.fitted_version = Some(format!(
+                "anno-crf-v2;sha256={};tokenization={policy}",
+                crate::core::grounded::html_source::source_sha256(&content)
+            ));
+        }
         Ok(model)
     }
 
@@ -422,38 +649,9 @@ impl CrfNER {
         w
     }
 
-    /// Match Python `str.isdigit()` / `c.isdigit()` behavior used in
-    /// `scripts/train_crf_weights.py`.
-    ///
-    /// Note: This is *Unicode-aware* (unlike `is_ascii_digit`).
-    #[allow(clippy::is_digit_ascii_radix)]
-    fn is_digit_py(c: char) -> bool {
-        c.is_digit(10)
-    }
-
-    /// Compute word shape (e.g., "John" -> "Xxxx", "USA" -> "XXX")
+    #[cfg(test)]
     pub(super) fn word_shape(word: &str) -> String {
-        word.chars()
-            .map(|c| {
-                if c.is_uppercase() {
-                    'X'
-                } else if c.is_lowercase() {
-                    'x'
-                } else if Self::is_digit_py(c) {
-                    '0'
-                } else {
-                    c
-                }
-            })
-            .collect::<String>()
-            // Compress repeated chars
-            .chars()
-            .fold(String::new(), |mut acc, c| {
-                if !acc.ends_with(&c.to_string()) {
-                    acc.push(c);
-                }
-                acc
-            })
+        CrfScoring::Legacy.word_shape(word)
     }
 
     /// Extract features for a token at given position.
@@ -475,12 +673,7 @@ impl CrfNER {
     /// - `-1:word.lower={word}` - Previous word features
     /// - `+1:word.lower={word}` - Next word features
     /// - `BOS` / `EOS` - Beginning/end of sentence markers
-    pub(super) fn extract_features(
-        &self,
-        tokens: &[&str],
-        pos: usize,
-        _prev_label: &str,
-    ) -> Vec<String> {
+    pub(super) fn extract_features(&self, tokens: &[&str], pos: usize) -> Vec<String> {
         let mut features = Vec::with_capacity(20);
         let word = tokens[pos];
 
@@ -492,30 +685,26 @@ impl CrfNER {
             }
         }
 
+        let push_case = |features: &mut Vec<String>, prefix: &str, word: &str| {
+            let (title, upper) = self.scoring.case_flags(word);
+            features.push(format!("{prefix}word.istitle={}", bool_py(title)));
+            features.push(format!("{prefix}word.isupper={}", bool_py(upper)));
+        };
+
         // Bias feature (always present)
         features.push("bias".to_string());
 
         // Word identity features
         features.push(format!("word.lower={}", word.to_lowercase()));
-        features.push(format!("word.shape={}", Self::word_shape(word)));
+        features.push(format!("word.shape={}", self.scoring.word_shape(word)));
         features.push(format!(
             "word.isdigit={}",
             // Match Python `str.isdigit()` behavior used in `scripts/train_crf_weights.py`:
             // - empty string -> False
             // - Unicode-aware digits -> True
-            bool_py(!word.is_empty() && word.chars().all(Self::is_digit_py))
+            bool_py(!word.is_empty() && word.chars().all(|c| self.scoring.is_digit(c)))
         ));
-        features.push(format!(
-            "word.istitle={}",
-            bool_py(
-                word.chars().next().is_some_and(|c| c.is_uppercase())
-                    && word.chars().skip(1).all(|c| c.is_lowercase())
-            )
-        ));
-        features.push(format!(
-            "word.isupper={}",
-            bool_py(word.chars().all(|c| c.is_uppercase()))
-        ));
+        push_case(&mut features, "", word);
 
         // Prefix/suffix features
         let chars: Vec<char> = word.chars().collect();
@@ -536,18 +725,11 @@ impl CrfNER {
         if pos > 0 {
             let prev_word = tokens[pos - 1];
             features.push(format!("-1:word.lower={}", prev_word.to_lowercase()));
+            push_case(&mut features, "-1:", prev_word);
             features.push(format!(
-                "-1:word.istitle={}",
-                bool_py(
-                    prev_word.chars().next().is_some_and(|c| c.is_uppercase())
-                        && prev_word.chars().skip(1).all(|c| c.is_lowercase())
-                )
+                "-1:word.shape={}",
+                self.scoring.word_shape(prev_word)
             ));
-            features.push(format!(
-                "-1:word.isupper={}",
-                bool_py(prev_word.chars().all(|c| c.is_uppercase()))
-            ));
-            features.push(format!("-1:word.shape={}", Self::word_shape(prev_word)));
         } else {
             features.push("BOS".to_string());
         }
@@ -556,18 +738,11 @@ impl CrfNER {
         if pos + 1 < tokens.len() {
             let next_word = tokens[pos + 1];
             features.push(format!("+1:word.lower={}", next_word.to_lowercase()));
+            push_case(&mut features, "+1:", next_word);
             features.push(format!(
-                "+1:word.istitle={}",
-                bool_py(
-                    next_word.chars().next().is_some_and(|c| c.is_uppercase())
-                        && next_word.chars().skip(1).all(|c| c.is_lowercase())
-                )
+                "+1:word.shape={}",
+                self.scoring.word_shape(next_word)
             ));
-            features.push(format!(
-                "+1:word.isupper={}",
-                bool_py(next_word.chars().all(|c| c.is_uppercase()))
-            ));
-            features.push(format!("+1:word.shape={}", Self::word_shape(next_word)));
         } else {
             features.push("EOS".to_string());
         }
@@ -604,13 +779,15 @@ impl CrfNER {
                 score += w;
             }
             // Also check feature alone (type-independent)
-            if let Some(&w) = self.weights.get(feat) {
-                score += w * 0.5;
+            if self.scoring == CrfScoring::Legacy {
+                if let Some(&w) = self.weights.get(feat) {
+                    score += w * 0.5;
+                }
             }
         }
-        // Bias towards O for unknown tokens (no features matched)
-        if label == "O" {
-            score += 0.5; // Small default bias toward O
+        // Historical checkpoints award this bonus to O at every token.
+        if self.scoring == CrfScoring::Legacy && label == "O" {
+            score += 0.5;
         }
         score
     }
@@ -629,22 +806,26 @@ impl CrfNER {
         let mut backpointers = vec![vec![0usize; m]; n];
 
         // Initialize first position
-        let features = self.extract_features(tokens, 0, "O");
+        let features = self.extract_features(tokens, 0);
         for (j, label) in self.labels.iter().enumerate() {
             scores[0][j] = self.score_label(&features, label);
         }
 
         // Forward pass
         for i in 1..n {
+            let features = self.extract_features(tokens, i);
             for (j, label) in self.labels.iter().enumerate() {
+                let emission = self.score_label(&features, label);
                 let mut best_score = f64::NEG_INFINITY;
                 let mut best_prev = 0;
 
                 for (k, prev_label) in self.labels.iter().enumerate() {
-                    let features = self.extract_features(tokens, i, prev_label);
                     let trans_key = format!("trans:{}->{}", prev_label, label);
                     let trans_score = self.weights.get(&trans_key).copied().unwrap_or(0.0);
-                    let score = scores[i - 1][k] + self.score_label(&features, label) + trans_score;
+                    let score = match self.scoring {
+                        CrfScoring::Legacy => scores[i - 1][k] + emission + trans_score,
+                        CrfScoring::Fitted => scores[i - 1][k] + trans_score,
+                    };
 
                     if score > best_score {
                         best_score = score;
@@ -652,7 +833,10 @@ impl CrfNER {
                     }
                 }
 
-                scores[i][j] = best_score;
+                scores[i][j] = match self.scoring {
+                    CrfScoring::Legacy => best_score,
+                    CrfScoring::Fitted => best_score + emission,
+                };
                 backpointers[i][j] = best_prev;
             }
         }
@@ -719,12 +903,7 @@ impl CrfNER {
                 }
 
                 // Start new entity
-                let entity_type = match label.as_str() {
-                    "B-PER" => EntityType::Person,
-                    "B-ORG" => EntityType::Organization,
-                    "B-LOC" => EntityType::Location,
-                    _ => EntityType::custom("MISC", EntityCategory::Misc),
-                };
+                let entity_type = EntityType::from_label(label);
                 current_entity = Some((i, i, entity_type, vec![token]));
             } else if label.starts_with("I-") {
                 // Continue current entity

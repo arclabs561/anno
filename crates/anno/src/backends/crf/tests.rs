@@ -1,4 +1,5 @@
 use super::*;
+use crate::EntityCategory;
 
 #[cfg(feature = "bundled-crf-weights")]
 #[test]
@@ -243,6 +244,9 @@ fn test_token_positions_unicode() {
 fn minimal_crf(weights: HashMap<String, f64>) -> CrfNER {
     CrfNER {
         weights,
+        scoring: CrfScoring::Legacy,
+        fitted_version: None,
+        tokenization: CrfTokenization::Whitespace,
         gazetteers: HashMap::new(),
         labels: vec![
             "O".to_string(),
@@ -411,7 +415,7 @@ fn test_extract_features_bos_eos() {
     let ner = minimal_crf(HashMap::new());
     let tokens = vec!["Hello", "world"];
 
-    let feats_first = ner.extract_features(&tokens, 0, "O");
+    let feats_first = ner.extract_features(&tokens, 0);
     assert!(
         feats_first.contains(&"BOS".to_string()),
         "First token should have BOS feature"
@@ -421,7 +425,7 @@ fn test_extract_features_bos_eos() {
         "First token should not have EOS"
     );
 
-    let feats_last = ner.extract_features(&tokens, 1, "O");
+    let feats_last = ner.extract_features(&tokens, 1);
     assert!(
         feats_last.contains(&"EOS".to_string()),
         "Last token should have EOS feature"
@@ -437,7 +441,7 @@ fn test_extract_features_bos_eos() {
 fn test_extract_features_single_token_bos_and_eos() {
     let ner = minimal_crf(HashMap::new());
     let tokens = vec!["Only"];
-    let feats = ner.extract_features(&tokens, 0, "O");
+    let feats = ner.extract_features(&tokens, 0);
     assert!(feats.contains(&"BOS".to_string()), "Single token needs BOS");
     assert!(feats.contains(&"EOS".to_string()), "Single token needs EOS");
 }
@@ -447,7 +451,7 @@ fn test_extract_features_single_token_bos_and_eos() {
 fn test_extract_features_word_identity() {
     let ner = minimal_crf(HashMap::new());
     let tokens = vec!["John"];
-    let feats = ner.extract_features(&tokens, 0, "O");
+    let feats = ner.extract_features(&tokens, 0);
 
     assert!(feats.contains(&"bias".to_string()), "Missing bias feature");
     assert!(
@@ -626,7 +630,7 @@ fn test_default_weights_bio_constraints() {
 fn test_extract_features_prefix_suffix() {
     let ner = minimal_crf(HashMap::new());
     let tokens = vec!["Johnson"];
-    let feats = ner.extract_features(&tokens, 0, "O");
+    let feats = ner.extract_features(&tokens, 0);
 
     assert!(
         feats.contains(&"prefix2=jo".to_string()),
@@ -652,7 +656,7 @@ fn test_extract_features_prefix_suffix() {
 fn test_extract_features_no_prefix_suffix_for_short_word() {
     let ner = minimal_crf(HashMap::new());
     let tokens = vec!["I"];
-    let feats = ner.extract_features(&tokens, 0, "O");
+    let feats = ner.extract_features(&tokens, 0);
 
     let has_prefix = feats.iter().any(|f| f.starts_with("prefix"));
     let has_suffix = feats.iter().any(|f| f.starts_with("suffix"));
@@ -671,7 +675,7 @@ fn test_extract_features_no_prefix_suffix_for_short_word() {
 fn test_extract_features_context_words() {
     let ner = minimal_crf(HashMap::new());
     let tokens = vec!["Dr", "John", "Smith"];
-    let feats = ner.extract_features(&tokens, 1, "O");
+    let feats = ner.extract_features(&tokens, 1);
 
     // Previous word features
     assert!(
@@ -704,7 +708,7 @@ fn test_extract_features_context_words() {
 fn test_extract_features_digit_word() {
     let ner = minimal_crf(HashMap::new());
     let tokens = vec!["2024"];
-    let feats = ner.extract_features(&tokens, 0, "O");
+    let feats = ner.extract_features(&tokens, 0);
 
     assert!(
         feats.contains(&"word.isdigit=True".to_string()),
@@ -721,7 +725,7 @@ fn test_extract_features_digit_word() {
 fn test_extract_features_mixed_word_not_digit() {
     let ner = minimal_crf(HashMap::new());
     let tokens = vec!["Room42"];
-    let feats = ner.extract_features(&tokens, 0, "O");
+    let feats = ner.extract_features(&tokens, 0);
 
     assert!(
         feats.contains(&"word.isdigit=False".to_string()),
@@ -734,7 +738,7 @@ fn test_extract_features_mixed_word_not_digit() {
 fn test_extract_features_gazetteer_match() {
     let ner = CrfNER::new(); // Full model with gazetteers
     let tokens = vec!["John", "works"];
-    let feats = ner.extract_features(&tokens, 0, "O");
+    let feats = ner.extract_features(&tokens, 0);
 
     assert!(
         feats.contains(&"gaz:PER".to_string()),
@@ -748,7 +752,7 @@ fn test_extract_features_gazetteer_match() {
 fn test_extract_features_no_gazetteer_match() {
     let ner = CrfNER::new();
     let tokens = vec!["works"];
-    let feats = ner.extract_features(&tokens, 0, "O");
+    let feats = ner.extract_features(&tokens, 0);
 
     let has_gaz = feats.iter().any(|f| f.starts_with("gaz:"));
     assert!(
@@ -1026,5 +1030,50 @@ fn test_labels_to_entities_text_matches_span_with_irregular_whitespace() {
         }
         let name_end = text.find(" joined").expect("fixture");
         assert_eq!(entities[0].text, &text[..name_end]);
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn viterbi_matches_exhaustive_paths_with_ties(
+        tokens in proptest::collection::vec(proptest::sample::select(vec!["A", "b"]), 1..7),
+        coefficients in proptest::array::uniform8(-2i8..=2),
+    ) {
+        let labels = ["O", "B-PER"];
+        let mut model = minimal_crf(HashMap::new());
+        model.labels.truncate(labels.len());
+        for (j, label) in labels.iter().enumerate() {
+            for (k, word) in ["a", "b"].iter().enumerate() {
+                model.weights.insert(
+                    format!("word.lower={word}:{label}"),
+                    f64::from(coefficients[2 * j + k]),
+                );
+            }
+            for (k, next) in labels.iter().enumerate() {
+                model.weights.insert(
+                    format!("trans:{label}->{next}"),
+                    f64::from(coefficients[4 + 2 * j + k]),
+                );
+            }
+        }
+        // Increasing bit masks visit the lowest final label first, then the
+        // lowest predecessor, giving the same deterministic tie order as Viterbi.
+        let mut best_score = f64::NEG_INFINITY;
+        let mut best_path = Vec::new();
+        for mask in 0usize..(1 << tokens.len()) {
+            let path: Vec<_> = (0..tokens.len()).map(|i| labels[(mask >> i) & 1]).collect();
+            let mut score = 0.0;
+            for (i, label) in path.iter().enumerate() {
+                score += model.score_label(&model.extract_features(&tokens, i), label);
+                if i > 0 {
+                    score += model.weights[&format!("trans:{}->{label}", path[i - 1])];
+                }
+            }
+            if score > best_score {
+                best_score = score;
+                best_path = path;
+            }
+        }
+        proptest::prop_assert_eq!(model.viterbi_decode(&tokens), best_path);
     }
 }

@@ -497,7 +497,9 @@ impl ModelBackend {
                 Self::Minimal => Ok(Box::new(HeuristicNER::new())),
                 Self::Auto => Ok(Box::new(StackedNER::default())),
                 Self::Stacked => Ok(Box::new(StackedNER::default())),
-                Self::Crf => Ok(Box::new(anno::backends::crf::CrfNER::new())),
+                Self::Crf => anno::backends::crf::CrfNER::from_env()
+                    .map(|model| Box::new(model) as Box<dyn anno::Model>)
+                    .map_err(|error| error.to_string()),
                 Self::Hmm => Ok(Box::new(anno::backends::hmm::HmmNER::new())),
                 Self::Ensemble => Ok(Box::new(anno::backends::ensemble::EnsembleNER::default())),
                 Self::HeuristicCrf => Ok(Box::new(anno::backends::heuristic_crf::HeuristicCrfNER::new())),
