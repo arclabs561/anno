@@ -41,4 +41,4 @@ python3 scripts/qa/checkpoint_replay/stacked.py --fetch --cli target/debug/anno 
   --receipt stacked-receipt.json
 ```
 
-The hosted job also installs a freshly built ONNX/Fastino Python wheel into a clean environment. It requires four pytest cases to pass. Three exercise local BERT, GLiNER v1 and GLiNER2-PII weights, and one uses a checked-in split-graph fixture to exercise the GLiNER Bi binding. The `native-checkpoint-receipt` artifact contains `checkpoint-receipt.json`, `stacked-receipt.json` and the wheel test results in `native-wheel-tests.xml`.
+The hosted job also installs a freshly built ONNX/Fastino Python wheel into a clean environment. It requires five pytest cases to pass. Three load local BERT, GLiNER v1 and GLiNER2-PII weights. The fourth checks the GLiNER Bi binding with a small split-graph fixture. The fifth compares both Python defaults and explicit auto against the prepared BERT checkpoint, including exact spans and confidences. The `native-checkpoint-receipt` artifact contains `checkpoint-receipt.json`, `stacked-receipt.json` and the wheel test results in `native-wheel-tests.xml`.
