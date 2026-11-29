@@ -140,3 +140,16 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
   .port-prose,#description,#orbit-message{font-size:12px;line-height:1.34}
   .port-prose{margin:6px 0}
 }
+
+/* The dock remains visible behind the outfit counter. */
+#outfitter::backdrop{background:rgba(5,5,9,.12)}
+#outfitter #inventory,#outfitter .stats{background:#080909}
+#inventory .tile:focus-visible{outline:2px dotted #f5e8cb;outline-offset:-4px}
+@media(min-width:651px){
+  #outfitter{width:min(768px,96vw)}
+  #outfitter .stats{display:flex;flex-direction:column;padding:2px}
+  #outfitter #large-icon{width:min(100%,192px);margin:auto}
+  #outfitter #equipment{padding:6px;margin:0}
+  #inventory .tile{min-height:78px}
+  #inventory .tile .sprite{width:50px}
+}
