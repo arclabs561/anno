@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from functools import partial
 from hashlib import sha256
 from itertools import repeat
 from pathlib import Path
@@ -11,8 +12,13 @@ import nordic_place_sources as source
 import nordic_place_streams as streams
 from confidence_replay import _stable
 from english_ner_source_replay import EVAL, canonical
-from nordic_place_confidence import decision_digest
-from place_review_mix import evaluate_split, fit_training
+from nordic_place_confidence import (
+    decision_digest,
+    read_reference,
+    validate_proof,
+    verify_stream,
+)
+from place_review_mix import _ordered_spans_sha256, evaluate_split, fit_training
 
 SCHEMA = "anno.nordic-place-misses/v1"
 SPLIT_SCHEMA = "anno.nordic-place-misses-split/v1"
@@ -210,6 +216,156 @@ def score(cache, directory, panel, locale, split, lock):
     return diagnose(rows, streams.read_records(rows, path), fitted, panel)
 
 
+def compare_ranked_arms(ranked, ids, gold, panel, quota):
+    """Compare the actual pure and mixed queues with neural ranking at the mixed lane sizes."""
+    budget = panel["budget"]
+    pure, mixed = ranked.select(budget, None), ranked.select(budget, quota)
+    if len(pure) != budget or len(mixed) != budget:
+        raise ValueError(
+            "The three-way comparison requires the full budget in both original queues"
+        )
+    unfamiliar = set(ranked.unseen)
+    pure_familiar = tuple(span for span in ranked.neural if span not in unfamiliar)
+    bought_unseen = unfamiliar.intersection(mixed)
+    n_unseen = len(bought_unseen)
+    n_seen = budget - n_unseen
+    if n_seen > len(pure_familiar):
+        raise ValueError(
+            "Native candidate supply cannot fill the locked unfamiliar and familiar lanes"
+        )
+    unfamiliar_prefix = ranked.unseen[:n_unseen]
+    if bought_unseen != set(unfamiliar_prefix):
+        raise ValueError(
+            "The locked mix and lane-matched neural queue must buy identical unfamiliar candidates"
+        )
+    matched = unfamiliar_prefix + pure_familiar[:n_seen]
+    arms, exact = {}, {}
+    for name, spans in (
+        ("pure_neural", pure),
+        ("neural_at_locked_lane_sizes", matched),
+        ("locked_mix", mixed),
+    ):
+        hits = gold.intersection(spans)
+        exact[name] = hits
+        bought_unfamiliar = len(unfamiliar.intersection(spans))
+        arms[name] = {
+            "reviews": len(spans),
+            "reviews_seen": len(spans) - bought_unfamiliar,
+            "reviews_unseen": bought_unfamiliar,
+            "correct": len(hits),
+            "correct_seen": len(hits - unfamiliar),
+            "correct_unseen": len(hits & unfamiliar),
+            "ordered_selection_sha256": _ordered_spans_sha256(spans, ids),
+        }
+    for name, field in (("pure_neural", "baseline"), ("locked_mix", "selected")):
+        if arms[name] != {key: panel[field][key] for key in arms[name]}:
+            raise ValueError(
+                "Private selected identities, exact hits or paid lane sizes differ from the frozen panel"
+            )
+    gained = (exact["locked_mix"] - exact["pure_neural"]) & unfamiliar
+    lost = (exact["pure_neural"] - exact["locked_mix"]) & unfamiliar
+    paired = panel["selected"]["paired"]
+    if (len(gained), len(lost)) != (paired["gained_unseen"], paired["lost_unseen"]):
+        raise ValueError(
+            "Unfamiliar gains and losses differ from the frozen paired span identities"
+        )
+    mixed_familiar = exact["locked_mix"] - unfamiliar
+    neural_familiar = exact["neural_at_locked_lane_sizes"] - unfamiliar
+    evidence = {
+        "arms": arms,
+        "familiar_hits_in_mix_vs_lane_matched_neural": {
+            "gained": len(mixed_familiar - neural_familiar),
+            "lost": len(neural_familiar - mixed_familiar),
+            "retained": len(mixed_familiar & neural_familiar),
+        },
+        "gained_unfamiliar_slots": len(gained),
+    }
+    return evidence, {ids[span.row] for span in gained}
+
+
+def paired_prompt_counts(danish, swedish):
+    return {
+        "prompts_gaining_in_both": len(danish & swedish),
+        "prompts_gaining_only_in_danish": len(danish - swedish),
+        "prompts_gaining_only_in_swedish": len(swedish - danish),
+        "prompts_gaining_in_either": len(danish | swedish),
+    }
+
+
+def pair_prompts(cache, directory, binary, panels, lock, confidence_reference=None):
+    """Count gained slots within each locale and join their requests on publisher IDs."""
+    gains, evidence = {}, {}
+    select = lock["selected_quota"]
+
+    def compare_local(locale, ranked, ids, gold):
+        panel = panels[f"{locale}-test"]
+        evidence[locale], gains[locale] = compare_ranked_arms(
+            ranked, ids, gold, panel, select
+        )
+
+    test_panels = [panels[f"{loc}-test"] for loc in study.TRANSFER]
+    coverage = {
+        (p["rows"], p["source"]["ordered_publisher_ids_sha256"]) for p in test_panels
+    }
+    if len(coverage) != 1:
+        raise ValueError(
+            "The two test splits must contain the same complete ordered publisher prompt IDs"
+        )
+    ((rows, ordered_ids),) = coverage
+    for locale in study.TRANSFER:
+        shard = f"{locale}-test"
+        panel = panels[shard]
+        study.verify_panel(panel, locale, "test", lock)
+
+        raw = study.measure(
+            cache,
+            directory,
+            binary,
+            locale,
+            "test",
+            inspect_ranked=partial(compare_local, locale),
+        )
+        measured = study.apply_lock(raw, lock)
+        if (
+            decision_digest(measured) != decision_digest(panel)
+            or measured["producer"]["ordered_nonconfidence_payload_sha256"]
+            != panel["producer"]["ordered_nonconfidence_payload_sha256"]
+        ):
+            raise ValueError(
+                f"Recomputed source, native payload, complete ranks or queue evidence differs for {shard}"
+            )
+        if confidence_reference is not None:
+            anchor = confidence_reference["splits"][shard]
+            proof = verify_stream(directory / f"nuner-{shard}.jsonl", anchor, shard)
+            expected = (
+                panel
+                if panel["ordered_confidence_sha256"]
+                != measured["ordered_confidence_sha256"]
+                else None
+            )
+            validate_proof(proof, anchor, measured, expected, shard)
+        elif (
+            measured["ordered_confidence_sha256"] != panel["ordered_confidence_sha256"]
+        ):
+            raise ValueError(
+                f"Raw {shard} scores differ. Supply the published numeric reference to verify the replay"
+            )
+        evidence[locale]["prompts_with_a_gain"] = len(gains[locale])
+        evidence[locale]["full_panel_decision_sha256"] = decision_digest(panel)
+    return {
+        "schema": "anno.nordic-place-gained-prompts/v1",
+        "phase": "Post-hoc comparison of the frozen queues",
+        "counterfactual": "Use only native neural candidates and preserve their within-lane order, buying the locked mix's actual familiar and unfamiliar review counts.",
+        "unit": "One publisher test prompt with at least one additional exact unfamiliar place in that locale",
+        "pairing": "Publisher prompt ID shared by the Danish and Swedish translations. Place identities and offsets are locale-specific.",
+        "selection_sha256": lock["selection_sha256"],
+        "test_prompts": rows,
+        "ordered_test_publisher_ids_sha256": ordered_ids,
+        "locales": evidence,
+        **paired_prompt_counts(gains["da-DK"], gains["sv-SE"]),
+    }
+
+
 def assemble(directory, lock):
     panels = {}
     for locale, split in SPLITS:
@@ -305,7 +461,9 @@ for shard in nb-NO-validation da-DK-test sv-SE-test; do
     --panel "$PANELS/$shard.json" --output "$MISSES/$shard.json"
 done
 python3 scripts/qa/nordic_place_misses.py assemble --panels "$MISSES" \\
-  --output "$MISSES/report.json" --expected docs/eval/nordic-place-misses.json""",
+  --output "$MISSES/report.json" --expected docs/eval/nordic-place-misses.json
+python3 scripts/qa/nordic_place_misses.py pair-prompts --cache "$CACHE" --streams "$STREAMS" \\
+  --lexicon-panel "$LEXICON_PANEL" --output "$MISSES/prompt-overlap.json" --expected docs/eval/nordic-place-prompt-overlap.json""",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     one = commands.add_parser(
@@ -313,18 +471,43 @@ python3 scripts/qa/nordic_place_misses.py assemble --panels "$MISSES" \\
     )
     one.add_argument("--locale", choices=source.LOCALES, required=True)
     one.add_argument("--split", choices=("validation", "test"), required=True)
-    one.add_argument(
-        "--cache",
+    pair = commands.add_parser(
+        "pair-prompts",
+        help="Count shared translated test prompts with a newly recovered unfamiliar place",
+    )
+    pair.add_argument(
+        "--lexicon-panel",
         required=True,
         type=Path,
-        help="Private source cache containing massive/",
+        help="Native lexicon_panel executable for reproducing the full fused ranking",
     )
-    one.add_argument(
-        "--streams",
-        required=True,
+    inputs_group = pair.add_mutually_exclusive_group()
+    inputs_group.add_argument(
+        "--panels", type=Path, help="Directory of individual scored study panels"
+    )
+    inputs_group.add_argument(
+        "--study",
         type=Path,
-        help="Private complete nuner-LOCALE-SPLIT.jsonl files",
+        help="Full scored study, defaults to docs/eval/nordic-place-review.json",
     )
+    pair.add_argument(
+        "--confidence-reference",
+        type=Path,
+        help="Original numeric anchors, defaults to the published reference when present",
+    )
+    for command in (one, pair):
+        command.add_argument(
+            "--cache",
+            required=True,
+            type=Path,
+            help="Private source cache containing massive/",
+        )
+        command.add_argument(
+            "--streams",
+            required=True,
+            type=Path,
+            help="Private complete nuner-LOCALE-SPLIT.jsonl files",
+        )
     one.add_argument(
         "--panel",
         required=True,
@@ -335,26 +518,40 @@ python3 scripts/qa/nordic_place_misses.py assemble --panels "$MISSES" \\
         "assemble", help="Combine the three diagnostic panels"
     )
     all_splits.add_argument("--panels", required=True, type=Path)
-    all_splits.add_argument(
-        "--expected", type=Path, help="Require exact agreement with a prior diagnostic"
-    )
-    for command in (one, all_splits):
+    for command in (all_splits, pair):
+        command.add_argument(
+            "--expected",
+            type=Path,
+            help="Require exact agreement with a prior diagnostic",
+        )
+    for command in (one, all_splits, pair):
         command.add_argument("--output", required=True, type=Path)
     args = parser.parse_args(argv)
     inputs = [LOCK]
+    if args.command in ("score", "pair-prompts"):
+        inputs.extend((args.cache / "massive").glob("*"))
+        inputs.extend(args.streams.glob("nuner-*.jsonl"))
+        inputs.extend(args.streams.glob("nuner-*.receipt.json"))
     if args.command == "score":
         inputs.extend(
             (args.panel, args.streams / f"nuner-{args.locale}-{args.split}.jsonl")
         )
-        inputs.extend((args.cache / "massive").glob("*"))
-        inputs.extend(args.streams.glob("nuner-*.jsonl"))
-        inputs.extend(args.streams.glob("nuner-*.receipt.json"))
-    else:
+    elif args.command == "assemble":
         inputs.extend(
             args.panels / f"{locale}-{split}.json" for locale, split in SPLITS
         )
-        if args.expected is not None:
-            inputs.append(args.expected)
+    else:
+        study_path = args.study or EVAL / "nordic-place-review.json"
+        numeric_path = args.confidence_reference or study.NORDIC_NUMERIC_REFERENCE
+        inputs.extend([numeric_path, args.lexicon_panel])
+        if args.panels:
+            inputs.extend(
+                args.panels / f"{locale}-test.json" for locale in study.TRANSFER
+            )
+        else:
+            inputs.append(study_path)
+    if args.command != "score" and args.expected is not None:
+        inputs.append(args.expected)
     if args.output.resolve() in {path.resolve() for path in inputs}:
         parser.error(
             "Choose an output distinct from the pinned inputs and previous receipts"
@@ -370,14 +567,37 @@ python3 scripts/qa/nordic_place_misses.py assemble --panels "$MISSES" \\
             args.split,
             lock,
         )
-    else:
+    elif args.command == "assemble":
         result = assemble(args.panels, lock)
-        if args.expected and study.digest(result) != study.digest(
-            study.read(args.expected)
-        ):
-            raise ValueError(
-                "Diagnostic source panels, counts or evidence differ from the expected reference"
-            )
+    else:
+        if args.panels:
+            panels = {
+                f"{loc}-test": study.read(args.panels / f"{loc}-test.json")
+                for loc in study.TRANSFER
+            }
+        else:
+            report = study.read(study_path)
+            if report["schema"] != study.SCHEMA or study.digest(
+                report["selection"]
+            ) != study.digest(lock):
+                raise ValueError("The study must use the original validation lock")
+            panels = report["panels"]
+        reference = (
+            read_reference(numeric_path)
+            if args.confidence_reference or numeric_path.exists()
+            else None
+        )
+        result = pair_prompts(
+            args.cache, args.streams, args.lexicon_panel, panels, lock, reference
+        )
+    if (
+        args.command != "score"
+        and args.expected
+        and study.digest(result) != study.digest(study.read(args.expected))
+    ):
+        raise ValueError(
+            "Diagnostic source panels, counts or evidence differ from the expected reference"
+        )
     study.write(args.output, result)
 
 

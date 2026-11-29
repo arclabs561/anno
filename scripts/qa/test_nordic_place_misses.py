@@ -14,7 +14,7 @@ import nordic_place_misses as misses
 import nordic_place_review as study
 from english_ner_source_replay import canonical
 from nordic_place_streams import _annotation
-from place_review_mix import evaluate_split, fit_training
+from place_review_mix import RankedQueues, Span, evaluate_split, fit_training
 from test_norwegian_place_review_budget import record
 from test_place_review_mix import row
 
@@ -32,6 +32,112 @@ def scope(rows):
             [r.identity, r.text, _annotation(r)] for r in rows
         ),
     }
+
+
+class PairedPrompts(unittest.TestCase):
+    def arm_fixture(self, unfamiliar):
+        ids = ("familiar-prompt", "common-prompt", "swedish-prompt")
+        first, second, third, fourth, extra = (Span(0, i, i + 1) for i in range(5))
+        familiar = (first, second, third, fourth)
+        ranked = RankedQueues(
+            neural=(*familiar, *unfamiliar),
+            dictionary=(extra,),
+            familiar=(second, extra, third, fourth, first),
+            unseen=unfamiliar,
+        )
+        gold = {first, extra, *unfamiliar}
+
+        def ordered(candidates):
+            return sha256(
+                b"".join(
+                    canonical([ids[s.row], s.start, s.end]) + b"\n" for s in candidates
+                )
+            ).hexdigest()
+
+        pure = {
+            "reviews": 4,
+            "reviews_seen": 4,
+            "reviews_unseen": 0,
+            "correct": 1,
+            "correct_seen": 1,
+            "correct_unseen": 0,
+            "ordered_selection_sha256": ordered(familiar),
+        }
+        mixed = {
+            "reviews": 4,
+            "reviews_seen": 2,
+            "reviews_unseen": 2,
+            "correct": 3,
+            "correct_seen": 1,
+            "correct_unseen": 2,
+            "ordered_selection_sha256": ordered((*unfamiliar, second, extra)),
+            "paired": {"gained_unseen": 2, "lost_unseen": 0},
+        }
+        return ranked, ids, gold, {"budget": 4, "baseline": pure, "selected": mixed}
+
+    def test_multiple_gained_slots_count_once_per_prompt_across_translations(self):
+        danish = self.arm_fixture((Span(1, 1, 3), Span(1, 4, 7)))
+        swedish = self.arm_fixture((Span(1, 7, 12), Span(2, 1, 3)))
+        report, da_gains = misses.compare_ranked_arms(*danish, 2)
+        other, sv_gains = misses.compare_ranked_arms(*swedish, 2)
+        self.assertEqual(
+            (report["gained_unfamiliar_slots"], other["gained_unfamiliar_slots"]),
+            (2, 2),
+        )
+        self.assertEqual(da_gains, {"common-prompt"})
+        self.assertEqual(sv_gains, {"common-prompt", "swedish-prompt"})
+        self.assertEqual(
+            misses.paired_prompt_counts(da_gains, sv_gains),
+            {
+                "prompts_gaining_in_both": 1,
+                "prompts_gaining_in_either": 2,
+                "prompts_gaining_only_in_danish": 0,
+                "prompts_gaining_only_in_swedish": 1,
+            },
+        )
+        self.assertEqual(
+            report["familiar_hits_in_mix_vs_lane_matched_neural"],
+            {"gained": 1, "lost": 1, "retained": 0},
+        )
+        arms = report["arms"]
+        self.assertEqual([arms[n]["reviews"] for n in arms], [4, 4, 4])
+        self.assertEqual(arms["neural_at_locked_lane_sizes"]["reviews_seen"], 2)
+        self.assertEqual(arms["neural_at_locked_lane_sizes"]["reviews_unseen"], 2)
+        self.assertEqual(arms["neural_at_locked_lane_sizes"]["correct"], 3)
+        self.assertNotEqual(
+            arms["neural_at_locked_lane_sizes"]["ordered_selection_sha256"],
+            arms["locked_mix"]["ordered_selection_sha256"],
+        )
+        self.assertNotIn("common-prompt", json.dumps(report))
+
+    def test_rejects_changed_paid_identities_unfillable_lanes_and_mismatched_prompt_sets(
+        self,
+    ):
+        ranked, ids, gold, panel = self.arm_fixture((Span(1, 1, 3), Span(1, 4, 7)))
+        forged = deepcopy(panel)
+        forged["selected"]["ordered_selection_sha256"] = "a" * 64
+        with self.assertRaisesRegex(ValueError, "Private selected identities"):
+            misses.compare_ranked_arms(ranked, ids, gold, forged, 2)
+        # The union has enough distinct candidates. Neural can supply only one familiar seat.
+        extra_unfamiliar = (*ranked.unseen, Span(2, 4, 6))
+        scarce = replace(
+            ranked,
+            neural=(ranked.neural[0], *extra_unfamiliar),
+            unseen=extra_unfamiliar,
+        )
+        with self.assertRaisesRegex(ValueError, "candidate supply"):
+            misses.compare_ranked_arms(scarce, ids, gold, panel, 2)
+        panels = {
+            f"{locale}-test": {
+                "rows": 3,
+                "source": {"ordered_publisher_ids_sha256": digest},
+            }
+            for locale, digest in [("da-DK", "a" * 64), ("sv-SE", "b" * 64)]
+        }
+        with self.assertRaisesRegex(
+            ValueError, "same complete ordered publisher prompt IDs"
+        ):
+            misses.pair_prompts(None, None, None, panels, {"selected_quota": 2})
 
 
 class EmissionDiagnosis(unittest.TestCase):

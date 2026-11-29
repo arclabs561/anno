@@ -1,7 +1,7 @@
 """Rank distinct location reviews from a native model and a training dictionary."""
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
 from hashlib import sha256
@@ -242,8 +242,10 @@ def evaluate_split(
     *,
     budget: int = BUDGET,
     quotas: Iterable[int] = QUOTAS,
+    inspect_ranked: Callable[[RankedQueues, tuple[str, ...], frozenset[Span]], None]
+    | None = None,
 ):
-    """Score unique review intervals from one aligned split. Return only aggregates and hashes."""
+    """Return aggregate scores. A local observer may compare queues using the original spans."""
     if type(budget) is not int or budget < 0:
         raise ValueError("Review budget must be a nonnegative integer")
     quotas = tuple(quotas)
@@ -306,6 +308,8 @@ def evaluate_split(
     if not ids:
         raise ValueError("Cannot review an empty split")
     ranked = _rank(neural, dictionary, familiar)
+    if inspect_ranked is not None:
+        inspect_ranked(ranked, tuple(reference.ids), frozenset(reference.places))
     baseline = ranked.select(budget, None)
     baseline_hits = reference.places.intersection(baseline)
     union = neural.keys() | dictionary.keys()

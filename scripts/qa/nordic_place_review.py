@@ -193,7 +193,7 @@ def check_norwegian(raw, rows, split, path, fitted, historical, native_stream):
             )
 
 
-def measure(cache, stream_dir, panel, locale, split):
+def measure(cache, stream_dir, panel, locale, split, *, inspect_ranked=None):
     train = source.load_split(cache, locale, "train")
     fitted = fit_training(train)
     rows = train if split == "train" else source.load_split(cache, locale, split)
@@ -210,6 +210,7 @@ def measure(cache, stream_dir, panel, locale, split):
         streams.read_records(rows, path),
         streams.dictionary_rows(panel, rows, fitted.majority),
         fitted,
+        inspect_ranked=inspect_ranked,
     )
     for field, observed in (
         ("rows", native_stream.rows),
