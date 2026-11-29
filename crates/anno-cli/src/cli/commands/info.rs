@@ -1,7 +1,7 @@
 //! Info command - Show model and version info
 
-use super::super::output::{color, type_color};
-use anno::{available_backends, Model, StackedNER};
+use super::super::output::color;
+use super::models::{self, ModelsAction, ModelsArgs};
 
 /// Execute the info command.
 pub fn run() -> Result<(), String> {
@@ -12,41 +12,10 @@ pub fn run() -> Result<(), String> {
     println!("{}:", color("1;33", "Version"));
     println!("  {}", env!("CARGO_PKG_VERSION"));
     println!();
-    println!("{}:", color("1;33", "Available Models (this build)"));
-
-    // Use the actual available_backends() function to show real availability.
-    // Backends can be: (1) feature not compiled in, (2) feature compiled but
-    // model not yet downloaded, or (3) fully ready.
-    let backends = available_backends();
-    let onnx_model_backends = ["W2NER", "BertNEROnnx", "NuNER", "GLiNEROnnx", "CandleNER"];
-    for (name, available) in backends {
-        let (status, note) = if !available {
-            (color("90", "✗"), " (requires feature flag)")
-        } else if name == "crf" && !anno::CrfNER::weights_available() {
-            (
-                color("33", "~"),
-                " (set ANNO_CRF_MODEL_PATH to a trained checkpoint)",
-            )
-        } else if onnx_model_backends.contains(&name) {
-            // Feature is enabled but these backends need a downloaded model.
-            // We can't cheaply check if the model exists, so note the requirement.
-            (
-                color("33", "~"),
-                " (may require weights; see anno models download --help)",
-            )
-        } else {
-            (color("32", "✓"), "")
-        };
-        println!("  {} {} {}", status, name, note);
-    }
-    println!();
-
-    let model: Box<dyn Model> = Box::new(StackedNER::default());
-    println!("{}:", color("1;33", "Supported Entity Types (stacked)"));
-    for t in model.supported_types() {
-        let color_code = type_color(t.as_label());
-        println!("  {} {}", color(color_code, "*"), t.as_label());
-    }
+    models::run(ModelsArgs {
+        action: ModelsAction::List,
+    })?;
+    println!("Run 'anno models explain extract' to see which learned model this installation would try.");
     println!();
 
     println!("{}:", color("1;33", "Enabled Features"));
