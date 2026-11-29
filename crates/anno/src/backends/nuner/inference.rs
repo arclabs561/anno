@@ -2,16 +2,18 @@
 
 use super::*;
 
-/// Known encoders take precedence over naming conventions for older exports.
-fn uses_4k_context(model_id: &str, encoder: Option<&str>) -> bool {
-    match encoder {
-        Some("allenai/longformer-large-4096") => true,
-        Some("microsoft/deberta-v3-large") => false,
-        _ => model_id
-            .rsplit(['/', '\\'])
-            .find(|part| !part.is_empty() && *part != ".")
-            .is_some_and(|name| name.to_ascii_lowercase().contains("4k")),
+/// Context hint for legacy checkpoint names and configuration-only identifiers.
+fn named_4k_context(model_id: &str) -> bool {
+    let mut parents = 0_usize;
+    for part in model_id.rsplit(['/', '\\']) {
+        match part {
+            "" | "." => {}
+            ".." => parents += 1,
+            _ if parents > 0 => parents -= 1,
+            name => return name.to_ascii_lowercase().contains("4k"),
+        }
     }
+    false
 }
 
 impl NuNER {
@@ -164,6 +166,7 @@ impl NuNER {
         use crate::backends::hf_loader;
 
         let dir = std::path::Path::new(model_id);
+        let local_directory = dir.is_dir();
         let (model_path, tokenizer_path, config_path) = if model_id == crate::models::NUNER_ZERO_4K
         {
             let (graph, tokenizer) = Self::export_4k_paths().ok_or_else(|| {
@@ -171,7 +174,7 @@ impl NuNER {
             })?;
             let config = tokenizer.with_file_name("gliner_config.json");
             (graph, tokenizer, Some(config).filter(|p| p.is_file()))
-        } else if dir.is_dir() {
+        } else if local_directory {
             let graph = Self::local_graph(dir).ok_or_else(|| {
                 Error::Retrieval(format!("Missing NuNER ONNX graph in {model_id}"))
             })?;
@@ -207,7 +210,27 @@ impl NuNER {
             hf_loader::create_onnx_session(&model_path, hf_loader::OnnxSessionConfig::default())?;
         let tokenizer = hf_loader::load_tokenizer(&tokenizer_path)?;
 
-        let is_4k = uses_4k_context(model_id, metadata["model_name"].as_str());
+        let is_4k = match metadata["model_name"].as_str() {
+            Some("allenai/longformer-large-4096") => true,
+            Some("microsoft/deberta-v3-large") => false,
+            _ if local_directory => {
+                // A path ending in `..` may cross a symlink. Resolve only
+                // when the export path itself has no basename to inspect.
+                let resolved;
+                let export = if dir.file_name().is_some() {
+                    dir
+                } else {
+                    resolved = dir.canonicalize().map_err(|e| {
+                        Error::Retrieval(format!("Resolve NuNER directory {}: {e}", dir.display()))
+                    })?;
+                    &resolved
+                };
+                export
+                    .file_name()
+                    .is_some_and(|name| name.to_string_lossy().to_ascii_lowercase().contains("4k"))
+            }
+            _ => named_4k_context(model_id),
+        };
 
         Ok(Self {
             model_id: model_id.to_string(),
@@ -238,7 +261,7 @@ impl NuNER {
     #[must_use]
     pub fn with_model(model_id: impl Into<String>) -> Self {
         let id = model_id.into();
-        let is_4k = uses_4k_context(&id, None);
+        let is_4k = named_4k_context(&id);
         let mut new = if is_4k { Self::new_4k() } else { Self::new() };
         new.model_id = id;
         new
