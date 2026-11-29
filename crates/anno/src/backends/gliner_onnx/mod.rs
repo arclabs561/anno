@@ -54,6 +54,8 @@ pub use config::*;
 pub struct GLiNEROnnx {
     session: Mutex<ort::session::Session>,
     joint_relex: bool,
+    /// Output used by the ordinary span/token decoder.
+    entity_output: String,
     /// Arc-wrapped tokenizer for cheap cloning across threads.
     tokenizer: std::sync::Arc<tokenizers::Tokenizer>,
     /// HuggingFace model identifier (e.g., "onnx-community/gliner_small-v2.1").

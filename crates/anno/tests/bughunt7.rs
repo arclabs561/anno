@@ -258,6 +258,38 @@ mod gliner {
         }
     }
 
+    #[test]
+    fn prepared_quantized_gliner_uses_the_named_classification_output() {
+        if !ort_ready("prepared_quantized_gliner_uses_the_named_classification_output") {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let source = data("hf_home/hub/models--bh7--gliner-span/snapshots/fixture");
+        for name in ["tokenizer.json", "gliner_config.json"] {
+            std::fs::copy(source.join(name), dir.path().join(name)).unwrap();
+        }
+        let graph = dir.path().join("model_int8.onnx");
+        std::fs::copy(data("gliner_multi_output/model_int8.onnx"), &graph).unwrap();
+        assert!(GLiNEROnnx::local_assets_available(dir.path()));
+        let model = GLiNEROnnx::from_local(dir.path()).unwrap();
+        assert!(model.is_quantized());
+        let found = model
+            .extract("Call John Smith now", &["person"], 0.5)
+            .unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            (found[0].text.as_str(), found[0].start(), found[0].end()),
+            ("John Smith", 5, 15)
+        );
+        drop(model);
+        std::fs::copy(data("gliner_multi_output/ambiguous.onnx"), graph).unwrap();
+        assert!(GLiNEROnnx::from_local(dir.path())
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("logits"));
+    }
+
     /// Token-level GLiNER (span_mode "token_level", no span_idx input; the
     /// shipped GLINER_PII model) outputs [1, words, classes, 3] =
     /// (start, end, inside). decode_span_logits_4d reads it as
