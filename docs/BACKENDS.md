@@ -486,8 +486,10 @@ The deterministic path was exercised with Codex CLI 0.172.0-alpha.2.
 |---------|--------|--------|-------|
 | `crf` | Conditional Random Fields | stable | Ships heuristic params, can load trained |
 | `hmm` | Hidden Markov Model | stable | Historical baseline; optional bundled trained params |
-| `heuristic_crf` | CRF + heuristic emissions | stable | CRF sequence labeling with gazetteer/word-shape features |
+| `heuristic_crf` | Fixed feature and transition scores | stable | Gazetteer and word-shape rules with a dedicated Viterbi decoder |
 | `ensemble` | Weighted voting across backends | beta | Combines multiple backend outputs |
+
+`--model crf` selects the classical linear-chain CRF. With a fitted JSON checkpoint, it uses the learned feature and transition weights to choose a BIO label sequence. The default stack composes its own available NER backends. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
 
 **Status**:
 

@@ -195,3 +195,18 @@ fn test_labels_accessor() {
     assert!(labels.iter().any(|l| l == "B-ORG"));
     assert!(labels.iter().any(|l| l == "B-LOC"));
 }
+
+#[cfg(feature = "onnx-local")]
+#[test]
+fn heuristic_backend_rejects_an_explicit_neural_checkpoint() {
+    // A valid token classifier must never be reported as the source of heuristic scores.
+    let graph = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/bughunt7_data/bert_cjk/model.onnx"
+    );
+    assert!(std::path::Path::new(graph).is_file());
+    assert!(matches!(
+        HeuristicCrfNER::from_onnx(graph),
+        Err(crate::Error::FeatureNotAvailable(_))
+    ));
+}

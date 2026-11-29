@@ -1,10 +1,9 @@
 //! CRF sequence labeler with heuristic emission features.
 //!
-//! Uses a real CRF layer (Viterbi decoding over learned transition scores) for
-//! structured sequence prediction. Emission scores come from heuristic features
-//! (gazetteers, word shape, capitalization) rather than a neural BiLSTM encoder.
-//! The architecture follows the BiLSTM-CRF pattern (Huang et al. 2015) but
-//! substitutes the BiLSTM with lightweight feature extraction.
+//! The `heuristic_crf` backend computes emission scores from gazetteers, word
+//! shape and context. Its Viterbi decoder combines those scores with fixed
+//! BIO transition weights. The separate [`crate::CrfNER`] backend can load
+//! fitted linear-chain CRF checkpoints.
 //!
 //! # Historical Context
 //!
@@ -23,17 +22,12 @@
 //! Collobert et al. 2011 ("NLP from Scratch") first showed CNNs for NER, but
 //! BiLSTM-CRF (2015) became the dominant architecture until BERT (2018).
 //!
-//! # Why Keep the CRF Layer?
+//! # Label transitions
 //!
-//! The BiLSTM produces emission scores for each position, but doesn't model
-//! label dependencies. The CRF layer ensures:
-//! - Valid BIO sequences (no `I-PER` after `O`)
-//! - Learned transition patterns (e.g., `B-ORG` often followed by `I-ORG`)
-//!
-//! ```text
-//! Without CRF:  BiLSTM predicts [B-PER, I-ORG, O, B-LOC]  // invalid!
-//! With CRF:     Viterbi finds   [B-PER, O,     O, B-LOC]  // valid sequence
-//! ```
+//! A beginning tag starts a mention. An inside tag continues it. The fixed
+//! transition table rewards a same-type continuation and penalizes an inside
+//! tag after another type or after `O`. Viterbi selects the highest-scoring
+//! full path across the token and transition scores.
 //!
 //! # Architecture (this implementation)
 //!
@@ -49,7 +43,7 @@
 //!    ↓  emission scores
 //! ┌─────────────────────────────────────────┐
 //! │ CRF Layer                               │
-//! │  - Transition matrix (learned)          │
+//! │  - Fixed BIO transition scores          │
 //! │  - Viterbi decoding for best sequence   │
 //! └─────────────────────────────────────────┘
 //!    ↓
@@ -89,20 +83,13 @@
 //! let ner = HeuristicCrfNER::new();
 //! let entities = ner.extract_entities("John works at Google", None).unwrap();
 //! ```
-//!
-//! With ONNX feature enabled, load pre-trained weights:
-//!
-//! ```rust,ignore
-//! // Requires: features = ["onnx"]
-//! let ner = HeuristicCrfNER::from_onnx("path/to/model.onnx")?;
-//! // When loaded from ONNX, emission scores come from the neural model
-//! // instead of heuristics. The CRF layer is used in both modes.
-//! ```
 
 use crate::{Entity, EntityCategory, EntityType, Language, Model, Result};
 use std::collections::HashMap;
 
-/// Heuristic-CRF configuration.
+/// Historical configuration values retained for API compatibility.
+/// The current heuristic scorer stores these values for inspection and uses
+/// fixed features and transitions for inference.
 #[derive(Debug, Clone)]
 pub struct HeuristicCrfConfig {
     /// Hidden size for LSTM layers.
@@ -131,9 +118,9 @@ impl Default for HeuristicCrfConfig {
 
 /// Heuristic-CRF NER model.
 ///
-/// CRF sequence labeling with heuristic emission features (capitalization,
-/// word shape, gazetteer). The CRF layer (Viterbi decoding, transition matrix)
-/// is real; only the emission source is heuristic rather than neural.
+/// Gazetteer, casing and context rules assign each token a score for each BIO
+/// label. Viterbi adds the fixed scores for neighboring labels and selects
+/// the highest-scoring sequence.
 ///
 /// # Components
 ///
@@ -153,17 +140,10 @@ pub struct HeuristicCrfNER {
     transitions: Vec<Vec<f64>>,
     /// Word vocabulary (word -> embedding index).
     vocab: HashMap<String, usize>,
-    /// ONNX session for inference (when onnx feature enabled).
-    #[cfg(feature = "onnx-local")]
-    session: Option<ort::session::Session>,
 }
 
 impl HeuristicCrfNER {
     /// Create a new Heuristic-CRF model with default configuration.
-    ///
-    /// This creates a model that uses heuristic-based inference
-    /// (no neural weights). For actual neural inference, use
-    /// `from_onnx()` to load pre-trained weights.
     #[must_use]
     pub fn new() -> Self {
         Self::with_config(HeuristicCrfConfig::default())
@@ -223,27 +203,17 @@ impl HeuristicCrfNER {
             label_to_idx,
             transitions,
             vocab: HashMap::new(),
-            #[cfg(feature = "onnx-local")]
-            session: None,
         }
     }
 
-    /// Load from ONNX model file.
+    /// An explicit ONNX checkpoint requires a backend that runs its graph.
+    ///
+    /// This compatibility entry point returns [`crate::Error::FeatureNotAvailable`].
     #[cfg(feature = "onnx-local")]
-    pub fn from_onnx(model_path: &str) -> Result<Self> {
-        use crate::Error;
-        use ort::session::{builder::GraphOptimizationLevel, Session};
-
-        let session = Session::builder()
-            .map_err(|e| Error::model_init(format!("Failed to create session builder: {}", e)))?
-            .with_optimization_level(GraphOptimizationLevel::Level3)
-            .map_err(|e| Error::model_init(format!("Failed to set optimization level: {}", e)))?
-            .commit_from_file(model_path)
-            .map_err(|e| Error::model_init(format!("Failed to load ONNX model: {}", e)))?;
-
-        let mut model = Self::new();
-        model.session = Some(session);
-        Ok(model)
+    pub fn from_onnx(_model_path: &str) -> Result<Self> {
+        Err(crate::Error::feature_not_available(
+            "heuristic_crf uses built-in emission scores; use bert-onnx for a compatible BERT token-classification export",
+        ))
     }
 
     /// Returns a reference to the model configuration.
@@ -279,9 +249,7 @@ impl HeuristicCrfNER {
 
     /// Get emission scores for each token.
     ///
-    /// Emission scores are computed from heuristic features (gazetteers, word
-    /// shape, capitalization) rather than a learned BiLSTM encoder. The CRF
-    /// layer above is real; only the emission source is simplified.
+    /// The hand-written feature rules add scores to the corresponding BIO labels.
     fn get_emissions(&self, tokens: &[&str]) -> Vec<Vec<f64>> {
         let n_labels = self.labels.len();
         let mut emissions = vec![vec![0.0; n_labels]; tokens.len()];
