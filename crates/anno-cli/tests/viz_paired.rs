@@ -1,5 +1,5 @@
 use anno::core::grounded::GroundedDocument;
-use anno::viz::paired::{Paired, PairedRow};
+use anno::viz::paired::{Paired, PairedFigure, PairedRow};
 use anno::{Location, Signal};
 use serde_json::{json, Value};
 use std::fs;
@@ -30,6 +30,109 @@ fn portable() -> Value {
       "baseline":{"correct":2,"unmatched":1,"calls":0,"median_ms":1.5},
       "candidate":{"correct":2,"unmatched":2,"calls":3,"median_ms":3.5},"gained":1,"lost":1,
       "interval":{"lower":-1,"upper":2,"method":"95% paired resampling"}}]})
+}
+
+fn with_overview() -> Value {
+    let mut report = portable();
+    let rows = report["rows"].as_array_mut().unwrap();
+    rows[0].as_object_mut().unwrap().remove("interval");
+    let mut second = rows[0].clone();
+    second["label"] = json!("Other lane");
+    second["baseline"]["correct"] = json!(3);
+    second["candidate"]["correct"] = json!(4);
+    second["gained"] = json!(2);
+    rows.push(second);
+    report["overview"] = json!({
+        "title": "Held-out results",
+        "columns": ["All", "Subset <A>"],
+        "rows": [{"label": "Language", "cells": [
+            {"cohorts": ["Other lane", "Test"], "reference": 9},
+            {"cohorts": ["Test"], "reference": 3}
+        ]}]
+    });
+    report
+}
+
+#[test]
+fn overview_renders_referenced_counts_first_through_both_cli_entry_points() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path();
+    let report = with_overview();
+    fs::write(path.join("study.json"), report.to_string()).unwrap();
+    for format in ["svg", "html", "json"] {
+        let dedicated = success(cli(
+            path,
+            &["viz", "paired", "study.json", "--format", format],
+        ));
+        let generic = success(cli(
+            path,
+            &["viz", "render", "study.json", "--format", format],
+        ));
+        if format == "json" {
+            for output in [dedicated, generic] {
+                assert_eq!(serde_json::from_str::<Value>(&output).unwrap(), report);
+            }
+        } else {
+            assert_eq!(dedicated, generic);
+            let summary = dedicated.find(">5 → 6 of 9<").unwrap();
+            let subset = dedicated.find(">2 → 2 of 3<").unwrap();
+            let detail = dedicated.find(">Test<").unwrap();
+            assert!(summary < subset && subset < detail);
+            assert!(dedicated.contains("Subset &lt;A&gt;"));
+        }
+    }
+}
+
+#[test]
+fn overview_rejects_double_counting_unknown_sources_and_impossible_denominators() {
+    for (field, value) in [
+        ("/overview/rows/0/cells/0/cohorts", json!(["Test", "Test"])),
+        ("/overview/rows/0/cells/0/cohorts", json!(["Missing"])),
+        ("/overview/rows/0/cells/0/cohorts", json!([])),
+        ("/overview/rows/0/cells/0/reference", json!(7)),
+        ("/overview/columns", json!(["All"])),
+        ("/overview/title", json!(" ")),
+        ("/overview/columns/0", json!("\u{1}")),
+        ("/overview/rows/0/label", json!("")),
+    ] {
+        let mut v = with_overview();
+        *v.pointer_mut(field).unwrap() = value;
+        assert!(
+            PairedFigure::from_json(v.to_string().as_bytes()).is_err(),
+            "{field}"
+        );
+    }
+    let mut v = with_overview();
+    v["rows"][1]["label"] = json!("Test");
+    v["rows"][1]["role"] = json!("Another cohort");
+    v["overview"]["rows"][0]["cells"][0]["cohorts"] = json!(["Test"]);
+    assert!(PairedFigure::from_json(v.to_string().as_bytes())
+        .unwrap_err()
+        .contains("ambiguous"));
+}
+
+#[test]
+fn wider_overviews_keep_each_cohort_and_column_label_with_its_values() {
+    let mut input = with_overview();
+    let cell = input["overview"]["rows"][0]["cells"][0].clone();
+    input["overview"]["columns"] = json!(["One", "Two", "Three", "Four", "Five"]);
+    input["overview"]["rows"][0]["cells"] = json!(vec![cell; 5]);
+    // Names bind the summary even if a caller reorders its detail cohorts.
+    input["rows"].as_array_mut().unwrap().reverse();
+    let report = PairedFigure::from_json(input.to_string().as_bytes()).unwrap();
+    let html = report.render_html().unwrap();
+    let svg = report.render_svg().unwrap();
+    assert_eq!(
+        html.matches("<caption>Held-out results</caption>").count(),
+        3
+    );
+    assert_eq!(html.matches(r#"<th scope="row">Language</th>"#).count(), 3);
+    assert_eq!(html.matches("<td>5 → 6 of 9</td>").count(), 5);
+    assert_eq!(svg.matches(">5 → 6 of 9</text>").count(), 5);
+    for label in ["One", "Two", "Three", "Four", "Five"] {
+        assert!(html.contains(&format!(r#"<th scope="col">{label}</th>"#)));
+        assert!(svg.contains(&format!(">{label}</text>")));
+    }
 }
 
 #[test]

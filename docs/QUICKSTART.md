@@ -305,6 +305,14 @@ writes a reusable count summary (`anno.paired/v1`, `anno.tradeoff/v1`,
 `Tradeoff`, `errors::EvalErrors` or `overlap::Overlap` from `anno::viz`. Each exposes `from_json`, `render_svg`
 and `render_html`. Rendering runs offline in the standard CLI.
 
+A paired report can open with a table of the outcomes that decide a comparison.
+In its optional `overview`, give each table cell its gold `reference` count and
+the unique labels of its contributing `cohorts`. Combine disjoint gold sets
+within a cell. The renderer takes both settings’ exact counts from those rows.
+The Nordic report uses the same unfamiliar cohort in the overall and unfamiliar
+columns. Run `anno viz render nordic-place-review-paired -o review.html` or use
+`paired::PairedFigure::from_json` in Rust. [Portable Nordic example](eval/nordic-place-review-paired.json)
+
 ### Browse the published studies
 
 Run these commands in an Anno checkout or unpacked `dataset-figures` CI artifact.

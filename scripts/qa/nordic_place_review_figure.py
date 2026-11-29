@@ -37,7 +37,8 @@ def paired(study):
         raise ValueError("Expected a measured quota on the frozen selection grid")
     if chosen is not None and (type(chosen) is not int or chosen != q):
         raise ValueError("Selected and diagnostic mixed quotas disagree")
-    rows = []
+    rows, held_out = [], []
+    test_sources = set()
     for locale, split, role, name, scope in PANELS:
         key = f"{locale}-{split}"
         panel = study["panels"][key]
@@ -75,6 +76,7 @@ def paired(study):
             pairs, "lost_unseen"
         ) > max(0, -extra):
             raise ValueError(f"Unfamiliar hits exceed the change in reviews for {key}")
+        lane_labels = {}
         for lane, label in (
             ("unseen", "unfamiliar spellings"),
             ("seen", "familiar spellings"),
@@ -106,13 +108,42 @@ def paired(study):
                     )
                 row[arm_name] = {"correct": exact, "unmatched": reviews - exact}
             rows.append(row)
+            lane_labels[lane] = row["label"]
+        if role == "transfer-test":
+            test_sources.add((panel["rows"], source["ordered_publisher_ids_sha256"]))
+            held_out.append(
+                {
+                    "label": name,
+                    "cells": [
+                        {
+                            "cohorts": list(lane_labels.values()),
+                            "reference": gold["marked_places"],
+                        },
+                        {
+                            "cohorts": [lane_labels["unseen"]],
+                            "reference": gold["marked_places_unseen"],
+                        },
+                    ],
+                }
+            )
+    if len(test_sources) != 1:
+        raise ValueError("Held-out locales must have the same ordered publisher prompts")
+    test_prompts, _ = test_sources.pop()
     decision = "rejected" if chosen is None else "chosen"
     return {
         "schema": "anno.paired/v1",
-        "title": f"Which MASSIVE place matches change within {BUDGET} reviews?",
+        "title": f"MASSIVE place matches within {BUDGET} reviews",
         "unit": "requests",
         "baseline": "NuNER by confidence",
-        "candidate": f"Mix {decision} on Norwegian validation · target {q} reviews of unfamiliar spellings",
+        "candidate": (
+            f"Mix {decision} on Norwegian validation · target {q} reviews for "
+            "spellings absent from marked training places"
+        ),
+        "overview": {
+            "title": f"Held-out tests · {test_prompts:,} shared prompts",
+            "columns": ["All marked places", "Unfamiliar places"],
+            "rows": held_out,
+        },
         "rows": rows,
     }
 

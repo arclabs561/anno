@@ -11,8 +11,10 @@ use std::collections::BTreeSet;
 use std::io::Read;
 
 mod evidence;
+mod overview;
 mod render;
 pub use evidence::EvalPairing;
+pub use overview::PairedFigure;
 
 /// Schema identifier for portable paired comparisons.
 pub const PAIRED_SCHEMA: &str = "anno.paired/v1";

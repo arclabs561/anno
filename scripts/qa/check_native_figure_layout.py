@@ -9,7 +9,9 @@ import csv
 from collections import Counter, defaultdict
 import json
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -58,10 +60,28 @@ SVG_LAYOUT = """() => {
     return problems;
 }"""
 
-HTML_LAYOUT = """({kind, labels}) => {
+HTML_LAYOUT = """({kind, labels, overview}) => {
     const problems = [];
     const visible = element => !!element?.getBoundingClientRect().height;
     if (!document.querySelector('meta[name="viewport"]')) problems.push('missing mobile viewport');
+    if (overview) {
+        const intro = [...document.querySelectorAll('table')].filter(
+            t => visible(t) && t.caption?.textContent === overview.title);
+        const firstDetail = document.querySelector('section');
+        if (!firstDetail || intro.some(t => !(t.compareDocumentPosition(firstDetail) & Node.DOCUMENT_POSITION_FOLLOWING))) {
+            problems.push('overview follows cohort details');
+        }
+        const headers = intro.flatMap(t => [...t.tHead.rows[0].cells].slice(1).map(c => c.textContent));
+        if (JSON.stringify(headers) !== JSON.stringify(overview.columns)) problems.push('overview columns missing or reordered');
+        overview.rows.forEach(([label, values], i) => {
+            const cells = intro.flatMap(t => {
+                const row = t.tBodies[0]?.rows[i];
+                if (!row || row.cells[0]?.textContent !== label) return [];
+                return [...row.cells].slice(1).map(c => c.textContent);
+            });
+            if (JSON.stringify(cells) !== JSON.stringify(values)) problems.push('overview counts differ for ' + label);
+        });
+    }
     for (const disclosure of document.querySelectorAll('details')) disclosure.open = true;
     if (document.documentElement.scrollWidth > innerWidth + 1) problems.push('page scrolls sideways');
     const tables = [...document.querySelectorAll('table')].filter(visible);
@@ -198,9 +218,66 @@ def check_explorer(page, directory, width):
     return issues
 
 
+def expected_overview(report):
+    overview = report.get("overview")
+    if report.get("schema") != "anno.paired/v1" or overview is None:
+        return None
+    cohorts = {row["label"]: row for row in report["rows"]}
+    rows = []
+    for row in overview["rows"]:
+        values = []
+        for cell in row["cells"]:
+            selected = [cohorts[label] for label in cell["cohorts"]]
+            baseline = sum(cohort["baseline"]["correct"] for cohort in selected)
+            candidate = sum(cohort["candidate"]["correct"] for cohort in selected)
+            values.append(f"{baseline:,} → {candidate:,} of {cell['reference']:,}")
+        rows.append([row["label"], values])
+    return {"title": overview["title"], "columns": overview["columns"], "rows": rows}
+
+
+def render_overview_fixture(directory, anno):
+    """Exercise long proportional glyphs, wide tables and full u64 counts in a browser."""
+    source = directory / "wide-overview-paired.json"
+    columns = ["All", "Subset", "A long outcome label", "W" * 20, "Another outcome"]
+    cohort = {
+        "label": "Observed",
+        "role": "Test",
+        "observations": 3,
+        "baseline": {"correct": 2, "unmatched": 1},
+        "candidate": {"correct": 3, "unmatched": 0},
+        "gained": 1,
+        "lost": 0,
+    }
+    cells = [{"cohorts": ["Observed"], "reference": 2**64 - 1} for _ in columns]
+    report = {
+        "schema": "anno.paired/v1",
+        "title": "Paired outcomes",
+        "unit": "documents",
+        "baseline": "Stock",
+        "candidate": "Trial",
+        "rows": [cohort],
+        "overview": {
+            "title": "Narrow-screen results",
+            "columns": columns,
+            "rows": [{"label": "W" * 22, "cells": cells}],
+        },
+    }
+    source.write_text(json.dumps(report), encoding="utf-8")
+    for extension in (".svg", ".html"):
+        subprocess.run(
+            [anno, "viz", "render", source, "-o", source.with_suffix(extension)],
+            check=True,
+        )
+    return source
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="Figure refresh output directory")
+    parser.add_argument(
+        "--anno", type=Path,
+        help="Also render and check a synthetic wide paired overview with this CLI",
+    )
     parser.add_argument(
         "--chrome",
         default=shutil.which("google-chrome") or shutil.which("chromium"),
@@ -226,17 +303,19 @@ def main():
             if not (args.directory / name).is_file():
                 parser.error(f"Missing explorer evidence {name} in {args.directory}.")
     failures = []
-    with sync_playwright() as playwright:
+    with tempfile.TemporaryDirectory() as work, sync_playwright() as playwright:
+        paths = list(inputs)
+        if args.anno:
+            paths.append(render_overview_fixture(Path(work), args.anno.resolve()))
         browser = playwright.chromium.launch(executable_path=args.chrome)
         for width in WIDTHS:
             page = browser.new_page(
                 viewport={"width": width, "height": 900}, offline=True
             )
-            for source in inputs:
+            for source in paths:
                 kind = source.stem.rsplit("-", 1)[1]
-                labels = [
-                    r["label"] for r in json.loads(source.read_text()).get("rows", [])
-                ]
+                report = json.loads(source.read_text())
+                labels = [r["label"] for r in report.get("rows", [])]
                 for suffix in (".svg", ".html"):
                     path = source.with_suffix(suffix)
                     markup = path.read_text(encoding="utf-8")
@@ -248,7 +327,8 @@ def main():
                         issues = page.evaluate(SVG_LAYOUT)
                     else:
                         issues = page.evaluate(
-                            HTML_LAYOUT, {"kind": kind, "labels": labels}
+                            HTML_LAYOUT,
+                            {"kind": kind, "labels": labels, "overview": expected_overview(report)},
                         )
                     failures.extend(
                         f"{path.name} at {width}px: {issue}" for issue in issues
@@ -264,6 +344,8 @@ def main():
         raise SystemExit("\n".join(failures))
     sizes = ", ".join(f"{width}px" for width in WIDTHS)
     extra = " and the dataset explorer" if explorer.is_file() else ""
+    if args.anno:
+        extra += " and the synthetic wide overview"
     print(f"Checked {len(inputs)} native SVG/HTML pairs{extra} at {sizes}.")
 
 
