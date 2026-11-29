@@ -46,7 +46,7 @@
 //! | `UniversalNER` | `llm` | Yes | No | LLM-based extraction |
 //! | `CandleNER` | `candle` | No | No | Pure-Rust inference |
 //! | `GLiNERCandle` | `candle` | Yes | No | Pure-Rust GLiNER |
-//! | `HeuristicCrfNER` | - | No | No | CRF with heuristic emissions |
+//! | `HeuristicCrfNER` | - | No | No | Deprecated hand-written CRF |
 //!
 //! # When to Use What
 //!
@@ -148,10 +148,12 @@ pub mod otter;
 pub(crate) mod python_worker;
 
 // Always available (zero deps beyond std)
-/// CRF sequence labeling with heuristic emission features.
-///
-/// Real CRF layer (Viterbi + transition matrix) with gazetteer/word-shape
-/// emission features. Renamed from `bilstm_crf` for honest naming.
+/// Legacy CRF with fixed emission and transition scores.
+// Mark public builds only. Rust also propagates module deprecation to generated test statics.
+#[cfg_attr(
+    not(test),
+    deprecated(note = "use CrfNER with trained weights for a classical baseline")
+)]
 pub mod heuristic_crf;
 
 #[cfg(feature = "onnx-local")]
@@ -385,6 +387,7 @@ pub mod gliner2_fastino_candle;
 pub use crf::CrfNER;
 pub use ensemble::EnsembleNER;
 pub use heuristic::HeuristicNER;
+#[allow(deprecated)] // Preserve the historical import path until the next breaking release.
 pub use heuristic_crf::HeuristicCrfNER;
 pub use lexicon::LexiconNER;
 pub use nuner::NuNER;

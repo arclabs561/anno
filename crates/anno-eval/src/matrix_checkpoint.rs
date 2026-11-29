@@ -27,7 +27,8 @@ impl Catalog {
         let mut catalog = Self {
             backends: Task::all()
                 .iter()
-                .flat_map(|&t| get_task_backends(t))
+                .copied()
+                .flat_map(crate::eval::task_mapping::selectable_task_backends)
                 .collect(),
             tasks: Task::all().iter().map(Task::code).collect(),
             languages: ["mixed".into(), "unknown".into()].into(),

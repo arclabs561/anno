@@ -4,6 +4,42 @@ fn anno() -> Command {
     Command::new(env!("CARGO_BIN_EXE_anno"))
 }
 
+#[test]
+fn deprecated_heuristic_crf_preserves_its_scorer_and_json_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = anno()
+        .args([
+            "extract",
+            "--model",
+            "heuristic-crf",
+            "--text",
+            "John works at Google.",
+            "--format",
+            "json",
+        ])
+        .env("ANNO_CRF_MODEL_PATH", dir.path().join("missing.json"))
+        .output()
+        .unwrap();
+    assert!(run.status.success(), "{:?}", run.stderr);
+    let notice = anno::backends::catalog::HEURISTIC_CRF_DEPRECATION;
+    assert!(String::from_utf8_lossy(&run.stderr).contains(notice));
+    let doc: serde_json::Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(doc["provenance"]["runtime_model"], "heuristic-crf");
+    let entities = doc["entities"].as_array().unwrap();
+    assert_eq!(entities.len(), 1);
+    assert_eq!(entities[0]["text"], "John");
+    assert_eq!(entities[0]["type"], "PER");
+    assert_eq!(entities[0]["start"], 0);
+    assert_eq!(entities[0]["end"], 4);
+
+    let info = anno()
+        .args(["models", "info", "heuristic-crf"])
+        .output()
+        .unwrap();
+    assert!(info.status.success());
+    assert!(String::from_utf8_lossy(&info.stdout).contains(notice));
+}
+
 fn email_entity(entities: &[serde_json::Value]) -> &serde_json::Value {
     entities
         .iter()
@@ -462,7 +498,15 @@ fn offline_backends_ground_occurrences_in_the_same_multiscript_document() {
         "ensemble",
         "tplinker",
     ] {
-        let output = anno()
+        let mut command = anno();
+        if model == "crf" {
+            command.env(
+                "ANNO_CRF_MODEL_PATH",
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../anno/src/backends/crf_weights.json"),
+            );
+        }
+        let output = command
             .args([
                 "extract", "--model", model, "--format", "json", "--text", &text,
             ])
@@ -570,4 +614,54 @@ fn crf_checkpoint_drives_raw_extraction_and_reports_its_tokenizer() {
 
     std::fs::write(&path, b"invalid checkpoint").unwrap();
     assert!(!extract().status.success());
+}
+
+#[test]
+fn crf_without_an_override_uses_the_trained_bundle_or_requests_weights() {
+    let run = |path: Option<&std::path::Path>| {
+        let mut cmd = anno();
+        cmd.env_remove("ANNO_CRF_MODEL_PATH")
+            .env("ANNO_NO_DOWNLOADS", "1");
+        if let Some(path) = path {
+            cmd.env("ANNO_CRF_MODEL_PATH", path);
+        }
+        cmd.args([
+            "extract",
+            "--model",
+            "crf",
+            "--format",
+            "json",
+            "--text",
+            "Barack Obama visited Paris and Microsoft.",
+        ])
+        .output()
+        .unwrap()
+    };
+    let default = run(None);
+    #[cfg(not(feature = "bundled-crf-weights"))]
+    if !default.status.success() {
+        let error = String::from_utf8_lossy(&default.stderr);
+        assert!(error.contains("ANNO_CRF_MODEL_PATH"), "{error}");
+        assert!(default.stdout.is_empty());
+        return;
+    }
+
+    assert!(
+        default.status.success(),
+        "{}",
+        String::from_utf8_lossy(&default.stderr)
+    );
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../anno/src/backends/crf_weights.json");
+    let explicit = run(Some(&path));
+    assert!(
+        explicit.status.success(),
+        "{}",
+        String::from_utf8_lossy(&explicit.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&default.stdout).unwrap();
+    let pinned: serde_json::Value = serde_json::from_slice(&explicit.stdout).unwrap();
+    assert_eq!(report["provenance"]["runtime_model_version"], "bundled-v1");
+    assert!(!report["entities"].as_array().unwrap().is_empty());
+    assert_eq!(report["entities"], pinned["entities"]);
 }

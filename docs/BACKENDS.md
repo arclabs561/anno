@@ -595,17 +595,24 @@ A linear-chain conditional random field (CRF) combines token scores from feature
 
 | Backend | Method | Status | Notes |
 |---------|--------|--------|-------|
-| `crf` | Conditional random field | stable | Loads fitted JSON from `ANNO_CRF_MODEL_PATH`. Built-in weights are available. |
+| `crf` | Linear-chain CRF | stable | English WikiANN weights in default builds or a fitted JSON checkpoint |
 | `hmm` | Hidden Markov Model | stable | Historical baseline; optional bundled trained params |
-| `heuristic_crf` | Fixed feature and transition scores | stable | Gazetteer and word-shape rules with a dedicated Viterbi decoder |
+| `heuristic_crf` | Fixed feature and transition scores | deprecated | CLI `--model heuristic-crf` reproduces the legacy scorer |
 | `ensemble` | Weighted voting across backends | beta | Combines multiple backend outputs |
 
-`--model crf` selects the classical linear-chain CRF. With a fitted JSON checkpoint, it uses the learned feature and transition weights to choose a BIO label sequence. The default stack composes its own available NER backends. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
+Use `crf` and `hmm` for teaching and reproducible baselines. Anno’s model-development work prioritizes neural NER through native inference. The default stack composes its own available backends. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
 
 **Status**:
 
 - HMM ships with hand-tuned heuristic parameters (baseline/education).
 - HMM can optionally use **bundled trained params** (priors + transitions, compact) when the `bundled-hmm-params` feature is enabled.
+- The default build includes `bundled-crf-weights`. Set `ANNO_CRF_MODEL_PATH` to override the bundled checkpoint for `--model crf` and the evaluation factory. A build without the bundle requires an explicit checkpoint. Missing or invalid checkpoints produce an error.
+- Rust callers can use `CrfNER::from_env()?` for the same selection or `CrfNER::with_weights(path)?` for an explicit file. `CrfNER::new()` and `Default` require the bundle. Migrate callers of the removed `CrfNER::new_heuristic()` to a trained checkpoint. The deprecated standalone `heuristic-crf` has always used a different scorer.
+- Training script: `uv run scripts/train_crf_weights.py`
+  - Default training data: WikiANN (PAN-X) via `unimelb-nlp/wikiann` (config `en`)
+  - License note: the packaged dataset’s license is discussed in `https://huggingface.co/datasets/unimelb-nlp/wikiann/discussions/6`
+  - CoNLL-2003 note: CoNLL-2003’s English text is derived from Reuters/RCV1 and is commonly treated as redistribution-restricted; the CoNLL site notes it “only make[s] available the annotations” and requires separate Reuters corpus access: `http://www.clips.uantwerpen.be/conll2003/ner/`
+
 - Training script (HMM params): `uv run scripts/train_hmm_params.py`
   - Output: `crates/anno/src/backends/hmm_params.json` (priors + transitions + compact emission backoff; no word-identity emissions)
   - Default behavior (when `bundled-hmm-params` is enabled): `HmmNER::new()` uses the bundled params for a real end-to-end baseline.
