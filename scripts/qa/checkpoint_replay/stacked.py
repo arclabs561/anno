@@ -91,7 +91,7 @@ def check_plain_route(cli, case, env, expected):
         [cli.resolve(), "extract", "--quiet", "--format", "json", "--text", case["text"]],
         env=env, capture_output=True, text=True, timeout=180)
     if expected is None:
-        if result.returncode == 0 or "anno models download bert-onnx" not in result.stderr:
+        if result.returncode == 0 or "hf download protectai/bert-base-NER-onnx" not in result.stderr:
             raise ValueError(f"Missing trained NER assets did not produce a diagnosis: {result.stderr}")
         return
     if result.returncode:

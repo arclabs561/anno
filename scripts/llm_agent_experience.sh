@@ -39,7 +39,8 @@ else
     exit 1
   fi
   cat "$TESTDIR/default-error" >&2
-  grep -q 'anno models download bert-onnx' "$TESTDIR/default-error"
+  grep -Fq 'requires a trained neural model' "$TESTDIR/default-error"
+  grep -Eq 'anno models download (bert-onnx|candle-ner)|hf download protectai/bert-base-NER-onnx|anno models checkpoints' "$TESTDIR/default-error"
 fi
 echo ""
 
