@@ -2,7 +2,8 @@
 #[cfg(feature = "onnx-local")]
 use crate::cli::commands::model_routing::stacked_layer_preflight;
 use crate::cli::commands::model_routing::{
-    extract_candidates, general_model_setup, preflight, privacy_route, specific_backend, Preflight, PrivacyRoute,
+    extract_candidates, general_model_setup, preflight, privacy_route, specific_backend, Preflight,
+    PrivacyRoute,
 };
 use crate::cli::parser::ModelBackend;
 use clap::{Args, Subcommand};
