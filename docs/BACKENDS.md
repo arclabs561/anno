@@ -25,16 +25,30 @@ When preparing a checkpoint inside this checkout, use the ignored top-level `mod
 
 ### Defaults by task
 
-| Request | Selection when you omit `--model` |
+| Request | Automatic selection |
 |---|---|
-| `anno extract` with ordinary text or an output filter such as `--types PER` | Uses the Stacked backend. Compiled features and available weights determine which layers run. |
-| `anno extract --extract-types 'musician,instrument'` | Tries prepared Otter Cross, configured GLiNEREL, then prepared Otter Bi. With `gliner2-fastino`, a prepared local GLiNER2.5 checkpoint is the next candidate. Then it tries native GLiNER when the build and download settings allow it. If none can run, the command explains how to prepare a schema-capable model. |
-| `anno extract --extract-relations` | Prefers configured GLiNEREL or a prepared joint GLiNER-RelEx export. Otherwise uses the normal extraction and relation fallback. JSON output identifies the selected model and relation producer. |
+| `anno extract`, `anno batch`, or ordinary extraction with an output filter such as `--types PER` | Tries prepared BERT ONNX, NuNER, native GLiNER, Otter Cross, Otter Bi, GLiNEREL, GLiNER2.5, GLiNER Bi and GLiNER Candle, in order. A prepared specialist can serve ordinary extraction on its own. With downloads enabled, BERT precedes native GLiNER for acquisition. |
+| `anno extract --extract-types 'musician,instrument'` | Tries prepared Otter Cross, Otter Bi, GLiNEREL, GLiNER2.5 (with `gliner2-fastino`), native GLiNER, GLiNER Bi and GLiNER Candle in order. Local candidates take precedence over downloads. |
+| `anno extract --extract-relations`, with or without custom entity labels | Requires configured GLiNEREL or a prepared joint GLiNER-RelEx export. If neither loads, the command reports how to prepare a relation model. |
 | `anno privacy --types CONTACT` | Uses a prepared GLiNER2-PII with local contact rules. A build or installation without that checkpoint uses the local rules. This route does no model downloads. [Contact masking results](models/gliner2-pii.md) |
 
-On 80 custom-schema test sentences, Otter Cross led the four prepared backends at 69.97% exact typed-span F1. GLiNEREL used the least memory and had the lowest warm latency. On 128 English news sentences with three conventional labels, selecting `--model bert-onnx` gave 88.10% F1 versus 80.47% for the fully prepared default stack. [Paired results, source coverage and timing](eval/ner-defaults-panel.md)
+On 80 custom-schema sentences from CrossNER music and politics and English and Russian MultiNERD, Otter Cross led the four tested backends at 69.97% exact typed-span F1. GLiNEREL used the least memory and had the lowest warm latency. On 128 English CoNLL news sentences, BERT scored 88.10% F1 versus 80.47% for the fully prepared Stacked backend. That comparison counted only person, organization and location mentions. [Paired results, source coverage and timing](eval/ner-defaults-panel.md)
 
-Passing `--model` selects that backend explicitly. An extraction model specified by the active profile also takes precedence over automatic selection.
+An active profile can supply the model when the CLI selector is omitted.
+Passing `--model auto` explicitly requests task-aware selection. Within each
+row, the CLI tries eligible local candidates before download-capable candidates,
+skipping backends absent from the build. Otter and GLiNEREL require configured
+worker assets. GLiNER2.5 needs `gliner2-fastino` and a prepared checkpoint. A named
+backend such as `--model bert-onnx` selects that implementation directly.
+`ANNO_NO_DOWNLOADS=1` restricts selection to locally available assets. If
+automatic extraction cannot load a trained model, it reports setup guidance.
+The standard BERT checkpoint has a fixed CoNLL label inventory (PER, ORG, LOC
+and MISC). `--types` filters emitted labels. Use `--extract-types` for a new
+label such as `musical instrument`. For rules, run
+`anno extract --model pattern --text 'Contact reader@example.org'` or
+`anno extract --model heuristic --text 'Marie Curie visited Paris.'`. The
+`stacked` and fitted `crf` backends are also explicit choices.
+[CLI routing](../crates/anno-cli/src/cli/commands/model_routing.rs)
 
 ### Model entry points
 
@@ -73,13 +87,15 @@ For NuNER Zero-4k, FP32 and QUInt8 both scored 50.7% exact span-and-label F1 on 
 
 For overlapping or nested mentions, inspect W2NER’s word-grid output and the simplifications in its local export. For a hosted model, UniversalNER uses a configured chat-completions endpoint. API availability, model ID and offset recovery then become part of the run. [W2NER export](#architecture-specific-gotchas) · [LLM setup](#neural-llm-feature-llm)
 
-The extraction default `stacked` combines rules and available models. Its ONNX configuration attempts BERT and NuNER, then tries GLiNER if neither loads. Its rule layers can still extract entities without a neural model. For a deterministic rule-only run, select `pattern` explicitly. `ANNO_NO_DOWNLOADS=1` permits cached weights. Evaluation IDs can differ from CLI names, for example `bert_onnx` and `gliner_onnx` in evaluations versus `--model bert-onnx` and `--model gliner` in extraction. [Evaluation panels](../scripts/qa/core-panel.json) · [CLI model selectors](../crates/anno-cli/src/cli/parser.rs)
+The explicit `stacked` backend combines patterns, heuristics and available
+neural layers. Evaluation IDs can differ from CLI names, for example
+`bert_onnx` and `gliner_onnx` in evaluations correspond to `--model bert-onnx`
+and `--model gliner`. [Evaluation panels](../scripts/qa/core-panel.json) · [CLI model selectors](../crates/anno-cli/src/cli/parser.rs)
 
-Rust `anno::extract` also constructs the default stack. The Python
-`anno_py.extract` convenience function and `Extractor()` explicitly construct
-pattern and heuristic layers, including in ONNX builds. Python callers select
-`Extractor(backend="bert")` or `Extractor(backend="gliner")` to run a neural
-NER backend in an ONNX-enabled wheel. [Python bindings](../crates/anno-py/README.md)
+Rust `anno::extract` and Python `anno_py.extract` and `anno_py.Extractor()` use
+trained models for ordinary NER. If none can load, the error explains how to
+prepare a model. Python callers who want rule-based extraction can choose
+`anno_py.Extractor(backend="offline")`. [Rust API](../crates/anno/src/lib.rs) · [Python API](../crates/anno-py/README.md)
 
 ### Build the Rust library for local ONNX weights
 
@@ -648,7 +664,7 @@ A linear-chain conditional random field (CRF) combines token scores from feature
 | `heuristic_crf` | Fixed feature and transition scores | deprecated | CLI `--model heuristic-crf` reproduces the legacy scorer |
 | `ensemble` | Weighted voting across backends | beta | Combines multiple backend outputs |
 
-Use `crf` and `hmm` for teaching and reproducible baselines. Anno’s model-development work prioritizes neural NER through native inference. The default stack composes its own available backends. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
+Use `crf` and `hmm` for teaching and reproducible baselines. Anno’s model-development work prioritizes neural NER through native inference. The explicit `stacked` backend composes its own available layers. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
 
 **Status**:
 
@@ -714,17 +730,17 @@ Pointers (for “what good looks like” in classical NER):
 - The McCallum CRF tutorial discusses the relationship between **HMMs** and **CRFs** in NLP. See: `https://people.cs.umass.edu/~mccallum/papers/crf-tutorial.pdf`
 - The CoNLL-2003 shared task paper summarizes baseline behavior and the variety of systems used at the time. See: `https://ar5iv.labs.arxiv.org/html/cs/0306050`
 
-### Patterns, heuristics, and composed defaults
+### Patterns, heuristics, and composed models
 
 | Backend | Method | Entity Types |
 |---------|--------|--------------|
-| `stacked` (default) | Pattern + heuristic, plus available ML layers with `onnx` | PER, ORG, LOC, DATE, MONEY, etc. |
+| `stacked` | Pattern + heuristic, plus available ML layers with `onnx` | PER, ORG, LOC, DATE, MONEY, etc. |
 | `pattern` | Regex | DATE, MONEY, EMAIL, URL, PHONE |
 | `heuristic` | Capitalization + context | PER, ORG, LOC |
 
 Use `pattern` in production for fields whose syntax determines the span, such as an email address or a URL. Check lookalikes and boundary cases against labeled examples for the field. A date in a URL path and a date beside that URL exercise different boundaries. [Regex property tests](../crates/anno/src/backends/regex/proptests.rs)
 
-The standalone `heuristic` name finder supplies a cheap teaching and offline evaluation baseline. The stack can also use it when neural inference is unavailable. Direct general-purpose person, organization and location extraction work toward trained neural backends.
+The explicit `heuristic` name finder supplies a teaching and offline evaluation baseline. The `stacked` backend can include it as a layer.
 
 ## GLiNER entity type limit
 
