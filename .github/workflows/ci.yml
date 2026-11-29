@@ -285,6 +285,9 @@ jobs:
       - name: Replay index revisions and downstream queries
         run: bash scripts/verification/check_index_replay.sh
       - name: Check multilingual source coordinates
+        env:
+          ANNO_CRF_MODEL_PATH: ${{ github.workspace }}/crates/anno/tests/fixtures/wikiann-en-crf.json
+          ANNO_NO_DOWNLOADS: "1"
         run: |
           cargo build --locked -p anno-cli --no-default-features --features "eval extractor-readability heuristic-fr"
           python3 scripts/verification/check_language_spans.py "${CARGO_TARGET_DIR:-target}/debug/anno" language-spans.json
