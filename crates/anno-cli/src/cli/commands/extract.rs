@@ -156,7 +156,7 @@ pub struct ExtractArgs {
 
 // Construct a candidate once. A partially configured optional worker can fail to
 // initialize even with a complete checkpoint (for example, a missing interpreter).
-pub(super) fn load_extract_model<T>(
+fn load_extract_model<T>(
     requested: Option<ModelBackend>,
     custom_schema: bool,
     relations: bool,
@@ -192,6 +192,19 @@ pub(super) fn load_extract_model<T>(
     };
     failures.push(setup.into());
     Err(failures.join("\n"))
+}
+
+/// Select and initialize the ordinary, unprompted extraction backend once per workflow.
+pub(super) fn load_general_model(
+    model: ModelBackend,
+) -> Result<(ModelBackend, Box<dyn anno::Model>), String> {
+    load_extract_model(
+        super::model_routing::specific_backend(Some(model)),
+        false,
+        false,
+        |candidate| super::model_routing::preflight(candidate, false, false).eligible,
+        ModelBackend::create_model,
+    )
 }
 
 /// Execute the extract command.

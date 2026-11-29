@@ -40,7 +40,7 @@ pub struct ExportArgs {
     pub format: ExportFormat,
 
     /// Backend for raw input only. Saved documents use their recorded entities and relations.
-    #[arg(short, long, default_value = "stacked")]
+    #[arg(short, long, default_value = "auto")]
     pub model: ModelBackend,
 
     /// Overwrite existing files
@@ -359,7 +359,7 @@ pub fn run(args: ExportArgs) -> Result<(), String> {
         None
     };
     let plain_model = if needs_model && relation_model.is_none() {
-        Some(args.model.create_model()?)
+        Some(super::extract::load_general_model(args.model)?.1)
     } else {
         None
     };

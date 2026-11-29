@@ -117,6 +117,94 @@ fn batch_and_single_document_requests_share_the_general_backend() {
 }
 
 #[test]
+fn general_workflows_require_a_learned_model_for_raw_text_only() {
+    let dir = tempdir().unwrap();
+    let text = "Contact mira@example.org.";
+    let input = dir.path().join("notes");
+    fs::create_dir(&input).unwrap();
+    let file = input.join("note.txt");
+    fs::write(&file, text).unwrap();
+    let destination = dir.path().join("exported");
+    for args in [
+        vec!["pipeline", text],
+        vec![
+            "watch",
+            "--directory",
+            input.to_str().unwrap(),
+            "--initial",
+            "--max-files",
+            "1",
+        ],
+        vec!["explain", "--text", text],
+        vec!["dataset", "context", "--text", text],
+        vec![
+            "export",
+            "--input",
+            file.to_str().unwrap(),
+            "--output",
+            destination.to_str().unwrap(),
+            "--format",
+            "brat",
+        ],
+    ] {
+        let offline = command(dir.path(), &args)
+            .env("BERT_ONNX_MODEL_PATH", dir.path().join("missing-bert"))
+            .env("NUNER_MODEL_PATH", dir.path().join("missing-nuner"))
+            .output()
+            .unwrap();
+        assert!(!offline.status.success(), "{args:?}");
+        let stderr = String::from_utf8_lossy(&offline.stderr);
+        assert!(
+            stderr.contains("Automatic entity extraction requires a trained neural model"),
+            "{args:?}: {stderr}"
+        );
+        let explicit = command(dir.path(), &args)
+            .args(["--model", "pattern"])
+            .output()
+            .unwrap();
+        assert!(
+            explicit.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&explicit.stderr)
+        );
+    }
+
+    let annotated = dir.path().join("saved.json");
+    let docs = command(
+        dir.path(),
+        &[
+            "extract", "--model", "pattern", "--text", text, "--format", "grounded",
+        ],
+    )
+    .output()
+    .unwrap();
+    assert!(docs.status.success());
+    fs::write(&annotated, docs.stdout).unwrap();
+    let converted = command(
+        dir.path(),
+        &[
+            "export",
+            "--input",
+            annotated.to_str().unwrap(),
+            "--output",
+            destination.to_str().unwrap(),
+            "--format",
+            "brat",
+        ],
+    )
+    .output()
+    .unwrap();
+    assert!(
+        converted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&converted.stderr)
+    );
+    assert!(fs::read_to_string(destination.join("saved.ann"))
+        .unwrap()
+        .contains("mira@example.org"));
+}
+
+#[test]
 fn auto_custom_labels_cannot_silently_emit_heuristic_locations() {
     let dir = tempdir().unwrap();
     fs::write(dir.path().join("saved.toml"), "model = \"auto\"\n").unwrap();

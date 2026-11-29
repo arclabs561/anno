@@ -26,7 +26,7 @@ pub struct ContextArgs {
     pub text: Option<String>,
 
     /// Model backend
-    #[arg(short, long, default_value = "stacked")]
+    #[arg(short, long, default_value = "auto")]
     pub model: ModelBackend,
 
     /// Context window size (characters before/after)
@@ -105,7 +105,7 @@ pub fn run(args: ContextArgs) -> Result<(), String> {
     };
 
     // Create model and extract entities
-    let model = args.model.create_model()?;
+    let (_, model) = super::extract::load_general_model(args.model)?;
     let entities = model
         .extract_entities(&text, None)
         .map_err(|e| format!("Extraction failed: {}", e))?;

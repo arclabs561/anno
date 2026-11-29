@@ -389,13 +389,7 @@ pub fn run(mut args: BatchArgs) -> Result<(), String> {
     }
 
     // Resolve one concrete backend for the whole batch and use its identity in every result.
-    let (selected, model) = super::extract::load_extract_model(
-        super::model_routing::specific_backend(Some(args.model)),
-        false,
-        false,
-        |candidate| super::model_routing::preflight(candidate, false, false).eligible,
-        ModelBackend::create_model,
-    )?;
+    let (selected, model) = super::extract::load_general_model(args.model)?;
     args.model = selected;
 
     // Resolve the cache root only for runs whose effective extraction identity
