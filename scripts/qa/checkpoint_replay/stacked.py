@@ -1,4 +1,4 @@
-"""Replay the CLI's default stack with only the pinned checkpoints available."""
+"""Replay automatic CLI selection and the explicit stock stack with isolated checkpoints."""
 import argparse
 from contextlib import contextmanager
 import json
@@ -41,10 +41,7 @@ def offline_stack(models, *, bert, fetch=False):
             (root / "refs/main").write_text(revision)
             for name in spec["files"]:
                 (snapshot / name).symlink_to((directory / name).resolve())
-        hub = str(Path(home) / "hub")
-        yield {**os.environ, "HF_HOME": home, "HF_HUB_CACHE": hub, "ANNO_CONFIG_DIR": home,
-               "HUGGINGFACE_HUB_CACHE": hub, "ANNO_NO_DOWNLOADS": "1",
-               "HF_HUB_OFFLINE": "1", "TOKENIZERS_PARALLELISM": "false"}
+        yield offline_env(home)
 
 
 def observe(worker, texts, bert, env, timeout=180, *, fallback=False):
@@ -69,13 +66,75 @@ def observe(worker, texts, bert, env, timeout=180, *, fallback=False):
     return rows
 
 
+def offline_env(directory):
+    # The caller may already have model directories configured for unrelated tests.
+    hub = str(Path(directory) / "hub")
+    excluded = {"BERT_ONNX_MODEL_PATH", "NUNER_MODEL_PATH", "GLINER_MODEL_DIR", "OTTER_CROSS_MODEL_DIR",
+                "OTTER_BI_MODEL_DIR", "ANNO_GLINEREL_MODEL_DIR"}
+    return {
+        **{k: v for k, v in os.environ.items() if k not in excluded},
+        "HF_HOME": directory, "HF_HUB_CACHE": hub, "HUGGINGFACE_HUB_CACHE": hub,
+        "ANNO_CONFIG_DIR": directory, "ANNO_CACHE_DIR": directory, "HF_HUB_OFFLINE": "1",
+        "ANNO_NO_DOWNLOADS": "1", "TOKENIZERS_PARALLELISM": "false",
+        "GLINER_POLY_MODEL_PATH": str(Path(directory) / "absent-poly"),
+        "GLINER25_MODEL_DIR": str(Path(directory) / "absent-25"),
+        "GLINER2_PII_MODEL_DIR": str(Path(directory) / "absent-pii"),
+    }
+
+
+def check_plain_route(cli, case, env, expected):
+    plan = json.loads(subprocess.check_output(
+        [cli.resolve(), "models", "explain", "extract", "--json"], env=env, text=True, timeout=30))
+    if plan["planned_first_attempt"] != expected:
+        raise ValueError(f"Expected automatic selection {expected}, got {plan}")
+    result = subprocess.run(
+        [cli.resolve(), "extract", "--quiet", "--format", "json", "--text", case["text"]],
+        env=env, capture_output=True, text=True, timeout=180)
+    if expected is None:
+        if result.returncode == 0 or "anno models download bert-onnx" not in result.stderr:
+            raise ValueError(f"Missing trained NER assets did not produce a diagnosis: {result.stderr}")
+        return
+    if result.returncode:
+        raise RuntimeError(f"Automatic extraction failed: {result.stderr}")
+    record = json.loads(result.stdout)
+    if record["provenance"]["runtime_model"] != expected:
+        raise ValueError(f"Automatic extraction selected the wrong runtime: {record['provenance']}")
+    if source_spans(record, case["text"]) != sorted(case["spans"]):
+        raise ValueError(f"Unexpected {expected} typed spans for automatic extraction")
+
+
+def check_contact_rules(cli, env):
+    # CONTACT-only privacy has a dedicated fallback when the specialist is absent.
+    for selector in ([], ["--model", "auto"]):
+        plan = json.loads(subprocess.check_output(
+            [cli.resolve(), "models", "explain", "privacy", "--types", "CONTACT", *selector, "--json"],
+            env=env, text=True, timeout=30))
+        if plan["planned_first_attempt"] != "contact-rules":
+            raise ValueError(f"Expected the CONTACT rule route: {plan}")
+        redacted = subprocess.check_output(
+            [cli.resolve(), "--color", "never", "privacy", "--types", "CONTACT", "--action", "redact",
+             *selector, "--text", "Email ada@example.org."], env=env, text=True, timeout=30)
+        if redacted != "Email [CONTACT_1].\n":
+            raise ValueError(f"Unexpected CONTACT-only redaction for {selector}")
+
+
+def source_spans(record, text):
+    spans = []
+    for entity in record["entities"]:
+        start, end = entity["start"], entity["end"]
+        if not 0 <= start < end <= len(text) or text[start:end] != entity["text"]:
+            raise ValueError(f"CLI surface and character offsets disagree: {entity}")
+        spans.append([start, end, entity["type"]])
+    return sorted(spans)
+
+
 def extract_with_explained_stack(cli, text, env, expected_layers):
     """Compare offline preflight, actual provenance, and independently expected layers."""
     plan = json.loads(subprocess.check_output(
-        [cli.resolve(), "models", "explain", "extract", "--json"],
+        [cli.resolve(), "models", "explain", "extract", "--model", "stacked", "--json"],
         env=env, text=True, timeout=30))
     if plan["planned_first_attempt"] != "stacked":
-        raise ValueError(f"Expected ordinary extraction to select stacked: {plan}")
+        raise ValueError(f"Expected explicit stacked preflight: {plan}")
     planned = [layer["model"] for layer in plan["stacked_layers"] if layer["eligible"]]
     # The CLI selector for the regex backend is named pattern.
     layers = ["regex" if name == "pattern" else name for name in planned]
@@ -83,11 +142,11 @@ def extract_with_explained_stack(cli, text, env, expected_layers):
         raise ValueError(f"Preflight proposed {layers}, expected {expected_layers}")
 
     record = json.loads(subprocess.check_output(
-        [cli.resolve(), "extract", "--quiet", "--format", "json", "--text", text],
+        [cli.resolve(), "extract", "--model", "stacked", "--quiet", "--format", "json", "--text", text],
         env=env, text=True, timeout=180))
     runtime = record["provenance"]["runtime_model"]
     if runtime != "stacked(" + "+".join(layers) + ")":
-        raise ValueError(f"Default CLI selected {runtime}, preflight proposed {layers}")
+        raise ValueError(f"Explicit stack selected {runtime}, preflight proposed {layers}")
     return record
 
 
@@ -109,10 +168,12 @@ def main():
         "worker_sha256": digest(args.worker), "cli_sha256": digest(args.cli), "ort_sha256": ORT_SHA256,
         "nuner": CHECKPOINT, "bert": BERT_CHECKPOINT, "runs": {}}
     with TemporaryDirectory(prefix="anno-empty-stack-") as home:
-        hub = str(Path(home) / "hub")
-        env = {**os.environ, "HF_HOME": home, "HF_HUB_CACHE": hub, "HUGGINGFACE_HUB_CACHE": hub,
-               "ANNO_CONFIG_DIR": home, "ANNO_NO_DOWNLOADS": "1", "HF_HUB_OFFLINE": "1"}
+        env = offline_env(home)
+        check_plain_route(args.cli, cases[0], env, None)
+        check_contact_rules(args.cli, env)
         extract_with_explained_stack(args.cli, cases[0]["text"], env, ["regex", "heuristic"])
+        report["empty_cache"] = {"automatic_selection": None, "explicit_stack": "stacked(regex+heuristic)",
+                                 "contact_only_privacy": "contact-rules"}
     for bert in (False, True):
         name = "with_bert" if bert else "without_bert"
         with offline_stack(args.models, bert=bert, fetch=args.fetch) as env:
@@ -126,8 +187,9 @@ def main():
                     raise ValueError(f"Unexpected NuNER fallback decision for {name}: {opt_in}")
                 if sorted(opt_in["spans"]) != sorted(case["spans"]):
                     raise ValueError(f"Unexpected NuNER fallback spans for {name}: {opt_in}")
-            # Exercise the ordinary CLI entry point as well as the detailed layer observer.
             case = cases[0]
+            automatic_model = "bert-onnx" if bert else "nuner"
+            check_plain_route(args.cli, case, env, automatic_model)
             record = extract_with_explained_stack(
                 args.cli, case["text"], env, [layer for layer, _ in rows[0]["layers"]])
             runtime = record["provenance"]["runtime_model"]
@@ -139,14 +201,9 @@ def main():
                     capture_output=True, text=True, timeout=180)
                 if explicit.returncode == 0 or BERT_CHECKPOINT.split("@")[0] not in explicit.stderr:
                     raise ValueError("Missing explicit BERT checkpoint silently fell back or lacked a diagnosis")
-            spans = []
-            for entity in record["entities"]:
-                start, end = entity["start"], entity["end"]
-                if not 0 <= start < end <= len(case["text"]) or case["text"][start:end] != entity["text"]:
-                    raise ValueError(f"CLI surface and character offsets disagree: {entity}")
-                spans.append([start, end, entity["type"]])
-            if sorted(spans) != sorted(rows[0]["spans"]):
-                raise ValueError(f"Default CLI spans differ for {name}: {spans}")
+            spans = source_spans(record, case["text"])
+            if spans != sorted(rows[0]["spans"]):
+                raise ValueError(f"Explicit stack CLI spans differ for {name}: {spans}")
 
         if args.aggregate:
             report["runs"][name] = {
@@ -159,6 +216,7 @@ def main():
         else:
             report["runs"][name] = {"layers": rows, "fallback_layers": fallback_rows,
                                    "cli_runtime": runtime, "cli_spans": spans}
+        report["runs"][name]["automatic_model"] = automatic_model
     args.receipt.write_text(json.dumps(report, indent=2) + "\n")
 
 

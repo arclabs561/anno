@@ -138,7 +138,7 @@ jobs:
         run: |
           cargo test --locked -p anno-cli --no-default-features --features onnx-local,extractor-html2text --test models_explain
           cargo test --locked -p anno-eval --no-default-features --features eval,onnx-local --test optional_model_files
-      - name: Replay the default CLI and stock routing with and without BERT
+      - name: Replay trained CLI selection and explicit stack routing with and without BERT
         run: |
           sudo systemd-run --pipe --wait --collect --uid="$(id -un)" --working-directory="$PWD" \
             -p MemoryMax=6G -p MemorySwapMax=0 -p CPUQuota=200% \
@@ -146,7 +146,7 @@ jobs:
             "$(command -v python)" scripts/qa/checkpoint_replay/stacked.py \
             --cli target/debug/anno --worker target/debug/examples/stacked_nuner_routing \
             --models "$RUNNER_TEMP/anno-stacked-weights" --aggregate --receipt stacked-receipt.json > "$RUNNER_TEMP/stacked.log" 2>&1 || {
-                echo "::error::Default-stack routing verification failed. Replay the pinned fixtures to inspect predictions locally."
+                echo "::error::Trained model selection or explicit stack verification failed. Replay the pinned fixtures to inspect predictions locally."
                 exit 1
               }
       - name: Install the ONNX and Fastino wheel into a clean environment
