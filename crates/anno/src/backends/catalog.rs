@@ -166,7 +166,7 @@ pub static BACKEND_CATALOG: &[BackendInfo] = &[
         status: BackendStatus::Stable,
         zero_shot: false,
         gpu_support: false,
-        description: "Classical baseline using bundled trained weights or a local CRF checkpoint (ANNO_CRF_MODEL_PATH)",
+        description: "Classical baseline using pinned Hub weights or a local CRF checkpoint (ANNO_CRF_MODEL_PATH)",
         recommended_models: &[],
     },
     BackendInfo {
@@ -175,7 +175,7 @@ pub static BACKEND_CATALOG: &[BackendInfo] = &[
         status: BackendStatus::Stable,
         zero_shot: false,
         gpu_support: false,
-        description: "HMM sequence labeling baseline (optional bundled params)",
+        description: "HMM sequence labeling baseline (optional verified Hub parameters)",
         recommended_models: &[],
     },
     BackendInfo {

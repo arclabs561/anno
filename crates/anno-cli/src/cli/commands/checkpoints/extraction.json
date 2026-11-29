@@ -53,7 +53,7 @@
     "source": "https://github.com/arclabs561/anno/blob/61a484cba57f6194a861673e5fd7b81dacf20c60/scripts/train_crf_weights.py",
     "preparation": "scripts/train_crf_weights.py",
     "guide": "docs/BACKENDS.md",
-    "notes": "Default builds ship trained English WikiANN weights. Fit an anno-crf-v2 JSON checkpoint with the preparation script and set ANNO_CRF_MODEL_PATH to its path to override them. Builds without bundled-crf-weights require an explicit checkpoint."
+    "notes": "Fetches the pinned English WikiANN table on first use. Set ANNO_CRF_MODEL_PATH to a fitted JSON to override it. Offline use requires the cached table or a local file."
   },
   {
     "id": "deberta-v3",
@@ -197,7 +197,7 @@
     "source": "https://github.com/arclabs561/anno/blob/1ac5507868dd4e5ba3b2698a85f0cc749da9b912/crates/anno/src/backends/hmm_params.json",
     "preparation": "scripts/train_hmm_params.py",
     "guide": "docs/BACKENDS.md",
-    "notes": "Enable the anno crate feature bundled-hmm-params to load the compact bundled parameters. The baseline can also run without them."
+    "notes": "Enable the anno crate feature bundled-hmm-params to load the pinned Hub parameters. The baseline can also run without them."
   },
   {
     "id": "kniv",

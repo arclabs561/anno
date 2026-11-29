@@ -193,16 +193,23 @@ impl CrfScoring {
 }
 
 impl CrfNER {
-    /// Use the embedded WikiANN English checkpoint.
-    #[cfg(feature = "bundled-crf-weights")]
-    #[must_use]
-    pub fn new() -> Self {
+    /// Build a CRF from a weight table supplied by the host.
+    pub fn from_weights(weights: HashMap<String, f64>) -> Self {
+        Self::from_weight_table(weights, "host-supplied".to_owned())
+    }
+
+    /// Load the pinned English table from the native Hub cache or enabled transport.
+    #[cfg(all(feature = "hub-crf-weights", not(target_arch = "wasm32")))]
+    pub fn from_hub() -> Result<Self> {
         static WEIGHTS: OnceLock<HashMap<String, f64>> = OnceLock::new();
-        let weights = WEIGHTS.get_or_init(|| {
-            serde_json::from_str(include_str!("../crf_weights.json"))
-                .expect("embedded WikiANN CRF checkpoint must be valid JSON")
-        });
-        Self::from_weight_table(weights.clone(), "bundled-v1".to_owned())
+        const DIGEST: &str = "77f25b81e528750835349a766a8056435b8d65110de1362d2733cff7f0b985a0";
+        let weights = crate::backends::classical_assets::load(&WEIGHTS, "crf_weights.json", DIGEST)
+            .map_err(|error| {
+                crate::Error::Retrieval(format!(
+                    "{error} Alternatively set ANNO_CRF_MODEL_PATH to a local checkpoint."
+                ))
+            })?;
+        Ok(Self::from_weight_table(weights, format!("sha256:{DIGEST}")))
     }
 
     fn from_weight_table(weights: HashMap<String, f64>, version: String) -> Self {
@@ -411,26 +418,41 @@ impl CrfNER {
         Self::from_file(Path::new(path))
     }
 
-    /// Whether a local checkpoint file is configured or the build contains the bundled one.
-    /// Construction reads and validates the selected checkpoint.
+    /// Whether an override, cached table, or enabled download can supply weights.
     #[must_use]
     pub fn weights_available() -> bool {
-        match std::env::var_os("ANNO_CRF_MODEL_PATH") {
-            Some(path) => Path::new(&path).is_file(),
-            None => cfg!(feature = "bundled-crf-weights"),
+        if let Some(path) = std::env::var_os("ANNO_CRF_MODEL_PATH") {
+            return Path::new(&path).is_file();
         }
+        #[cfg(all(feature = "hub-crf-weights", not(target_arch = "wasm32")))]
+        {
+            Self::weights_cached()
+                || (cfg!(feature = "hub-downloads") && !crate::env::model_downloads_disabled())
+        }
+        #[cfg(not(all(feature = "hub-crf-weights", not(target_arch = "wasm32"))))]
+        false
     }
 
-    /// Use the checkpoint at `ANNO_CRF_MODEL_PATH`, or the bundled WikiANN checkpoint.
-    /// An explicit unusable path or a build without either source returns an error.
+    /// Probe the pinned snapshot without fetching it. Loading also verifies its digest.
+    #[must_use]
+    pub fn weights_cached() -> bool {
+        #[cfg(all(feature = "hub-crf-weights", not(target_arch = "wasm32")))]
+        {
+            crate::backends::classical_assets::cached_path("crf_weights.json").is_file()
+        }
+        #[cfg(not(all(feature = "hub-crf-weights", not(target_arch = "wasm32"))))]
+        false
+    }
+
+    /// Read an explicit checkpoint first, otherwise use the pinned English table.
     pub fn from_env() -> Result<Self> {
         match std::env::var_os("ANNO_CRF_MODEL_PATH") {
             Some(path) => Self::from_file(Path::new(&path)),
-            #[cfg(feature = "bundled-crf-weights")]
-            None => Ok(Self::new()),
-            #[cfg(not(feature = "bundled-crf-weights"))]
+            #[cfg(all(feature = "hub-crf-weights", not(target_arch = "wasm32")))]
+            None => Self::from_hub(),
+            #[cfg(not(all(feature = "hub-crf-weights", not(target_arch = "wasm32"))))]
             None => Err(crate::Error::feature_not_available(
-                "CRF weights are required: set ANNO_CRF_MODEL_PATH to a local checkpoint or enable bundled-crf-weights",
+                "CRF weights are required: set ANNO_CRF_MODEL_PATH to a local checkpoint or enable hub-crf-weights",
             )),
         }
     }

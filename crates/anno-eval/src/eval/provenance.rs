@@ -318,6 +318,7 @@ pub(crate) fn current_build_provenance() -> EvalBuildProvenance {
         ("eval-profiling", cfg!(feature = "eval-profiling")),
         ("eval-bias", cfg!(feature = "eval-bias")),
         ("heuristic-fr", cfg!(feature = "heuristic-fr")),
+        ("hub-crf-weights", cfg!(feature = "hub-crf-weights")),
         ("bundled-crf-weights", cfg!(feature = "bundled-crf-weights")),
         ("bundled-hmm-params", cfg!(feature = "bundled-hmm-params")),
     ]
