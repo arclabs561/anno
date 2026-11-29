@@ -143,7 +143,8 @@ impl GLiNEROnnx {
         }
     }
 
-    /// Probe a prepared v1 export without creating a session or consulting the Hub.
+    /// Check for the required local filenames. Construction validates their contents,
+    /// including the ONNX inputs and classification output.
     pub fn local_assets_available(dir: &std::path::Path) -> bool {
         LocalGlinerExport::from_dir(dir, GLiNERConfig::default().prefer_quantized).is_ok()
     }
@@ -151,7 +152,8 @@ impl GLiNEROnnx {
     /// Load a prepared GLiNER v1 uni-encoder from disk. The export must contain
     /// tokenizer.json and gliner_config.json at its root, and model.onnx,
     /// model_quantized.onnx, or model_int8.onnx at the root or under onnx/.
-    /// Supports span and token heads. Bi-encoder and joint relation graphs
+    /// Supports span and token heads. A multi-output export must name its
+    /// classification output `logits`. Bi-encoder and joint relation graphs
     /// require their dedicated loading paths.
     pub fn from_local(dir: &std::path::Path) -> Result<Self> {
         Self::from_local_with_config(dir, GLiNERConfig::default())
@@ -311,12 +313,25 @@ impl GLiNEROnnx {
         // Token-level classifiers (e.g., gliner-pii-edge) don't have these.
         let has_span_inputs = session.inputs().iter().any(|i| i.name() == "span_idx");
 
+        // An ONNX graph may expose encoder features or diagnostics before the
+        // classifier. Use its name both for validation and at inference.
+        let outputs = session.outputs();
+        let head = match outputs.iter().find(|output| output.name() == "logits") {
+            Some(output) => output,
+            None if outputs.len() == 1 => &outputs[0],
+            // Preserve the historical first-output fallback for Hub models.
+            None if hub.is_some() && !outputs.is_empty() => &outputs[0],
+            None => {
+                return Err(Error::ModelInit(format!(
+                    "{} needs one classification output or a named logits output",
+                    model_path.display()
+                )))
+            }
+        };
+        let entity_output = head.name().to_owned();
         let token_head = !has_span_inputs
             && encoder_mode == config::EncoderMode::Uni
-            && session.outputs().first().is_some_and(|output| {
-                matches!(output.dtype(), ort::value::ValueType::Tensor { shape, .. }
-                    if shape.len() == 4 && shape[3] == 3)
-            });
+            && matches!(head.dtype(), ort::value::ValueType::Tensor { shape, .. } if shape.len() == 4 && shape[3] == 3);
 
         if hub.is_none() {
             use ort::value::{TensorElementType, ValueType};
@@ -342,10 +357,8 @@ impl GLiNEROnnx {
                 };
                 expected.contains(&name) && matches!(input.dtype(), ValueType::Tensor {ty, shape, ..} if *ty == element && shape.len() == rank)
             });
-            let supported_head = session.outputs().first().is_some_and(|output| {
-                matches!(output.dtype(), ValueType::Tensor { ty: TensorElementType::Float32, shape, .. }
-                    if token_head || (has_span_inputs && matches!(shape.len(), 3 | 4)))
-            });
+            let supported_head = matches!(head.dtype(), ValueType::Tensor { ty: TensorElementType::Float32, shape, .. }
+                if token_head || (has_span_inputs && matches!(shape.len(), 3 | 4)));
             if !supported_inputs || encoder_mode != config::EncoderMode::Uni || !supported_head {
                 return Err(Error::ModelInit(format!(
                     "{} is not a supported GLiNER v1 uni-encoder span or token graph",
@@ -446,6 +459,7 @@ impl GLiNEROnnx {
                 });
         Ok(Self {
             joint_relex,
+            entity_output,
             session: Mutex::new(session),
             tokenizer: std::sync::Arc::new(tokenizer),
             model_name: model_name.to_string(),
@@ -1191,12 +1205,12 @@ impl GLiNEROnnx {
         // Performance: Cache text length once (used in extract_char_slice calls)
         // ROI: High - called once, saves O(n) per entity in decode loops
         let text_char_count = text.chars().count();
-        // Get output tensor
-        let output = outputs
-            .iter()
-            .next()
-            .map(|(_, v)| v)
-            .ok_or_else(|| Error::Parse("No output from GLiNER model".to_string()))?;
+        let output = outputs.get(&self.entity_output).ok_or_else(|| {
+            Error::Inference(format!(
+                "GLiNER classification output '{}' is missing",
+                self.entity_output
+            ))
+        })?;
 
         // Extract tensor data
         let (_, data_slice) = output
