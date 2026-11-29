@@ -62,7 +62,7 @@ rayon = { workspace = true }
 proptest = { workspace = true }
 
 [features]
-default = ["onnx", "extractor-readability", "heuristic-fr", "bundled-crf-weights"]
+default = ["hub-crf-weights", "bundled-hmm-params", "onnx", "extractor-readability", "heuristic-fr"]
 # Evaluation + muxer tooling.
 eval = ["dep:glob", "dep:muxer", "anno/analysis", "anno-eval/eval", "deformat/encoding_rs", "dep:encoding_rs", "dep:mime"]
 eval-bias = ["eval", "anno-eval/eval-bias"]
@@ -76,6 +76,7 @@ candle = ["anno/candle"]
 heuristic-fr = ["anno/heuristic-fr", "anno-eval/heuristic-fr"]
 llm = ["anno/llm", "anno-eval/llm"]
 bundled-crf-weights = ["anno/bundled-crf-weights", "anno-eval/bundled-crf-weights"]
+hub-crf-weights = ["anno/hub-crf-weights"]
 bundled-hmm-params = ["anno/bundled-hmm-params"]
 graph = ["anno/graph"]
 pdf = ["deformat/pdf"]

@@ -87,7 +87,7 @@ fn prepare_backend(backend: super::super::parser::ModelBackend) -> Result<String
     use super::super::parser::ModelBackend::*;
 
     match backend {
-        Pattern | Heuristic | Minimal | Crf | Hmm | HeuristicCrf => {
+        Pattern | Heuristic | Minimal | Hmm | HeuristicCrf => {
             return Ok("no checkpoint download required".into());
         }
         #[cfg(feature = "heuristic-fr")]
@@ -101,6 +101,7 @@ fn prepare_backend(backend: super::super::parser::ModelBackend) -> Result<String
     let model = backend.create_model()?;
     let runtime = model.runtime_name();
     match backend {
+        Crf => Ok(format!("loaded trained CRF checkpoint ({})", model.version())),
         Tplinker if runtime == "tplinker-heuristic" => Err(
             "Only the TPLinker heuristic fallback is available. For neural weights, build with ONNX support and prepare the local export with scripts/export_tplinker_onnx.py.".into(),
         ),

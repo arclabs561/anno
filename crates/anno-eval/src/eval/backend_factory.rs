@@ -872,6 +872,10 @@ impl BackendFactory {
             "tplinker",
         ];
 
+        if anno::CrfNER::weights_available() {
+            backends.push("crf");
+        }
+
         for name in [
             "biomedical",
             "otter_cross",
@@ -884,9 +888,6 @@ impl BackendFactory {
             if Self::optional_model_files_available(name) == Some(true) {
                 backends.push(name);
             }
-        }
-        if anno::CrfNER::weights_available() {
-            backends.push("crf");
         }
 
         #[cfg(feature = "llm")]

@@ -96,7 +96,7 @@ All selectors return entities with end-exclusive Python string offsets.
 
 | Backend | Extraction schema | Setup |
 |---|---|---|
-| `crf` | Checkpoint BIO labels and tokenization | Included in the default wheel. Pass a local checkpoint JSON file in `model`, set `ANNO_CRF_MODEL_PATH`, or use the built-in CRF. |
+| `crf` | Checkpoint BIO labels and tokenization | Fetches the pinned English WikiANN table on first use and reuses its verified cache offline. Supply a JSON file in `model` or set `ANNO_CRF_MODEL_PATH` to override it. |
 | `bert` | Fixed checkpoint labels | Build with `onnx`. Pass a Hub ID or local ONNX checkpoint directory in `model`, or set `BERT_ONNX_MODEL_PATH` as for CLI `--model bert-onnx`. |
 | `gliner` | Prompted, defaults to person, organization and location | Build with `onnx`. Pass a Hub ID or a prepared GLiNER v1 ONNX directory, or set `GLINER_MODEL_DIR` to the directory. |
 | `otter-cross`, `otter-bi` | Prompted multilingual NER | [Prepare the matching snapshot and worker](../../docs/models/otter.md). Set `OTTER_CROSS_MODEL_DIR` or `OTTER_BI_MODEL_DIR`. |

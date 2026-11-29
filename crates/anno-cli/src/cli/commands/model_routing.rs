@@ -234,7 +234,8 @@ fn check_assets(
             checkpoint_override.as_deref().map(std::path::Path::new).is_some_and(std::path::Path::is_file),
             "ANNO_CRF_MODEL_PATH selects a local JSON checkpoint. Its contents are validated at startup.",
         ),
-        Pattern | Minimal | Heuristic | HeuristicCrf | Crf | Hmm => {
+        Crf => hub(anno::CrfNER::weights_cached(), anno::CrfNER::weights_available()),
+        Pattern | Minimal | Heuristic | HeuristicCrf | Hmm => {
             (true, "built_in", "Uses built-in rules or parameters.")
         }
         _ => (

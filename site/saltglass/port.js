@@ -250,6 +250,7 @@ function draw(rerun=false) {
     const line=$(id);line.dataset.active=String(active);line.textContent=active?on:off;
   }
   $('#port-fix').textContent=state.away?'On approach':'West berth';
+  $('#ship-rail').dataset.docked=String(!state.away);
   $('#ship-rail').dataset.outbound=String(state.mission==='delivered');
   if(state.away){
     const vista=$('#approach-vista');

@@ -232,7 +232,20 @@ fn crf_plan_uses_the_configured_checkpoint_file() {
     let args = ["models", "explain", "extract", "--model", "crf", "--json"];
     let mut cmd = command(dir.path(), &args);
     let default = read_plan(cmd.env_remove("ANNO_CRF_MODEL_PATH"));
-    assert_eq!(default["candidates"][0]["local_assets"], "built_in");
+    let actual = command(dir.path(), &["extract", "--model", "crf", "--text", "Lima"])
+        .env_remove("ANNO_CRF_MODEL_PATH")
+        .output()
+        .unwrap();
+    let bundled = actual.status.success();
+    let candidate = &default["candidates"][0];
+    assert_eq!(candidate["eligible"], bundled);
+    assert_eq!(
+        candidate["local_assets"],
+        if bundled { "present" } else { "missing" }
+    );
+    if !bundled {
+        assert!(String::from_utf8_lossy(&actual.stderr).contains("ANNO_CRF_MODEL_PATH"));
+    }
 
     let file = dir.path().join("crf model.json");
     cmd.env("ANNO_CRF_MODEL_PATH", &file);
