@@ -230,6 +230,10 @@ fn check_assets(
             "built_in_fallback",
             "Uses optional model components and built-in layers.",
         ),
+        Crf if configured => local(
+            checkpoint_override.as_deref().map(std::path::Path::new).is_some_and(std::path::Path::is_file),
+            "ANNO_CRF_MODEL_PATH selects a local JSON checkpoint. Its contents are validated at startup.",
+        ),
         Pattern | Minimal | Heuristic | HeuristicCrf | Crf | Hmm => {
             (true, "built_in", "Uses built-in rules or parameters.")
         }

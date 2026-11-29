@@ -370,6 +370,8 @@ impl ModelBackend {
     /// Explicit checkpoint selector used by the NER backend, if configured.
     pub(super) fn checkpoint_override(self) -> Option<std::ffi::OsString> {
         let key: Option<&str> = match self {
+            // CrfNER::from_env attempts any configured file, including an empty path.
+            Self::Crf => return std::env::var_os("ANNO_CRF_MODEL_PATH"),
             Self::OtterCross => Some("OTTER_CROSS_MODEL_DIR"),
             Self::OtterBi => Some("OTTER_BI_MODEL_DIR"),
             Self::Kniv => Some("KNIV_MODEL_DIR"),

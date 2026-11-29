@@ -225,3 +225,30 @@ fn explicit_hub_models_respect_download_policy_and_local_overrides() {
         }
     }
 }
+
+#[test]
+fn crf_plan_uses_the_configured_checkpoint_file() {
+    let dir = tempdir().unwrap();
+    let args = ["models", "explain", "extract", "--model", "crf", "--json"];
+    let mut cmd = command(dir.path(), &args);
+    let default = read_plan(cmd.env_remove("ANNO_CRF_MODEL_PATH"));
+    assert_eq!(default["candidates"][0]["local_assets"], "built_in");
+
+    let file = dir.path().join("crf model.json");
+    cmd.env("ANNO_CRF_MODEL_PATH", &file);
+    let missing = read_plan(&mut cmd);
+    assert_eq!(missing["planned_first_attempt"], "crf");
+    assert_eq!(
+        missing["candidates"][0]["checkpoint_override"],
+        file.to_str().unwrap()
+    );
+    assert_eq!(missing["candidates"][0]["eligible"], false);
+    fs::write(&file, b"{}").unwrap();
+    let prepared = read_plan(&mut cmd);
+    assert_eq!(prepared["candidates"][0]["eligible"], true);
+    assert_eq!(prepared["candidates"][0]["local_assets"], "present");
+    assert_eq!(
+        read_plan(cmd.env("ANNO_CRF_MODEL_PATH", ""))["candidates"][0]["eligible"],
+        false
+    );
+}
