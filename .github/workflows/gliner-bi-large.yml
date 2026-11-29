@@ -8,6 +8,8 @@ on:
       - '.github/workflows/gliner-bi-large.yml'
       - 'scripts/export_gliner_poly_onnx.py'
       - 'scripts/qa/gliner_bi_large/**'
+      - 'scripts/qa/gliner_bi_labeled.py'
+      - 'scripts/qa/ner_defaults_panel.py'
       - 'scripts/qa/checkpoint_replay/run.py'
       - 'scripts/_prepare_snapshot.py'
       - 'Cargo.toml'
@@ -73,6 +75,8 @@ jobs:
         run: |
           python -m pip install 'https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl#sha256=0955c7e3446326293f48af18fad67872fa31dee5a36a87690eb9e5be8b465be3'
           python -m pip install gliner==0.2.30 transformers==5.22.2 tokenizers==0.23.3 sentencepiece==0.2.3 onnx==1.23.2 onnxruntime==1.32.0 onnxscript==0.7.2
+      - name: Reject relabeled FP32 graphs
+        run: python -m unittest discover -s scripts/qa/gliner_bi_large -p test_int8.py
       - name: Reserve space for the checkpoint, export, and conversion working memory
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
@@ -80,12 +84,12 @@ jobs:
           available_kib=$(awk '/^MemAvailable:|^SwapFree:/ {n += $2} END {print n}' /proc/meminfo)
           extra_gib=$(( (24*1024*1024 - available_kib + 1024*1024 - 1) / (1024*1024) ))
           if (( extra_gib < 0 )); then extra_gib=0; fi
-          required_kib=$(( (extra_gib + 11)*1024*1024 ))
+          required_kib=$(( (extra_gib + 14)*1024*1024 ))
           if (( $(df --output=avail -k "$RUNNER_TEMP" | tail -1) < required_kib )); then
             sudo rm -rf -- /usr/local/lib/android
           fi
           if (( $(df --output=avail -k "$RUNNER_TEMP" | tail -1) < required_kib )); then
-            echo "::error::Insufficient space for the Large FP32 export plus $extra_gib GiB of swap"
+            echo "::error::Insufficient space for the Large FP32 and INT8 exports plus $extra_gib GiB of swap"
             exit 1
           fi
           if (( extra_gib > 0 )); then
@@ -116,25 +120,52 @@ jobs:
         env:
           HF_HUB_OFFLINE: '1'
         run: python scripts/qa/gliner_bi_large/replay.py prepare "$RUNNER_TEMP/gliner-bi-large-source"
-      - name: Export both width-12 FP32 graphs and verify the label handoff offline
+      - name: Export both FP32 and INT8 graph pairs and verify their label handoffs offline
         env:
           HF_HOME: ${{ runner.temp }}/empty-large-hub
           HF_HUB_OFFLINE: '1'
         run: |
           python scripts/export_gliner_poly_onnx.py --model "$RUNNER_TEMP/gliner-bi-large-source" \
-            --output "$RUNNER_TEMP/large-export" --strategy manual --max-width 12
-      - name: Check native CLI predictions for two explicit label lists
+            --output "$RUNNER_TEMP/large-export" --strategy manual --max-width 12 --quantize
+      - name: Verify native INT8 predictions with only the quantized graphs present
         env:
-          ANNO_NO_DOWNLOADS: '1'
           HF_HUB_OFFLINE: '1'
+          ANNO_NO_DOWNLOADS: '1'
           HF_HOME: ${{ runner.temp }}/empty-large-hub
           LD_LIBRARY_PATH: ${{ runner.temp }}/large-ort
         run: |
+          python scripts/qa/gliner_bi_large/replay.py check "$RUNNER_TEMP/anno" \
+            "$RUNNER_TEMP/gliner-bi-large-source" "$RUNNER_TEMP/large-export" "$RUNNER_TEMP/large-int8.json" --quantized
+          cat "$RUNNER_TEMP/large-int8.json"
+      - name: Select the FP32 pair and verify both CLI label lists
+        env:
+          HF_HUB_OFFLINE: '1'
+          ANNO_NO_DOWNLOADS: '1'
+          HF_HOME: ${{ runner.temp }}/empty-large-hub
+          LD_LIBRARY_PATH: ${{ runner.temp }}/large-ort
+        run: |
+          python scripts/export_gliner_poly_onnx.py --output "$RUNNER_TEMP/large-export" --inventory-only --no-quantize
           python scripts/qa/gliner_bi_large/replay.py check "$RUNNER_TEMP/anno" \
             "$RUNNER_TEMP/gliner-bi-large-source" "$RUNNER_TEMP/large-export" "$RUNNER_TEMP/large-receipt.json"
           cat "$RUNNER_TEMP/large-receipt.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: gliner-bi-large-cpu-receipt
-          path: ${{ runner.temp }}/large-receipt.json
+          path: |
+            ${{ runner.temp }}/large-receipt.json
+            ${{ runner.temp }}/large-int8.json
+          if-no-files-found: error
+      - name: Evaluate the FP32 export on the fixed labeled CrossNER panel
+        env:
+          ANNO_NO_DOWNLOADS: '1'
+          HF_HUB_OFFLINE: '1'
+          HF_HOME: ${{ runner.temp }}/empty-large-hub
+          LD_LIBRARY_PATH: ${{ runner.temp }}/large-ort
+        run: |
+          python scripts/qa/gliner_bi_labeled.py --binary "$RUNNER_TEMP/anno" --export "$RUNNER_TEMP/large-export" \
+            --data-dir "$RUNNER_TEMP/crossner-bi" --fetch --output "$RUNNER_TEMP/large-labeled.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gliner-bi-large-labeled
+          path: ${{ runner.temp }}/large-labeled.json
           if-no-files-found: error

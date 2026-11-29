@@ -80,6 +80,8 @@ def check_case(binary, directory, spec, case):
         raise ValueError(f"Unexpected producer for {spec['backend']}: {producer}")
     if producer["runtime_model"] != spec["runtime_model"]:
         raise ValueError(f"Wrong runtime for {spec['backend']}: {producer['runtime_model']}")
+    if "runtime_model_version" in spec and producer.get("runtime_model_version") != spec["runtime_model_version"]:
+        raise ValueError(f"Wrong runtime model version: {producer.get('runtime_model_version')}")
     found = []
     occurrence_ids = set()
     for ent in result["entities"]:
