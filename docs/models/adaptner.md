@@ -35,7 +35,9 @@ The Linux checkpoint workflow caches the verified graph, tokenizer and label man
 
 ## Public Wojood sample
 
-The native batch CLI scored 829 true positives, 55 false positives and 41 false negatives across the 357 sentences in SinaLab's public test sample, giving 94.53 exact-span-and-type micro F1. Both spans were recovered for 154 of 176 strictly contained cross-type pairs and zero of five same-type pairs. The scorer reads each ordered nesting layer in the reference before comparing typed source offsets. The test sample is a subset from the Wojood corpus used to develop the checkpoint. Its relationship to training limits conclusions about generalization. [SinaLab sample at the scored revision](https://github.com/SinaLab/ArabicNER/blob/ef3a7f4e806a2d909b9107d757c5f65545ae83dc/data/test.txt)
+The native batch CLI recovered 829 of 870 mentions in SinaLab's 357 public test segments, with 55 extra predictions. Exact source spans and original Wojood types gave 93.78% precision, 95.29% recall and 94.53% micro F1. On 83 segments without gold entities, it emitted four mentions across four segments.
+
+The checkpoint recovered 674 of 711 outermost mentions, 134 of 137 at the second depth, and 21 of 22 at the third. It recovered both spans in 154 of 176 strictly contained cross-type pairs. It found the inner span in all five same-type pairs and missed the outer span each time. The scorer uses the same pinned file and source-label projection as the native loader's regression. This sample comes from the Wojood corpus used to develop the checkpoint, which limits conclusions about generalization. [Sample and offset convention](../eval/wojood-public-sample.md) · [SinaLab test file](https://github.com/SinaLab/ArabicNER/blob/ef3a7f4e806a2d909b9107d757c5f65545ae83dc/data/test.txt)
 
 ```sh
 curl -fL https://raw.githubusercontent.com/SinaLab/ArabicNER/ef3a7f4e806a2d909b9107d757c5f65545ae83dc/data/test.txt -o /tmp/wojood-sample-test.txt

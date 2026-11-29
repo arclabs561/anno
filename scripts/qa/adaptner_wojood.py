@@ -3,40 +3,21 @@
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 from collections import Counter
 from pathlib import Path
 
+from wojood_sample_counts import PIN, project
+
 
 def load(path):
     sentences = []
-    for block in path.read_text(encoding="utf-8").strip().split("\n\n"):
-        words = []
-        gold = set()
-        active = {}
-        pos = 0
-        for line in block.splitlines() + [""]:
-            fields = line.split()
-            word = fields[0] if fields else ""
-            tags = fields[1:]
-            for depth in list(active):
-                kind, start, end = active[depth]
-                if depth >= len(tags) or tags[depth] != "I-" + kind:
-                    gold.add((kind, start, end))
-                    del active[depth]
-            for depth, tag in enumerate(tags):
-                if tag == "O":
-                    continue
-                p, kind = tag.split("-", 1)
-                assert p in {"B", "I"}
-                if depth not in active:
-                    active[depth] = (kind, pos, pos + len(word))
-                else:
-                    active[depth] = (kind, active[depth][1], pos + len(word))
-            if fields:
-                words.append(word)
-            pos += len(word) + 1
-        sentences.append((" ".join(words), gold))
+    for block in re.split(r"\n\s*\n", path.read_text(encoding="utf-8").strip()):
+        text, spans, _, _ = project(block)
+        gold = {(label, start, end): depth for start, end, label, _, depth in spans}
+        assert len(gold) == len(spans)
+        sentences.append((text, gold))
     return sentences
 
 
@@ -47,7 +28,7 @@ def main():
     parser.add_argument("receipt", type=Path)
     args = parser.parse_args()
     digest = hashlib.sha256(args.gold.read_bytes()).hexdigest()
-    assert digest == "28b02687c1619df1edacbbd4f9fdc43dddfa01f4221b633300fe47459f900a42"
+    assert digest == PIN
     docs = load(args.gold)
     lines = subprocess.run(
         [
@@ -70,13 +51,20 @@ def main():
     ).stdout.splitlines()
     stats = Counter()
     nested = Counter()
-    for i, ((text, g), line) in enumerate(zip(docs, lines, strict=True)):
+    depth_counts = {}
+    negatives = Counter()
+    for i, ((text, depth_for_span), line) in enumerate(zip(docs, lines, strict=True)):
         row = json.loads(line)
         assert row["id"] == str(i) and row["runtime_model"] == "Arabic-AdaptNER"
         raw = row["entities"]
         assert all(text[e["start"] : e["end"]] == e["text"] for e in raw)
         p = {(e["type"], e["start"], e["end"]) for e in raw}
         assert len(p) == len(raw)
+        g = set(depth_for_span)
+        for span, depth in depth_for_span.items():
+            depth_counts.setdefault(depth, Counter()).update(gold=1, recovered=span in p)
+        if not g:
+            negatives.update(segments=1, segments_with_predictions=bool(p), false_positives=len(p))
         stats.update(tp=len(g & p), fp=len(p - g), fn=len(g - p))
         for ent in g:
             kind, start, end = ent
@@ -99,6 +87,8 @@ def main():
                     group = "same_type_pair" if parent[0] == kind else "cross_type_pair"
                     nested[f"{group}_gold"] += 1
                     nested[f"{group}_both_recovered"] += ent in p and parent in p
+    stats["exact_micro_precision"] = stats["tp"] / (stats["tp"] + stats["fp"]) if stats["tp"] + stats["fp"] else 0.0
+    stats["exact_micro_recall"] = stats["tp"] / (stats["tp"] + stats["fn"])
     stats["exact_micro_f1"] = (
         2 * stats["tp"] / (2 * stats["tp"] + stats["fp"] + stats["fn"])
     )
@@ -109,6 +99,8 @@ def main():
         "sentences": len(docs),
         "metrics": stats,
         "strictly_contained": nested,
+        "gold_by_depth": depth_counts,
+        "negative_segments": negatives,
     }
     args.receipt.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
