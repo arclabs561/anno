@@ -17,7 +17,9 @@
 //! - `span_mask`: `[batch, num_spans]` (bool) -- which spans are valid
 //!
 //! The split export sends label IDs and masks to `label_encoder.onnx`, then passes
-//! its `labels_embeddings` output to `model.onnx`. Fused graphs accept these inputs directly.
+//! its `labels_embeddings` output to `model.onnx`. The loaded model reuses the
+//! latest ordered label schema across documents when its key and tensor fit in 4 MiB.
+//! Fused graphs accept label IDs directly.
 //!
 //! - `labels_input_ids`: `[num_labels, label_seq_len]` (i64) -- tokenized entity labels
 //! - `labels_attention_mask`: `[num_labels, label_seq_len]` (i64)
@@ -98,7 +100,7 @@ use std::sync::Mutex;
 pub struct GLiNERPoly {
     session: Mutex<ort::session::Session>,
     /// The repository exporter emits a separate model producing label embeddings.
-    label_encoder: Option<Mutex<ort::session::Session>>,
+    label_encoder: Option<Mutex<SplitLabelEncoder>>,
     source_only_text: bool,
     /// Text tokenizer (DeBERTa-v3 vocab, ~128k tokens).
     tokenizer: std::sync::Arc<tokenizers::Tokenizer>,
@@ -107,6 +109,22 @@ pub struct GLiNERPoly {
     label_tokenizer: std::sync::Arc<tokenizers::Tokenizer>,
     model_name: String,
     is_quantized: bool,
+}
+
+#[cfg(feature = "onnx-local")]
+struct SplitLabelEncoder {
+    session: ort::session::Session,
+    latest: Option<(Vec<String>, std::sync::Arc<ort::value::DynValue>)>,
+}
+
+#[cfg(feature = "onnx-local")]
+impl SplitLabelEncoder {
+    fn new(session: ort::session::Session) -> Self {
+        Self {
+            session,
+            latest: None,
+        }
+    }
 }
 
 #[cfg(feature = "onnx-local")]
@@ -372,15 +390,60 @@ mod tests {
         assert_eq!(attention, [1, 1, 1]);
         assert_eq!(words, [1, 2, 3]);
         let text = "À John   Smith!";
-        for labels in [["location", "person"], ["person", "location"]] {
+        let cached_value = |model: &GLiNERPoly| {
+            let encoder = model.label_encoder.as_ref().unwrap().lock().unwrap();
+            std::sync::Arc::clone(&encoder.latest.as_ref().unwrap().1)
+        };
+        let mut previous = None;
+        for (labels, expect_hit) in [
+            (["location", "person"], false),
+            (["location", "person"], true),
+            (["person", "location"], false),
+            (["person", "location"], true),
+            (["John", "location"], false),
+            (["location", "person"], false),
+        ] {
             let entities = model.extract(text, &labels, 0.5).unwrap();
             assert_eq!(entities.len(), 1);
             let entity = &entities[0];
-            assert_eq!(entity.entity_type, EntityType::Person);
             assert_eq!((entity.start(), entity.end()), (2, 14));
             assert_eq!(entity.text, "John   Smith");
+
+            let current = cached_value(&model);
+            assert_eq!(
+                previous
+                    .as_ref()
+                    .is_some_and(|value| std::sync::Arc::ptr_eq(value, &current)),
+                expect_hit
+            );
+            previous = Some(current);
+
+            // A freshly loaded instance always encodes the schema; compare the
+            // selected label and exact score after a hit, change, or permutation.
+            let fresh = GLiNERPoly::from_dir(dir.path()).unwrap();
+            let expected = fresh.extract(text, &labels, 0.5).unwrap();
+            assert_eq!(entity.entity_type, expected[0].entity_type);
+            assert_eq!(entity.confidence, expected[0].confidence);
+            assert!(!std::sync::Arc::ptr_eq(
+                &cached_value(&model),
+                &cached_value(&fresh)
+            ));
+            if labels.contains(&"person") {
+                assert_eq!(entity.entity_type, EntityType::Person);
+            }
         }
         assert!(model.extract(text, &["location"], 0.5).unwrap().is_empty());
+        let large_label = "x".repeat(4 * 1024 * 1024);
+        let entities = model.extract(text, &[&large_label, "person"], 0.5).unwrap();
+        assert_eq!(entities[0].entity_type, EntityType::Person);
+        assert!(model
+            .label_encoder
+            .as_ref()
+            .unwrap()
+            .lock()
+            .unwrap()
+            .latest
+            .is_none());
         std::fs::remove_file(dir.path().join("label_encoder.onnx")).unwrap();
         assert!(!export::Export::ready(dir.path()));
         assert!(GLiNERPoly::from_dir(dir.path()).is_err());

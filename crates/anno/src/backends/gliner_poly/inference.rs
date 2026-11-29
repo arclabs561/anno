@@ -143,10 +143,10 @@ impl GLiNERPoly {
             ));
         }
         let label_encoder = if split {
-            Some(Mutex::new(create_onnx_session(
+            Some(Mutex::new(SplitLabelEncoder::new(create_onnx_session(
                 &dir.join(label_file),
                 options(),
-            )?))
+            )?)))
         } else {
             None
         };
@@ -258,15 +258,17 @@ impl GLiNERPoly {
                 &repo,
                 &["label_encoder.onnx", "onnx/label_encoder.onnx"],
             )?;
-            Some(Mutex::new(hf_loader::create_onnx_session(
-                &path,
-                hf_loader::OnnxSessionConfig {
-                    optimization_level,
-                    num_threads,
-                    use_cpu_provider: true,
-                    ..Default::default()
-                },
-            )?))
+            Some(Mutex::new(SplitLabelEncoder::new(
+                hf_loader::create_onnx_session(
+                    &path,
+                    hf_loader::OnnxSessionConfig {
+                        optimization_level,
+                        num_threads,
+                        use_cpu_provider: true,
+                        ..Default::default()
+                    },
+                )?,
+            )))
         } else {
             None
         };
@@ -353,11 +355,6 @@ impl GLiNERPoly {
         let (span_idx, span_mask) = Self::make_span_tensors(num_text_words);
         let num_spans = num_text_words * MAX_SPAN_WIDTH;
 
-        // Tokenize entity type labels for the label encoder.
-        let (labels_input_ids, labels_attention_mask) = self.encode_labels(entity_types)?;
-        let num_labels = entity_types.len();
-        let label_seq_len = labels_input_ids.len() / num_labels;
-
         // Build ONNX tensors.
         use ndarray::{Array2, Array3};
 
@@ -375,12 +372,6 @@ impl GLiNERPoly {
             .map_err(|e| Error::Parse(format!("Array: {}", e)))?;
         let span_mask_arr = Array2::from_shape_vec((1, num_spans), span_mask)
             .map_err(|e| Error::Parse(format!("Array: {}", e)))?;
-        let labels_ids_arr = Array2::from_shape_vec((num_labels, label_seq_len), labels_input_ids)
-            .map_err(|e| Error::Parse(format!("Array: {}", e)))?;
-        let labels_mask_arr =
-            Array2::from_shape_vec((num_labels, label_seq_len), labels_attention_mask)
-                .map_err(|e| Error::Parse(format!("Array: {}", e)))?;
-
         let input_ids_t = crate::backends::ort_compat::tensor_from_ndarray(input_ids_arr)
             .map_err(|e| Error::Parse(format!("Tensor: {}", e)))?;
         let attention_mask_t = crate::backends::ort_compat::tensor_from_ndarray(attention_mask_arr)
@@ -393,14 +384,6 @@ impl GLiNERPoly {
             .map_err(|e| Error::Parse(format!("Tensor: {}", e)))?;
         let span_mask_t = crate::backends::ort_compat::tensor_from_ndarray(span_mask_arr)
             .map_err(|e| Error::Parse(format!("Tensor: {}", e)))?;
-        let labels_ids_t = crate::backends::ort_compat::tensor_from_ndarray(labels_ids_arr)
-            .map_err(|e| Error::Parse(format!("Tensor: {}", e)))?;
-        let labels_mask_t = crate::backends::ort_compat::tensor_from_ndarray(labels_mask_arr)
-            .map_err(|e| Error::Parse(format!("Tensor: {}", e)))?;
-
-        // Run inference.
-        let mut session = self.session.lock().unwrap_or_else(|e| e.into_inner());
-
         let mut inputs = ort::inputs![
             "input_ids" => input_ids_t.into_dyn(),
             "attention_mask" => attention_mask_t.into_dyn(),
@@ -409,23 +392,16 @@ impl GLiNERPoly {
             "span_idx" => span_idx_t.into_dyn(),
             "span_mask" => span_mask_t.into_dyn(),
         ];
+        let embeddings;
         if let Some(encoder) = &self.label_encoder {
-            let mut encoder = encoder.lock().unwrap_or_else(|e| e.into_inner());
-            let embeddings = encoder
-                .run(ort::inputs![
-                    "labels_input_ids" => labels_ids_t,
-                    "labels_attention_mask" => labels_mask_t,
-                ])
-                .map_err(|e| Error::Inference(format!("GLiNER label encoder: {e}")))?
-                .remove("labels_embeddings")
-                .ok_or_else(|| {
-                    Error::Inference("Label encoder has no labels_embeddings output".into())
-                })?;
-            inputs.push(("labels_embeddings".into(), embeddings.into()));
+            embeddings = self.label_embeddings(encoder, entity_types)?;
+            inputs.push(("labels_embeddings".into(), embeddings.as_ref().into()));
         } else {
+            let (labels_ids_t, labels_mask_t) = self.label_tensors(entity_types)?;
             inputs.push(("labels_input_ids".into(), labels_ids_t.into()));
             inputs.push(("labels_attention_mask".into(), labels_mask_t.into()));
         }
+        let mut session = self.session.lock().unwrap_or_else(|e| e.into_inner());
         // ONNX export may prune unused inputs from the traced text graph.
         inputs.retain(|(name, _)| {
             session
@@ -443,6 +419,65 @@ impl GLiNERPoly {
         drop(session);
 
         Ok(entities)
+    }
+
+    fn label_tensors(
+        &self,
+        labels: &[&str],
+    ) -> Result<(ort::value::Tensor<i64>, ort::value::Tensor<i64>)> {
+        let (ids, mask) = self.encode_labels(labels)?;
+        let shape = [labels.len(), ids.len() / labels.len()];
+        let tensor = |data: Vec<i64>| {
+            ort::value::Tensor::from_array((shape, data))
+                .map_err(|e| Error::Parse(format!("Label tensor: {e}")))
+        };
+        Ok((tensor(ids)?, tensor(mask)?))
+    }
+
+    fn label_embeddings(
+        &self,
+        encoder: &Mutex<SplitLabelEncoder>,
+        labels: &[&str],
+    ) -> Result<std::sync::Arc<ort::value::DynValue>> {
+        use std::sync::Arc;
+        let mut encoder = encoder.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((cached_labels, embeddings)) = &encoder.latest {
+            if cached_labels.as_slice() == labels {
+                return Ok(Arc::clone(embeddings));
+            }
+        }
+        let (ids, mask) = self.label_tensors(labels)?;
+        let value = encoder
+            .session
+            .run(ort::inputs!["labels_input_ids" => ids, "labels_attention_mask" => mask])
+            .map_err(|e| Error::Inference(format!("GLiNER label encoder: {e}")))?
+            .remove("labels_embeddings")
+            .ok_or_else(|| {
+                Error::Inference("Label encoder has no labels_embeddings output".into())
+            })?;
+        let embeddings = Arc::new(value);
+
+        // Large custom schemas still run, without retaining their key or tensor.
+        const MAX_CACHE_BYTES: usize = 4 * 1024 * 1024;
+        let cacheable = match embeddings.dtype() {
+            ort::value::ValueType::Tensor { ty, shape, .. } => {
+                let bytes = ty.byte_size(shape.num_elements());
+                let key_bytes = labels.iter().fold(0usize, |total, label| {
+                    total
+                        .saturating_add(size_of::<String>())
+                        .saturating_add(label.len())
+                });
+                bytes > 0 && bytes.saturating_add(key_bytes) <= MAX_CACHE_BYTES
+            }
+            _ => false,
+        };
+        encoder.latest = cacheable.then(|| {
+            (
+                labels.iter().map(|label| (*label).to_owned()).collect(),
+                Arc::clone(&embeddings),
+            )
+        });
+        Ok(embeddings)
     }
 
     /// Generate span tensors following the GLiNER span layout.
