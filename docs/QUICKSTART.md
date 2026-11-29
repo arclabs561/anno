@@ -17,6 +17,14 @@ cargo install anno-cli --locked
 
 To use the library from a local clone, run `cargo add anno --path /path/to/anno/crates/anno` in your project.
 
+To use the learned Python default from this checkout, install Rust and run
+`python -m pip install ./crates/anno-py` in a virtual environment from the
+repository root. The standard wheel built here uses Candle on CPU. Its first
+name extraction downloads the English BERT checkpoint (about 433 MB of weights).
+For dates and other structured strings, select `anno_py.Extractor(backend="offline")`.
+The published Python 0.1.0 wheel predates the learned default.
+[Verified Python example](../README.md#compare-two-notices-in-python) · [Python setup](../crates/anno-py/README.md)
+
 For the English heuristic and pattern examples, this smaller build includes
 the Readability HTML extractor and skips the ONNX runtime.
 
@@ -81,8 +89,10 @@ anno models download bert-onnx
 ANNO_NO_DOWNLOADS=1 anno extract --text 'Lynn Conway worked at IBM.'
 ```
 
-If no trained candidate loads, the command reports a setup error. For custom
-labels, run `anno models explain extract --extract-types musician,instrument`.
+With a Candle-only CLI build, prepare English BERT with `anno models download candle-ner`.
+When both runtimes are enabled, a prepared Candle checkpoint takes precedence
+over a model that still needs downloading. If no trained candidate loads, the
+command reports a setup error. For custom labels, run `anno models explain extract --extract-types musician,instrument`.
 The examples below select their own backends. [Model catalog and task defaults](BACKENDS.md#defaults-by-task)
 
 ```console

@@ -84,9 +84,11 @@ The range ends just before the period. Anno counts Unicode scalar values.
 ## Choose what to extract
 
 In the current checkout, `anno extract` and `anno batch` prefer a prepared
-neural checkpoint. BERT is the first choice for ordinary text and prepared
-Otter Cross is first for custom entity labels. If no trained candidate can
-load, the command reports how to prepare one. Choose `--model pattern` for
+neural checkpoint. Ordinary text uses BERT ONNX first when its weights are
+available. A Candle-enabled build can use cached English BERT safetensors before
+downloading an ONNX model. Prepared Otter Cross is first for custom entity
+labels. If no trained candidate can load, the command reports how to prepare
+one. Choose `--model pattern` for
 structured strings such as email addresses, or `--model crf` for the trained
 classical baseline.
 
@@ -145,9 +147,24 @@ spans to Anno’s `analyze_words`. [Read the caller](https://github.com/arlyon/a
 
 ## Compare two notices in Python
 
-Two notices give different deadlines to apply for a winter boat space.
-Which sentence changed? Install the bindings with
-`python -m pip install anno-py`. From the repository root, run:
+To extract names in Python, build the current checkout in a virtual environment
+with Rust installed. The standard source build runs English BERT on CPU with
+Candle. The first extraction downloads about 433 MB of weights and reuses
+the local cache on later runs.
+
+Install with `python -m pip install ./crates/anno-py` from the repository root.
+
+```python
+from anno_py import Extractor
+
+mentions = Extractor().extract("Marie Curie worked in Paris.")
+print([(e.text, e.label) for e in mentions])
+# [('Marie Curie', 'PER'), ('Paris', 'LOC')]
+```
+
+To compare deadlines in two winter berth notices, the example uses the
+weight-free date extractor. It also runs with the published
+`anno-py==0.1.0` wheel. From the repository root, run:
 
 ```sh
 cd crates/anno-py/examples

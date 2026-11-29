@@ -24,6 +24,7 @@ For clients that load a local Agent Plugins package, select the checkout’s `.a
 
 | Task | Guide |
 |---|---|
+| Run English BERT on CPU from the checkout’s Python wheel | [Install the Python bindings and extract names](../README.md#compare-two-notices-in-python) · [Python setup and selectors](../crates/anno-py/README.md) |
 | Find the default on this machine or choose a checkpoint | `anno models explain extract` · `anno models checkpoints` · [Defaults and preparation](BACKENDS.md#defaults-by-task) |
 | Reuse a model across documents and interpret a measured extraction profile | [Extraction workflows](EXTRACTION_WORKFLOWS.md) |
 | Check why an HTML highlight is missing for a nested mention | [Review overlapping highlights](EXTRACTION_WORKFLOWS.md#review-overlapping-highlights) |
