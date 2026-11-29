@@ -50,10 +50,10 @@
   {
     "id": "crf",
     "command": "anno extract --model crf",
-    "source": "https://github.com/arclabs561/anno/blob/1ac5507868dd4e5ba3b2698a85f0cc749da9b912/crates/anno/src/backends/crf_weights.json",
+    "source": "https://github.com/arclabs561/anno/blob/61a484cba57f6194a861673e5fd7b81dacf20c60/scripts/train_crf_weights.py",
     "preparation": "scripts/train_crf_weights.py",
     "guide": "docs/BACKENDS.md",
-    "notes": "Enable the anno crate feature bundled-crf-weights to load the compact bundled parameters. The baseline can also run without them."
+    "notes": "Fit an anno-crf-v2 JSON checkpoint with the preparation script and set ANNO_CRF_MODEL_PATH to its path. With the variable unset, the bundled-crf-weights feature selects the compact shipped table. Other builds use heuristic weights."
   },
   {
     "id": "deberta-v3",

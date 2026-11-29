@@ -220,6 +220,7 @@ scripts/aws/.tfvars
 *.safetensors
 pytorch_model*.bin
 *.ckpt
+*.crfsuite
 *.gguf
 model.pt
 *.udpipe

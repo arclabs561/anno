@@ -578,7 +578,7 @@ The deterministic path was exercised with Codex CLI 0.172.0-alpha.2.
 
 | Backend | Method | Status | Notes |
 |---------|--------|--------|-------|
-| `crf` | Conditional Random Fields | stable | Ships heuristic params, can load trained |
+| `crf` | Conditional random field | stable | Loads fitted JSON from `ANNO_CRF_MODEL_PATH`. Built-in weights are available. |
 | `hmm` | Hidden Markov Model | stable | Historical baseline; optional bundled trained params |
 | `heuristic_crf` | CRF + heuristic emissions | stable | CRF sequence labeling with gazetteer/word-shape features |
 | `ensemble` | Weighted voting across backends | beta | Combines multiple backend outputs |
@@ -587,18 +587,29 @@ The deterministic path was exercised with Codex CLI 0.172.0-alpha.2.
 
 - HMM ships with hand-tuned heuristic parameters (baseline/education).
 - HMM can optionally use **bundled trained params** (priors + transitions, compact) when the `bundled-hmm-params` feature is enabled.
-- CRF can optionally use **bundled trained weights** (compact) when the `bundled-crf-weights` feature is enabled, and can also load custom weights.
-
-- CRF can load trained weights: `CrfNER::with_weights("crf_weights.json")`
-- Training script: `uv run scripts/train_crf_weights.py`
-  - Default training data: WikiANN (PAN-X) via `unimelb-nlp/wikiann` (config `en`)
-  - License note: the packaged dataset’s license is discussed in `https://huggingface.co/datasets/unimelb-nlp/wikiann/discussions/6`
-  - CoNLL-2003 note: CoNLL-2003’s English text is derived from Reuters/RCV1 and is commonly treated as redistribution-restricted; the CoNLL site notes it “only make[s] available the annotations” and requires separate Reuters corpus access: `http://www.clips.uantwerpen.be/conll2003/ner/`
-
 - Training script (HMM params): `uv run scripts/train_hmm_params.py`
   - Output: `crates/anno/src/backends/hmm_params.json` (priors + transitions + compact emission backoff; no word-identity emissions)
   - Default behavior (when `bundled-hmm-params` is enabled): `HmmNER::new()` uses the bundled params for a real end-to-end baseline.
     - You can disable bundled dynamics via `HmmConfig { use_bundled_dynamics: false, ..Default::default() }` (or `ANNO_HMM_NO_BUNDLED_DYNAMICS=1`).
+
+#### Fit and use a CRF checkpoint
+
+With `ANNO_CRF_MODEL_PATH` unset, the `crf` backend uses heuristic weights by default. The optional `bundled-crf-weights` Cargo feature selects the compact, tracked weight table in `crates/anno/src/backends/crf_weights.json`. An explicit checkpoint takes precedence in either build.
+
+From the source checkout, fit a small model on English WikiANN, export its JSON, and load it through the CLI. The sentence limits keep this example short. The fitter also supports other Hugging Face datasets with labeled BIO tokens. [WikiANN dataset and license discussion](https://huggingface.co/datasets/unimelb-nlp/wikiann/discussions/6)
+
+```sh
+uv run scripts/train_crf_weights.py --checkpoint-format anno-crf-v2 --tokenization whitespace \
+  --max-train-sents 256 --max-test-sents 64
+ANNO_CRF_MODEL_PATH="$PWD/.generated/crf_checkpoint.json" \
+  anno extract --model crf --format json --text "New York"
+```
+
+The exported `anno-crf-v2` JSON contains the fitted weights, ordered BIO labels and tokenizer policy. Rust callers can load it with `CrfNER::with_weights(path)`. The other supported policies, `word_punct` and `word_punct_han`, require adding `--with regex==2024.11.6` to `uv run` for training.
+
+The fitter writes `.generated/crf_checkpoint.json` and its native training model, `.generated/crf_model.crfsuite`, outside version control. The tracked file `crates/anno/src/backends/crf/fitted_synthetic.json` pairs a tiny checkpoint with reference tag sequences for decoder tests. The compact bundled table is also tracked. Running the trainer without the format and tokenization options writes that bundled table by default.
+
+If you train on English CoNLL-2003, obtain the Reuters source corpus separately. The project distributes the annotations. [CoNLL-2003 shared task](https://www.clips.uantwerpen.be/conll2003/ner/)
 
 Pointers (for “what good looks like” in classical NER):
 
