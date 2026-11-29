@@ -209,3 +209,19 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 #berth-contact{display:block;width:100%;margin:auto;padding:0;color:inherit;font:inherit;border:0;border-radius:0;background:transparent;box-shadow:none;text-shadow:none}
 #berth-contact:enabled #berth{text-decoration:underline dotted;text-underline-offset:3px}
 #berth-contact:disabled{opacity:1;filter:none}
+
+/* The port window closes when the ship clears the landing field. */
+#orbit{isolation:isolate;position:relative;display:grid;align-items:end;min-height:min(78svh,700px);padding:12px;background:#000;border:0;overflow:hidden}
+#approach-vista{position:absolute;z-index:-1;top:7%;left:0;width:100%;height:auto;image-rendering:pixelated;mask-image:linear-gradient(0deg,transparent,#000 14%,#000 88%,transparent)}
+.flight-radio{width:min(100%,330px);margin:0 auto;color:#e0ded7;background:#080909;border:3px ridge #756f69;text-align:center;padding-bottom:5px}
+#orbit-message{margin:8px 0;padding:0 8px}
+.flight-radio h1{font:normal 16px/1.2 Georgia,serif;padding:3px}
+@media(min-width:1000px){
+  #ship-rail::after{background:#3b3a37 url(assets/housing.webp) center bottom/100% 100% no-repeat;image-rendering:pixelated}
+  #ship-rail[data-docked=true] .scope{background:#050606}
+  #ship-rail[data-docked=true] .scope i,#ship-rail[data-docked=true] .scope b{opacity:.3}
+  .console nav{background:linear-gradient(#292827a8,#242324b8),url(assets/housing.webp) 19% 53%/330% auto}
+  #orbit{grid-area:1/1/2/-1;align-self:stretch;margin-right:clamp(180px,18.8vw,192px);min-height:100vh;padding:20px 16px 38px}
+  #approach-vista{top:34%;height:auto;transform:translateY(-50%);mask-image:radial-gradient(ellipse closest-side,#000 75%,transparent 142%),linear-gradient(0deg,transparent,#000 10%,#000 90%,transparent);mask-composite:intersect}
+  .flight-radio{margin-left:0}
+}

@@ -61,6 +61,10 @@ pub struct BackendInfo {
     pub recommended_models: &'static [&'static str],
 }
 
+/// Migration notice for the legacy hand-written CRF selector.
+pub const HEURISTIC_CRF_DEPRECATION: &str =
+    "heuristic-crf is deprecated and will be removed in the next breaking release. Use crf with trained weights for a classical baseline.";
+
 /// Catalog of all available and potential backends.
 pub static BACKEND_CATALOG: &[BackendInfo] = &[
     // =========================================================================
@@ -162,7 +166,7 @@ pub static BACKEND_CATALOG: &[BackendInfo] = &[
         status: BackendStatus::Stable,
         zero_shot: false,
         gpu_support: false,
-        description: "CRF sequence labeling baseline (optional trained weights)",
+        description: "Classical baseline using pinned Hub weights or a local CRF checkpoint (ANNO_CRF_MODEL_PATH)",
         recommended_models: &[],
     },
     BackendInfo {
@@ -171,7 +175,7 @@ pub static BACKEND_CATALOG: &[BackendInfo] = &[
         status: BackendStatus::Stable,
         zero_shot: false,
         gpu_support: false,
-        description: "HMM sequence labeling baseline (optional bundled params)",
+        description: "HMM sequence labeling baseline (optional verified Hub parameters)",
         recommended_models: &[],
     },
     BackendInfo {
@@ -180,7 +184,7 @@ pub static BACKEND_CATALOG: &[BackendInfo] = &[
         status: BackendStatus::Stable,
         zero_shot: false,
         gpu_support: false,
-        description: "CRF sequence labeling with heuristic emission features (capitalization, word shape, gazetteer)",
+        description: "Hand-written CRF retained for reproducing historical results",
         recommended_models: &[],
     },
     BackendInfo {
@@ -390,6 +394,12 @@ pub static BACKEND_CATALOG: &[BackendInfo] = &[
 ];
 
 impl BackendInfo {
+    /// Migration notice for backends retained for compatibility.
+    #[must_use]
+    pub fn deprecation_notice(&self) -> Option<&'static str> {
+        (self.name == "heuristic_crf").then_some(HEURISTIC_CRF_DEPRECATION)
+    }
+
     /// Get backend by name.
     #[must_use]
     pub fn by_name(name: &str) -> Option<&'static BackendInfo> {

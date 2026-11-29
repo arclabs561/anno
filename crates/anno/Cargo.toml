@@ -12,8 +12,10 @@ readme = "../../README.md"
 keywords = ["ner", "nlp", "extraction", "coreference", "pii"]
 categories = ["text-processing", "artificial-intelligence"]
 include = [
-  # Ship the source tree with its compile-time assets, including feature-gated models.
+  # Keep local copies of external classical tables out of the published crate.
   "/src/",
+  "!/src/backends/crf_weights.json",
+  "!/src/backends/hmm_params.json",
   "/tests/fixtures/maverick-worker.sh",
   "/tests/fixtures/tplinker_plus_tags.json",
   "/examples/fcoref_word_spans.rs",
@@ -91,7 +93,7 @@ tempfile = "3.27.0"
 criterion = { workspace = true }
 
 [features]
-default = ["onnx", "heuristic-fr"]
+default = ["hub-crf-weights", "bundled-hmm-params", "onnx", "heuristic-fr"]
 hub-downloads = ["dep:hf-hub"]
 heuristic-fr = []
 # Metrics-only analysis helpers (preferred for research / diagnostics).
@@ -146,12 +148,10 @@ candle = [
 metal = ["candle", "candle-core/metal"]
 cuda = ["candle", "candle-core/cuda"]
 llm = ["dep:ureq"]
-# Bundled classical assets (opt-in).
-#
-# These features exist to prevent model assets from being embedded into binaries unless the
-# caller explicitly enables them. This keeps default builds minimal and avoids surprising
-# redistribution of large artifacts.
-bundled-crf-weights = []
+# Historical feature name for reading the trained CRF from the Hub cache.
+bundled-crf-weights = ["hub-crf-weights"]
+hub-crf-weights = []
+# Read pinned HMM parameters from the native Hub cache.
 bundled-hmm-params = []
 
 # Optional integration with `text-splitter` for sentence/grapheme-aware chunking.

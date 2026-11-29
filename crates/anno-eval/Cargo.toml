@@ -124,11 +124,11 @@ xxhash-rust = { version = "0.8", features = ["xxh3"] }
 
 [features]
 heuristic-fr = ["anno/heuristic-fr"]
-default = []
+default = ["hub-crf-weights", "anno/hub-downloads"]
 parallel = ["dep:rayon"]
 # Muxer-backed evaluation harnesses + sampling tooling.
-# Pulls in bundled trained weights so classical backends use real parameters, not heuristics.
-eval = ["dep:rankops", "dep:statskit", "dep:ureq", "dep:muxer", "bundled-crf-weights", "bundled-hmm-params"]
+# Enables pinned classical tables. Cache-only evaluation works without the Hub client.
+eval = ["dep:rankops", "dep:statskit", "dep:ureq", "dep:muxer", "hub-crf-weights", "bundled-hmm-params"]
 discourse = ["anno/discourse"]
 eval-profiling = []
 eval-bias = []
@@ -142,6 +142,7 @@ hf-hub = ["dep:hf-hub"]
 
 # Pass-through feature gates for bundled classical assets.
 bundled-crf-weights = ["anno/bundled-crf-weights"]
+hub-crf-weights = ["anno/hub-crf-weights"]
 bundled-hmm-params = ["anno/bundled-hmm-params"]
 
 [package.metadata.docs.rs]

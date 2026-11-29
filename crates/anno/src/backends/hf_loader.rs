@@ -2,27 +2,41 @@
 //!
 //! Resolves model artifacts from disk or the optional Hub client and builds ONNX sessions.
 
+#[cfg(feature = "onnx-local")]
 use crate::{Error, Result};
 
 #[cfg(test)]
 use crate::env::no_downloads_from;
 
 /// Resolve weights from disk when Hub transport is absent or downloads are disabled.
+#[cfg(any(feature = "onnx-local", feature = "hub-downloads"))]
 pub fn no_downloads() -> bool {
     !cfg!(feature = "hub-downloads") || crate::env::model_downloads_disabled()
 }
 
+mod cache;
+#[cfg(not(feature = "hub-downloads"))]
+pub(crate) use cache::hub_cache_dir;
+pub(crate) use cache::model_cache_dir;
+
 #[cfg(feature = "hub-downloads")]
 mod transport;
+#[cfg(all(
+    feature = "hub-downloads",
+    any(feature = "onnx-local", feature = "candle")
+))]
+pub use transport::download_model_file;
 #[cfg(feature = "hub-downloads")]
-pub use transport::{download_model_file, download_model_file_at_revision};
+pub use transport::download_model_file_at_revision;
+#[cfg(all(feature = "hub-downloads", feature = "onnx-local"))]
+pub(crate) use transport::ModelRepo;
 #[cfg(feature = "hub-downloads")]
-pub(crate) use transport::{hub_cache_dir, hub_model, model_source, ModelRepo};
+pub(crate) use transport::{hub_cache_dir, hub_model, model_source};
 
-#[cfg(not(feature = "hub-downloads"))]
+#[cfg(all(not(feature = "hub-downloads"), feature = "onnx-local"))]
 mod local;
-#[cfg(not(feature = "hub-downloads"))]
-pub(crate) use local::{download_model_file, hub_cache_dir, hub_model, model_source, ModelRepo};
+#[cfg(all(not(feature = "hub-downloads"), feature = "onnx-local"))]
+pub(crate) use local::{download_model_file, hub_model, model_source, ModelRepo};
 
 #[cfg(feature = "onnx-local")]
 pub(crate) fn local_model_dir(model_name: &str) -> Result<Option<&std::path::Path>> {
@@ -55,12 +69,8 @@ pub(crate) fn local_model_dir(model_name: &str) -> Result<Option<&std::path::Pat
     }
 }
 
-/// Directory of a model's local exports, named refs and snapshots.
-pub(crate) fn model_cache_dir(cache: &std::path::Path, model: &str) -> std::path::PathBuf {
-    cache.join(format!("models--{}", model.replace('/', "--")))
-}
-
 /// Probe the main snapshot without initializing a network client or async runtime.
+#[cfg(any(feature = "onnx-local", feature = "candle"))]
 pub(crate) fn cached_main_file(
     model_dir: &std::path::Path,
     name: &str,
@@ -78,14 +88,14 @@ pub(crate) fn cached_main_file(
     file.is_file().then_some(file)
 }
 
-#[cfg(any(feature = "onnx-local", test))]
+#[cfg(feature = "onnx-local")]
 pub(crate) const QUANTIZED_ONNX_PATHS: &[&str] = &[
     "onnx/model_quantized.onnx",
     "model_quantized.onnx",
     "onnx/model_int8.onnx",
     "model_int8.onnx",
 ];
-#[cfg(any(feature = "onnx-local", test))]
+#[cfg(feature = "onnx-local")]
 pub(crate) const FP32_ONNX_PATHS: &[&str] = &["onnx/model.onnx", "model.onnx"];
 
 #[cfg(feature = "candle")]
@@ -157,7 +167,7 @@ pub(crate) fn hub_onnx_files_available(model: &str, quantized: bool, require_con
 ///
 /// * `repo` - HuggingFace repo handle
 /// * `prefer_quantized` - Whether to try quantized variants first
-#[cfg(any(feature = "onnx-local", test))]
+#[cfg(feature = "onnx-local")]
 pub fn download_onnx_model(
     repo: &ModelRepo,
     prefer_quantized: bool,

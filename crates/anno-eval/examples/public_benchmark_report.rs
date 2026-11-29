@@ -169,6 +169,7 @@ fn aggregate(row: TaskEvalResult, known: &BTreeSet<&str>) -> TaskEvalResult {
                                 | "gliner2-fastino-candle"
                                 | "hf-hub"
                                 | "bundled-hmm-params"
+                                | "hub-crf-weights"
                                 | "bundled-crf-weights"
                                 | "eval-bias"
                                 | "eval-parallel"

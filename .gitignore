@@ -6,6 +6,8 @@ target*/
 # Generated files
 # Local scratch artifacts (regenerated)
 .generated/
+/crates/anno/src/backends/crf_weights.json
+/crates/anno/src/backends/hmm_params.json
 generated/
 # Static analysis reports
 unified-static-analysis-report.md

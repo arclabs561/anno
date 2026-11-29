@@ -27,17 +27,17 @@ pyo3 = { version = "0.30", features = ["abi3-py39"] }
 # default-features = false drops `onnx` (ort C++ runtime + model downloads).
 # The Python binding explicitly assembles RegexNER + HeuristicNER for its
 # offline API, including when the optional `onnx` feature is enabled.
-# `heuristic-fr` is pattern-based (no models, no deps), kept to match the
-# crate's default set minus onnx.
+# Keep French pattern extraction available in the offline Python API.
 anno = { path = "../anno", default-features = false, features = ["heuristic-fr"] }
 
 [features]
-default = []
+default = ["hub-crf-weights", "anno/hub-downloads"]
+hub-crf-weights = ["anno/hub-crf-weights"]
+bundled-crf-weights = ["anno/bundled-crf-weights"]
 # Enabled by maturin (see pyproject.toml). Off by default so
 # `cargo check -p anno-py` and `cargo test` link normally.
 extension-module = ["pyo3/extension-module"]
-# Opt-in model-backed extractors. Keep the wheel default offline: ONNX Runtime
-# and model retrieval are only included when a caller builds with this feature.
+# Opt-in neural extractors and ONNX Runtime.
 onnx = ["anno/onnx"]
 # Opt-in source-build support for the experimental fastino GLiNER2 ONNX
 # runtime. It is intentionally absent from the standard wheel because the

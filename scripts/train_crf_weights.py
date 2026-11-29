@@ -29,7 +29,7 @@ Usage:
     uv run --with regex==2024.11.6 scripts/train_crf_weights.py --checkpoint-format anno-crf-v2 --tokenization word_punct_han
 
 Output (by default):
-    - crates/anno/src/backends/crf_weights.json: Feature weights for Rust CRF backend (shipped)
+    - .generated/classical/crf_weights.json: Feature weights for Rust CRF backend (shipped)
     - .generated/crf_model.crfsuite: Native CRFsuite model file (local artifact)
 """
 
@@ -286,7 +286,7 @@ def train_crf(dataset_id, config, out_weights_path, out_model_path, max_train_se
     if out_weights_path is None:
         out_weights_path = (
             ".generated/crf_checkpoint.json" if tokenization is not None
-            else "crates/anno/src/backends/crf_weights.json"
+            else ".generated/classical/crf_weights.json"
         )
     import pycrfsuite
     from datasets import load_dataset
@@ -400,7 +400,7 @@ if __name__ == '__main__':
     ap.add_argument("--max-test-sents", type=int, default=3000, help="0 means no limit")
     ap.add_argument(
         "--out-weights",
-        help="Output JSON. The compact default uses the shipped weight table; versioned checkpoints use .generated/crf_checkpoint.json.",
+        help="Output JSON. The compact default uses .generated/classical/crf_weights.json; versioned checkpoints use .generated/crf_checkpoint.json.",
     )
     ap.add_argument(
         "--out-model",

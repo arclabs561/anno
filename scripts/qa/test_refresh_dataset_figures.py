@@ -20,7 +20,7 @@ class PublishedFigureChecks(unittest.TestCase):
             root = Path(temp)
             (root / "dataset-coverage.md").write_text("aggregate")
             output = root / "public"
-            allowed = {"panel.png", "panel.svg", figures.DATASET_REFERENCE, figures.CATALOG_NAME}
+            allowed = {"panel.png", "panel.svg", "massive-place-familiarity.csv", figures.DATASET_REFERENCE, figures.CATALOG_NAME}
 
             def render(directory, config, anno):
                 directory.mkdir()

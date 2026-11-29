@@ -1,13 +1,15 @@
 import init, {extract, inspect} from './engine/pkg/saltglass_reader.js?v=contact1';
 
 const $ = selector => document.querySelector(selector);
-const log = "From the landing field at Saltglass Reach you can usually see two of the three moons. To find the third, stand beside the mail shed and look through the gap in the observatory stairs. Iona Vale painted a white mark on the step for visitors. She touches it up every spring.\n\nVale captains the Kestrel for the Brackwater Packet Company. Yesterday she brought the company’s new tide tables over from Low Bell, along with one passenger and a crate of dry socks. The tables say the mail road stays dry until noon. The passenger walked in at eleven with his boots full of water.";
-const dispatch = 'Iona Vale brought the Kestrel into Low Bell for the Brackwater Packet Company. The passenger and his crate stayed aboard.';
+const log = "From the landing field at Saltglass Reach you can usually see two moons. For the third, stand on the mail shed step and look through the gap in the cliffs. Iona Vale chalked the spot for visitors. She renews the mark whenever it rains.\n\nVale captains the Kestrel for the Brackwater Packet Company. This morning she brought the company’s new tide tables over from Low Bell, along with one passenger. The tables say the mail road stays dry until noon. The passenger walked in at eleven with his boots full of water.";
+const dispatch = 'Iona Vale brought the Kestrel in from Low Bell for the Brackwater Packet Company. Landed at the west berth: one passenger, one case of tide tables. Outward mail held for the eleven o’clock sounding.';
 let arrivalCopy = dispatch;
-const landing = [
-  'Saltglass Reach grew up around a tide station on the Low Bell mail run. There is little deep water on this side of the flats, and the packet company pays the station keeper more for a morning sounding than the observatory pays her for a week of watching the moons. You can see all three from the mail shed if you stand on the white mark Captain Vale painted on the step.',
-  'The Kestrel is in with the new tide tables. They give the mail road another hour. A passenger is drying his socks on the harbor radio.'
-];
+const portHistory = 'At low water the road to the landing field runs straight across the salt. At high water the same white posts mark the channel. The Brackwater Packet Company bought the road years ago for the tolls and discovered it had bought a lighthouse keeper as well. Her pay still goes down in the books as road maintenance.';
+const berthNews = {
+  open: 'From the mail shed you can see the smallest moon through a gap in the cliffs. Captain Vale has chalked a line on the step for visitors. Inside, her passenger is drying his socks on the radio. He walked the mail road at eleven. The tide table on the wall gives him until noon.',
+  accepted: 'Captain Vale has the Kestrel facing out. The clerk has laid both notices on the counter with an ink bottle on each corner. The passenger has drawn a wet line across yesterday’s table with one finger.',
+  delivered: 'The west berth is empty. A wire from Low Bell hangs from the nail where the tide table used to be: “Mail aboard. One pair of socks left on your radio. Kindly send by next packet.”'
+};
 const catalog = {
   vessels: ['Vessel register', 0, 'The brass roll carries the names of hulls licensed at Low Bell. Once it is seated in the reader, the clerk can enter the Kestrel as a vessel on an incoming slip. A visiting ship has to wait until someone cuts a groove for her.'],
   neural:['Survey receiver',1,'Survey crews take this set to ports that have never filed a register. The operator supplies the kinds of names to listen for. The first sounding brings the GLiNER-small-v2 cartridge aboard. After that the ship does its own listening.'],
@@ -47,8 +49,8 @@ let experiment = 'mentions';
 let surveyCutoff=0.5;
 let surveyLabels='person, vessel, location, organization';
 const notices = {
-  posted: {number:'41', text:'14 May 2026 · 12:00. The mail road dries at noon. Hold the Kestrel at Low Bell until the carts arrive.'},
-  amended: {number:'42', text:'15 May 2026 · 11:00. 🌙 Iona Vale sounded the west berth. She reports the mail road underwater. Send the Kestrel by the Low Bell channel.'}
+  posted: {number:'41', text:'14 May 2026 · Tide office forecast for 15 May. Mail road passable until noon. Hold the Kestrel at Saltglass Reach for the Low Bell carts.'},
+  amended: {number:'42', text:'15 May 2026 · 11:00. 🌙 Iona Vale sounded the west berth. She found two feet of water over the mail road. Load the bags here and send the Kestrel to Low Bell by the west channel.'}
 };
 const experiments = {
   neural:['Neural survey · GLiNER','🌙 Iona Vale sounded the west berth. She reports the mail road underwater. Send the Kestrel by the Low Bell channel.'],
@@ -250,6 +252,7 @@ function draw(rerun=false) {
     const line=$(id);line.dataset.active=String(active);line.textContent=active?on:off;
   }
   $('#port-fix').textContent=state.away?'On approach':'West berth';
+  $('#ship-rail').dataset.docked=String(!state.away);
   $('#ship-rail').dataset.outbound=String(state.mission==='delivered');
   if(state.away){
     const vista=$('#approach-vista');
@@ -269,9 +272,7 @@ function draw(rerun=false) {
   const formatLabel = {brat:'Download .ann',conll:'Download BIO'};
   $('#export').textContent=screen==='board'?(state.receipt?'Export receipt':'Export dispatch'):(screen==='lab' && formatLabel[experiment])||'Export log';
   if(screen==='log'){
-    content.append(el('p',landing[0],'port-prose'),el('p',state.mission==='delivered'
-      ? 'There is a pale rectangle on the radio where the passenger dried his socks. Low Bell has wired to say the Kestrel made the crossing. Someone has pencilled a small tick beside the west channel in the tide book.'
-      : landing[1],'port-prose'));
+    content.append(el('p',portHistory,'port-prose'),el('p',berthNews[state.mission],'port-prose'));
   }
   if(screen==='ledger'){
     const entities=ready?read(arrivalCopy,'pilot',state.vessels):[];
@@ -411,12 +412,12 @@ function clerkRecord(){
 function drawBoard(content){
   content.append(el('h3','West berth · tide dispatch'));
   if(state.mission==='open'){
-    content.append(el('p','Two tide notices are clipped to the mail hook. The Kestrel needs the one that accounts for the flooded road.'),action('Accept dispatch',()=>{state.mission='accepted';save();draw();}));
+    content.append(el('p','“I can hold the bags for the cart or put them aboard the Kestrel,” says the mail clerk. “Either way I have to show Low Bell who signed for it.” He slips two notices off the hook. One is the tide office forecast. The other came up from the berth an hour ago.'),action('Accept dispatch',()=>{state.mission='accepted';save();draw();}));
     return;
   }
   if(state.mission==='delivered'){
     const receipt=el('section',undefined,'receipt');
-    receipt.append(el('strong','WEST BERTH  /  DEPARTURE COPY'),el('p',state.receipt?'Notice 42 · 15 May · 11:00 sounding':'Corrected tables received'),el('p','Kestrel → Low Bell'),el('p','Dispatch signed by Iona Vale. Return passage paid.'));
+    receipt.append(el('strong','WEST BERTH  /  DEPARTURE COPY'),el('p',state.receipt?'Notice 42 · 15 May · 11:00 sounding':'Corrected tables received'),el('p','Kestrel → Low Bell'),el('p','Mail transferred at the west berth. Signed for by Iona Vale.'));
     if(state.receipt)receipt.append(el('small','Clerk verified the captain and linked “She” to her signature.'));
     content.append(receipt);
     if(!state.receipt)content.append(action('Replay with the two tide notices',()=>{
@@ -442,7 +443,7 @@ function drawBoard(content){
   }
   const feedback=el('p');feedback.setAttribute('role','status');
   const send=action('Deliver notice '+notice.number,()=>{
-    if(state.notice==='posted'){feedback.textContent='Held at the mail hook. This is yesterday’s prediction. Find the observation from the flooded berth.';return;}
+    if(state.notice==='posted'){feedback.textContent='The clerk taps the date. “They printed this yesterday. Who actually went down to the water?”';return;}
     if(!state.amendment){feedback.textContent='The clerk needs a named witness. Check the signature and the following pronoun.';return;}
     if(!spans.some(e=>category(e.label)==='vessel')){feedback.textContent=state.vessels?'Ship unverified. Fit Harbor pilot or Port gazetteer to read the hull register.':'Ship unverified. Fit the vessel register in the Outfitter to read the addressee.';return;}
     state.mission='delivered';state.receipt=true;save();

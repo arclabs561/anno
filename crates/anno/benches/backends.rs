@@ -57,8 +57,16 @@ fn bench_heuristic(c: &mut Criterion) {
     group.finish();
 }
 
+fn benchmark_crf() -> CrfNER {
+    CrfNER::with_weights(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/wikiann-en-crf.json"
+    ))
+    .expect("load the tracked WikiANN English benchmark checkpoint")
+}
+
 fn bench_crf(c: &mut Criterion) {
-    let model = CrfNER::new();
+    let model = benchmark_crf();
     let mut group = c.benchmark_group("crf");
     for (name, text) in inputs() {
         group.bench_with_input(BenchmarkId::from_parameter(name), &text, |b, &text| {
@@ -97,7 +105,7 @@ fn bench_stacked_default(c: &mut Criterion) {
 fn bench_cross_backend(c: &mut Criterion) {
     let regex = RegexNER::new();
     let heuristic = HeuristicNER::new();
-    let crf = CrfNER::new();
+    let crf = benchmark_crf();
     let hmm = HmmNER::new();
     let stacked = StackedNER::new();
 

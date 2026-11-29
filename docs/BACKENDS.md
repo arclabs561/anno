@@ -595,25 +595,29 @@ A linear-chain conditional random field (CRF) combines token scores from feature
 
 | Backend | Method | Status | Notes |
 |---------|--------|--------|-------|
-| `crf` | Conditional random field | stable | Loads fitted JSON from `ANNO_CRF_MODEL_PATH`. Built-in weights are available. |
+| `crf` | Linear-chain CRF | stable | English WikiANN weights in default builds or a fitted JSON checkpoint |
 | `hmm` | Hidden Markov Model | stable | Historical baseline; optional bundled trained params |
-| `heuristic_crf` | Fixed feature and transition scores | stable | Gazetteer and word-shape rules with a dedicated Viterbi decoder |
+| `heuristic_crf` | Fixed feature and transition scores | deprecated | CLI `--model heuristic-crf` reproduces the legacy scorer |
 | `ensemble` | Weighted voting across backends | beta | Combines multiple backend outputs |
 
-`--model crf` selects the classical linear-chain CRF. With a fitted JSON checkpoint, it uses the learned feature and transition weights to choose a BIO label sequence. The default stack composes its own available NER backends. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
+Use `crf` and `hmm` for teaching and reproducible baselines. Anno’s model-development work prioritizes neural NER through native inference. The default stack composes its own available backends. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
 
 **Status**:
 
-- HMM ships with hand-tuned heuristic parameters (baseline/education).
-- HMM can optionally use **bundled trained params** (priors + transitions, compact) when the `bundled-hmm-params` feature is enabled.
+- Native HMM builds with `bundled-hmm-params` read verified parameters from the Hub cache. Enable `hub-downloads` to fetch the pinned release on first use. If loading fails, HMM logs a warning and uses its heuristic parameters.
+- CRF checks `ANNO_CRF_MODEL_PATH` first. The default native build fetches the pinned English checkpoint on first use. Rust callers can use `CrfNER::from_env()?` for the same override precedence or `CrfNER::from_hub()?` to select the verified Hub table directly. CRF returns an error when its selected checkpoint is unavailable.
+- Both readers pin the [Anno classical NER release](https://huggingface.co/arclabs561/anno-classical-ner/tree/d0432ebd218a5e1434f40a2d8903ae207729122a) and verify SHA-256 when loading Hub files. Use `ANNO_NO_DOWNLOADS=1` to restrict them to the local cache.
+- Training script: `uv run scripts/train_crf_weights.py`
+  - Default training data: WikiANN (PAN-X) via `unimelb-nlp/wikiann` (config `en`)
+  - License note: the packaged dataset’s license is discussed in `https://huggingface.co/datasets/unimelb-nlp/wikiann/discussions/6`
+  - CoNLL-2003 note: CoNLL-2003’s English text is derived from Reuters/RCV1 and is commonly treated as redistribution-restricted; the CoNLL site notes it “only make[s] available the annotations” and requires separate Reuters corpus access: `http://www.clips.uantwerpen.be/conll2003/ner/`
+
 - Training script (HMM params): `uv run scripts/train_hmm_params.py`
-  - Output: `crates/anno/src/backends/hmm_params.json` (priors + transitions + compact emission backoff; no word-identity emissions)
-  - Default behavior (when `bundled-hmm-params` is enabled): `HmmNER::new()` uses the bundled params for a real end-to-end baseline.
+  - Output: `.generated/classical/hmm_params.json` (priors + transitions + compact emission backoff; no word-identity emissions)
+  - Default behavior (when `bundled-hmm-params` is enabled): `HmmNER::new()` uses the verified Hub parameters for a real end-to-end baseline.
     - You can disable bundled dynamics via `HmmConfig { use_bundled_dynamics: false, ..Default::default() }` (or `ANNO_HMM_NO_BUNDLED_DYNAMICS=1`).
 
 #### Fit and use a CRF checkpoint
-
-With `ANNO_CRF_MODEL_PATH` unset, the `crf` backend uses heuristic weights by default. The optional `bundled-crf-weights` Cargo feature selects the compact, tracked weight table in `crates/anno/src/backends/crf_weights.json`. An explicit checkpoint takes precedence in either build.
 
 From the source checkout, fit a small model on English WikiANN, export its JSON, and load it through the CLI. The sentence limits keep this example short. The fitter also supports other Hugging Face datasets with labeled BIO tokens. [WikiANN dataset and license discussion](https://huggingface.co/datasets/unimelb-nlp/wikiann/discussions/6)
 
@@ -626,9 +630,35 @@ ANNO_CRF_MODEL_PATH="$PWD/.generated/crf_checkpoint.json" \
 
 The exported `anno-crf-v2` JSON contains the fitted weights, ordered BIO labels and tokenizer policy. Rust callers can load it with `CrfNER::with_weights(path)`. The other supported policies, `word_punct` and `word_punct_han`, require adding `--with regex==2024.11.6` to `uv run` for training.
 
-The fitter writes `.generated/crf_checkpoint.json` and its native training model, `.generated/crf_model.crfsuite`, outside version control. The tracked file `crates/anno/src/backends/crf/fitted_synthetic.json` pairs a tiny checkpoint with reference tag sequences for decoder tests. The compact bundled table is also tracked. Running the trainer without the format and tokenization options writes that bundled table by default.
+The fitter writes `.generated/crf_checkpoint.json` and its native training model, `.generated/crf_model.crfsuite`, outside version control. The tracked file `crates/anno/src/backends/crf/fitted_synthetic.json` pairs a tiny checkpoint with reference tag sequences for decoder tests. The test suite keeps its reference table outside the published crate. Running the trainer without the format and tokenization options writes `.generated/classical/crf_weights.json`.
 
 If you train on English CoNLL-2003, obtain the Reuters source corpus separately. The project distributes the annotations. [CoNLL-2003 shared task](https://www.clips.uantwerpen.be/conll2003/ner/)
+
+### Classical reader comparison
+
+On all 1,696 English WikiGold sentences (3,558 annotated entities), the Anno 0.16.0 native
+benchmark measured the following strict span-and-type scores with the same tables as the Hub release.
+
+| Reader | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Heuristic | 36.6 | 39.2 | 37.8 |
+| Trained CRF | 41.0 | 34.5 | 37.5 |
+| Trained HMM | 25.6 | 29.2 | 27.3 |
+
+The CRF had the highest precision. The heuristic recovered more mentions. The first 100
+sampled sentences reversed their F1 order, so use the full corpus for this comparison.
+All three had zero F1 on WikiGold's MISC class. The released CRF trains on PER, ORG and LOC.
+
+With WikiGold and the model snapshot cached, replay with:
+
+```sh
+anno benchmark --tasks ner --datasets WikiGold --backends crf,hmm,heuristic \
+  --max-examples 10000 --seed 42 --cached-only --output-json wikigold.json
+```
+
+The training script scores its original Python tagger. It prunes lexical coefficients for
+export and the Rust decoder adds an outside-label bias. Compare both decoders on identical
+tokens before attributing a span error to the model family.
 
 Pointers (for “what good looks like” in classical NER):
 
