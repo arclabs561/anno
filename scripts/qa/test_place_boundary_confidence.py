@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -100,20 +101,160 @@ class EnglishConfidence(unittest.TestCase):
             "query_overlap_with_training": query_overlap((), rows),
         }, path
 
-    def prove(self, measured, path, *, strict=False):
+    def prove(self, measured, path, **options):
         return confidence.prove(
             "atis",
             self.panels["secondary"],
             measured,
             path,
             self.anchors,
-            strict=strict,
+            **options,
         )
 
     def adjust(self, index, delta):
         trial = deepcopy(self.records["atis"])
         trial[0]["entities"][index]["confidence"] += delta
         return self.observe("atis", trial)
+
+    def reorder_tail(self):
+        text = " ".join(["A"] * 203)
+        first, second = self.rows["atis"]
+        self.rows["atis"] = (
+            replace(first, text=text, spans=((0, 1, "place_name"),)),
+            second,
+        )
+        items = [
+            {
+                "start": 2 * i,
+                "end": 2 * i + 1,
+                "text": "A",
+                "type": "LOC",
+                "confidence": 0.875 if i < 200 else 0.75,
+            }
+            for i in range(203)
+        ]
+        records = deepcopy(self.records["atis"])
+        records[0].update(
+            text_length=len(text),
+            source_sha256=sha(text.encode()),
+            entities=items,
+            entity_count=len(items),
+        )
+        self.panels["secondary"], self.paths["atis"] = self.observe(
+            "atis", records, "original-tail"
+        )
+        self.anchors = confidence.anchors_for(self.panels, self.paths)
+        items[201]["confidence"] += 2**-24
+        return self.observe("atis", records)
+
+    def test_only_explicit_rank_comparison_preserves_both_changed_full_decisions(self):
+        measured, path = self.reorder_tail()
+        reference = self.panels["secondary"]
+        self.assertEqual(reference["paid"], measured["paid"])
+        self.assertEqual(measured["paid"]["baseline"]["suggestions"], 200)
+        with self.assertRaisesRegex(ValueError, "rankings"):
+            self.prove(measured, path)
+        # The source reader has its own full replay tests. Isolate the numeric
+        # contract here after the rank validator has accepted its evidence.
+        witness = {"full_order_identical": False}
+        source = self.directory / "authored-source"
+        evidence = {"rank_proof": witness, "rank_anchors": {}, "rank_source": source}
+        with (
+            patch("place_boundary_ranks.validate_proof", autospec=True) as validate,
+            patch(
+                "place_boundary_ranks.prove_ranks", autospec=True, return_value=witness
+            ) as replay,
+        ):
+            proof = self.prove(measured, path, **evidence)
+        validate.assert_called_once_with("atis", reference, measured, witness, {})
+        replay.assert_called_once_with("atis", reference, measured, source, path, {})
+        self.assertEqual(proof["schema"], confidence.RANK_PROOF_SCHEMA)
+        self.assertEqual(proof["status"], "bounded")
+        self.assertFalse(proof["full_order_identical"])
+        self.assertEqual(proof["rank_proof_sha256"], digest(witness))
+        self.assertNotIn(DECISIONS, proof)
+        for side, panel in (("reference", reference), ("measured", measured)):
+            self.assertEqual(
+                proof[f"{side}_decision_evidence_sha256"],
+                confidence.decision_digest(panel),
+            )
+            self.assertEqual(
+                proof[f"{side}_paid_decision_evidence_sha256"],
+                confidence.paid_decision_digest(panel),
+            )
+            self.assertEqual(proof[f"{side}_panel_sha256"], digest(panel))
+        self.assertEqual(
+            proof["reference_decision_evidence_sha256"],
+            self.anchors["splits"]["atis"][DECISIONS],
+        )
+        self.assertNotEqual(
+            proof["reference_decision_evidence_sha256"],
+            proof["measured_decision_evidence_sha256"],
+        )
+        self.assertEqual(
+            proof["reference_paid_decision_evidence_sha256"],
+            proof["measured_paid_decision_evidence_sha256"],
+        )
+        with self.assertRaisesRegex(ValueError, "binary32"):
+            self.prove(measured, path, **evidence, strict=True)
+
+    def test_rank_diagnostics_cannot_hide_other_scientific_or_native_changes(self):
+        measured, path = self.reorder_tail()
+        witness = {"full_order_identical": False}
+        evidence = {
+            "rank_proof": witness,
+            "rank_anchors": {},
+            "rank_source": self.directory / "authored-source",
+        }
+        # Even a positive result from the separate rank validator cannot authorize
+        # any other change to the study or falsely declare exact scores reordered.
+        with (
+            patch("place_boundary_ranks.validate_proof", autospec=True),
+            patch(
+                "place_boundary_ranks.prove_ranks", autospec=True, return_value=witness
+            ),
+        ):
+            for location, replacement in (
+                (
+                    ("paid", "candidate", "ordered_spans_sha256"),
+                    sha(b"other paid order"),
+                ),
+                (("pool", "baseline", "correct"), 9),
+                (("paid", "gained"), False),
+                (("marked_places",), 50),
+                (("native_evidence", "backend", "version"), "unrecorded"),
+            ):
+                altered = deepcopy(measured)
+                target = altered
+                for key in location[:-1]:
+                    target = target[key]
+                target[location[-1]] = replacement
+                with (
+                    self.subTest(location=location),
+                    self.assertRaisesRegex(ValueError, "nonconfidence evidence"),
+                ):
+                    self.prove(altered, path, **evidence)
+            altered = deepcopy(self.panels["secondary"])
+            altered["pool"] = measured["pool"]
+            with self.assertRaisesRegex(ValueError, "Identical English scores"):
+                self.prove(altered, self.paths["atis"], **evidence)
+            with self.assertRaisesRegex(
+                ValueError, "private source and prediction replay"
+            ):
+                self.prove(
+                    measured,
+                    path,
+                    **{
+                        **evidence,
+                        "rank_proof": {**witness, "changed_block": "invented"},
+                    },
+                )
+        with self.assertRaises(ValueError):
+            self.prove(measured, path, **evidence)
+        with self.assertRaisesRegex(ValueError, "require the measured rank proof"):
+            self.prove(measured, path, rank_anchors={})
+        with self.assertRaisesRegex(ValueError, "requires the pinned private source"):
+            self.prove(measured, path, rank_proof=witness, rank_anchors={})
 
     def test_exact_binds_reference_and_measured_scores_files_and_panels(self):
         original = self.panels["secondary"]

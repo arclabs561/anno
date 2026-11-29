@@ -23,6 +23,7 @@ from replay_reader_cases import unique_fields
 
 SCHEMA = "anno.place-boundary-confidence/v1"
 PROOF_SCHEMA = "anno.place-boundary-confidence-proof/v1"
+RANK_PROOF_SCHEMA = "anno.place-boundary-confidence-proof/v2"
 PANELS = {"restaurant": "confirmation", "atis": "secondary"}
 PUBLIC_STUDY = EVAL / "place-boundary-review.json"
 FILE = "predictions_file_sha256"
@@ -48,6 +49,67 @@ def decision_digest(panel):
     evidence = {k: v for k, v in native.items() if k not in (RAW, FILE)}
     stable = {k: v for k, v in panel.items() if k != RAW}
     return digest({**stable, "native_evidence": {**evidence, "backend": backend}})
+
+
+def paid_decision_digest(panel):
+    """Fingerprint all decision evidence except the ordering of the two complete pools."""
+    pool = dict(panel["pool"])
+    for arm in ("baseline", "candidate"):
+        fields = dict(pool[arm])
+        del fields["ordered_spans_sha256"]
+        pool[arm] = fields
+    return decision_digest({**panel, "pool": pool})
+
+
+def _rank_comparison(
+    corpus, original, measured, rank_proof, rank_anchors, source, predictions, status
+):
+    import place_boundary_ranks as ranks
+
+    if rank_anchors is None:
+        rank_anchors = ranks.read_anchors(EVAL / "place-boundary-ranks.json")
+    ranks.validate_proof(corpus, original, measured, rank_proof, rank_anchors)
+    # Matching aggregate fields cannot authenticate a private block's observed order.
+    # Reconstruct it here even when a direct caller supplies a self-consistent witness.
+    actual_ranks = ranks.prove_ranks(
+        corpus, original, measured, source, predictions, rank_anchors
+    )
+    if digest(rank_proof) != digest(actual_ranks):
+        raise ValueError(
+            "English rank proof differs from the private source and prediction replay"
+        )
+    reference_paid = paid_decision_digest(original)
+    measured_paid = paid_decision_digest(measured)
+    if reference_paid != measured_paid:
+        raise ValueError(
+            "Paid English rankings, outcomes or other nonconfidence evidence changed"
+        )
+    pool = dict(measured["pool"])
+    same_full_order = True
+    field = "ordered_spans_sha256"
+    for arm in ("baseline", "candidate"):
+        original_order = original["pool"][arm][field]
+        same_full_order = same_full_order and pool[arm][field] == original_order
+        pool[arm] = {**pool[arm], field: original_order}
+    if rank_proof["full_order_identical"] is not same_full_order:
+        raise ValueError(
+            "English rank proof disagrees with measured complete candidate orders"
+        )
+    if status == "exact" and not same_full_order:
+        raise ValueError(
+            "Identical English scores and native entities require identical complete candidate orders"
+        )
+    # The original decision anchor includes full order. Replace exactly those two fields
+    # for the link check, and report the actual unmodified full digests separately.
+    return {**measured, "pool": pool}, {
+        "schema": RANK_PROOF_SCHEMA,
+        "rank_proof_sha256": digest(rank_proof),
+        "full_order_identical": same_full_order,
+        "reference_decision_evidence_sha256": decision_digest(original),
+        "measured_decision_evidence_sha256": decision_digest(measured),
+        "reference_paid_decision_evidence_sha256": reference_paid,
+        "measured_paid_decision_evidence_sha256": measured_paid,
+    }
 
 
 def _validate_anchors(anchors):
@@ -170,11 +232,24 @@ def anchors_for(study, paths):
 
 
 def prove(
-    corpus, reference_panel, measured_panel, predictions_path, anchors, *, strict=False
+    corpus,
+    reference_panel,
+    measured_panel,
+    predictions_path,
+    anchors,
+    *,
+    strict=False,
+    rank_proof=None,
+    rank_anchors=None,
+    rank_source=None,
 ):
-    """Verify the observed file against the original bins and the exact scored panel."""
+    """Verify all scores. Only a separately source-verified rank proof can explain a tail reorder."""
     if corpus not in PANELS:
         raise ValueError("Unknown English boundary corpus")
+    if rank_proof is None and (rank_anchors is not None or rank_source is not None):
+        raise ValueError("English rank anchors require the measured rank proof")
+    if rank_proof is not None and rank_source is None:
+        raise ValueError("English rank proof requires the pinned private source")
     _validate_anchors(anchors)
     anchor = anchors["splits"][corpus]
     ref_digest = digest(reference_panel)
@@ -194,7 +269,20 @@ def prove(
                     "Measured private prediction bytes disagree with the panel file fingerprint"
                 )
             proof = verify_stream(path, anchor, corpus, strict_bitwise=strict)
-        _link_panel(measured_panel, anchor, proof["measured_confidence_sha256"])
+        comparison = measured_panel
+        decisions = {"schema": PROOF_SCHEMA, DECISIONS: anchor[DECISIONS]}
+        if rank_proof is not None:
+            comparison, decisions = _rank_comparison(
+                corpus,
+                reference_panel,
+                measured_panel,
+                rank_proof,
+                rank_anchors,
+                Path(rank_source),
+                path,
+                proof["status"],
+            )
+        _link_panel(comparison, anchor, proof["measured_confidence_sha256"])
         if proof["status"] == "exact" and observed_file != original_file:
             raise ValueError(
                 "Bitwise-exact English scores require the original prediction bytes"
@@ -207,9 +295,8 @@ def prove(
         raise ValueError("Could not read the private English predictions") from None
     return {
         **proof,
-        "schema": PROOF_SCHEMA,
+        **decisions,
         "corpus": corpus,
-        DECISIONS: anchor[DECISIONS],
         "reference_panel_sha256": ref_digest,
         "measured_panel_sha256": digest(measured_panel),
         "reference_predictions_file_sha256": original_file,
