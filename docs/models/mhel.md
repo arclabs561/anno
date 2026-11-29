@@ -29,7 +29,7 @@ The fetch command verifies the four WikiBELA files (25.3 GB) and the XLM-RoBERTa
 
 ## Link mentions in your own documents
 
-Pass a JSON array with `--documents`. Each document has a unique string or integer `id`, its original `text`, a `language` code, and an `entities` array. Each entity has an ID unique within the document, a `type`, and one or more mention ranges. The linker predicts Wikidata IDs separately for each occurrence. Ranges use zero-based Unicode character offsets with an exclusive end. An optional mention `text` must match the source slice. The authors’ prompts support `de`, `en`, `fi`, `fr`, `it`, `nl` and `sv`. Optional document strings `genre` and `publication_date` supply historical context.
+Pass a JSON array with `--documents`. Each document has a unique string or integer `id`, its original `text`, a `language` code, and an `entities` array. Each entity has an ID unique within the document, a `type`, and one or more mention ranges. The linker predicts Wikidata IDs separately for each occurrence. Ranges use zero-based Unicode character offsets with an exclusive end. An optional mention `text` must match the source slice. The published WikiBELA tables and reranker prompts support `de`, `en`, `fi`, `fr`, `it`, `nl` and `sv`. With `--documents`, a tag such as `fr-CA` selects the French table and prompt. Optional document strings `genre` and `publication_date` supply historical context.
 
 ~~~json
 [{"id":7,"language":"en","text":"📰 Ada Lovelace wrote notes.","entities":[{"id":"ada","type":"PER","mentions":[{"start":2,"end":14}]}]}]
