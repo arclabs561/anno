@@ -352,12 +352,14 @@ impl GLiNEROnnx {
                     return Err(Error::ModelInit(format!(
                         "{} has no compatible GLiNER classification output",
                         model_path.display()
-                    )))
+                    )));
                 }
-                _ => return Err(Error::ModelInit(format!(
-                    "{} has multiple compatible classification outputs; name the classifier logits",
-                    model_path.display()
-                ))),
+                _ => {
+                    return Err(Error::ModelInit(format!(
+                        "{} has multiple compatible classification outputs; name the classifier logits",
+                        model_path.display()
+                    )));
+                }
             }
         };
         let entity_output = head.name().to_owned();
