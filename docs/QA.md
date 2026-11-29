@@ -174,7 +174,7 @@ For a change to a partially passing backend, add `--baseline-predictions old.jso
 
 ## What runs in GitHub Actions
 
-The native checkpoint replay runs 11 CPU cases across six pinned checkpoints covering BERT-large, ModernBERT, MasqueNER v5 INT8, NuNER Zero-span INT8, GLiNER2.5 and GLiNER2-PII. It checks source offsets and types and compares GLiNER2.5 predictions with upstream probabilities. The job also verifies default-stack routing and four installed-wheel cases. [Preparation, reproduction and receipt contents](../scripts/qa/checkpoint_replay/README.md)
+The native checkpoint replay runs 11 CPU cases across six pinned checkpoints covering BERT-large, ModernBERT, MasqueNER v5 INT8, NuNER Zero-span INT8, GLiNER2.5 and GLiNER2-PII. It checks source offsets and types and compares GLiNER2.5 predictions with upstream probabilities. The job also verifies automatic BERT/NuNER selection, the explicit Stacked layers, and four installed-wheel cases. [Preparation, reproduction and receipt contents](../scripts/qa/checkpoint_replay/README.md)
 
 A separate workflow exports GLiNER Bi v2 Small, Base and Large in FP32 and INT8 and scores each on the same CrossNER music and politics sentences. Maintainers can dispatch a source-cache check for any of the three sizes without building the CLI or exporting graphs. [Dispatch commands and observed cache restores](../scripts/qa/gliner_bi_large/README.md) · [Labeled evaluation and model fingerprints](eval/ner-defaults-panel.md#split-encoder-gliner-bi-on-crossner)
 

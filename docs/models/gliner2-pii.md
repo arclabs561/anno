@@ -81,8 +81,9 @@ including a rule-detected prefix or suffix that a model missed.
 anno privacy --types CONTACT --action redact --text 'Email kim@example.org.'
 ```
 
-An explicit `--model` selects that backend. Requests for all PII types or
-a mixture of types use the general stacked model by default.
+The omitted selector and explicit `--model auto` both use this local CONTACT
+route. A named `--model` selects that backend. Privacy requests for all PII
+types or a mixture of types retain their separate Stacked route.
 
 In the initial CONTACT replay on 50 synthetic REDACT documents across 25 locales,
 the previous default and the local fallback each matched 44 of 55 disclosed

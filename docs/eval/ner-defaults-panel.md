@@ -1,5 +1,10 @@
 # Paired NER default comparisons
 
+The study compared individual backends on paired inputs. For ordinary
+extraction the current CLI tries a prepared BERT checkpoint first. For a
+caller-supplied schema it tries prepared Otter Cross first. Stacked remains an
+explicit selection. [Current model selection](../BACKENDS.md#defaults-by-task)
+
 ## Results
 
 The table reports exact typed-span micro F1 on identical inputs for all four prompted backends.
@@ -15,7 +20,7 @@ Otter Cross had the highest aggregate exact typed-span F1. Its paired advantage 
 
 Before the native GLiNER time-label correction, a request for `time` produced nine `DATE` spans outside the supplied schema. The corrected arm returned only requested types. Both builds scored 216 exact matches, 138 false positives and 124 misses on the same documents. Unrequested predictions count as false positives. To repeat the earlier measurement, revert commit `1bd2924206fa` in a separate checkout, build the same worker and run the replay with `--arms gliner`.
 
-On ordinary English news, BERT produced 174 exact matches, 32 false positives and 15 misses, for **88.10% F1**. The fully prepared Stacked backend produced 171 exact matches, 65 false positives and 18 misses, for **80.47% F1**. Its BERT, regex and heuristic layers processed all 128 sentences. NuNER ran on 90 and the stock scheduler skipped it on 38. BERT’s paired advantage was 7.63 points (95% interval 4.07 to 12.20). This supports choosing BERT explicitly for comparable English news. The panel covers three labels in one domain.
+On ordinary English news, BERT produced 174 exact matches, 32 false positives and 15 misses, for **88.10% F1**. The fully prepared Stacked backend produced 171 exact matches, 65 false positives and 18 misses, for **80.47% F1**. Its BERT, regex and heuristic layers processed all 128 sentences. NuNER ran on 90 and the stock scheduler skipped it on 38. BERT’s paired advantage was 7.63 points (95% interval 4.07 to 12.20). This supports preferring BERT for comparable English news. The panel covers three labels in one domain.
 
 | Backend | Cold first result | Warm median | Warm p95 | Peak worker-tree RSS |
 |---|---:|---:|---:|---:|
