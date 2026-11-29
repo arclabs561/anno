@@ -3,6 +3,7 @@ import init, {extract, inspect} from './engine/pkg/saltglass_reader.js?v=contact
 const $ = selector => document.querySelector(selector);
 const log = "From the landing field at Saltglass Reach you can usually see two of the three moons. To find the third, stand beside the mail shed and look through the gap in the observatory stairs. Iona Vale painted a white mark on the step for visitors. She touches it up every spring.\n\nVale captains the Kestrel for the Brackwater Packet Company. Yesterday she brought the company’s new tide tables over from Low Bell, along with one passenger and a crate of dry socks. The tables say the mail road stays dry until noon. The passenger walked in at eleven with his boots full of water.";
 const dispatch = 'Iona Vale brought the Kestrel into Low Bell for the Brackwater Packet Company. The passenger and his crate stayed aboard.';
+let arrivalCopy = dispatch;
 const landing = [
   'At Saltglass Reach you can see two moons from the landing field. For the third, stand on the white mark beside the mail shed. Captain Vale touches it up every spring.',
   'The Kestrel brought the new tide tables in this morning. According to the tables, the mail road stayed dry until noon. The passenger who walked in at eleven has left his socks on the radio.'
@@ -203,6 +204,36 @@ function showAnalysis(result,text,report){
     }
   }
 }
+function arrivalSlip(entities){
+  const sheet=el('section',undefined,'ledger-sheet');
+  const header=el('div',undefined,'slip-head');
+  const name=arrivalCopy===dispatch?'West berth · arrivals':'West berth · clerk’s copy';
+  const edit=action('Amend slip',()=>{
+    const form=el('form',undefined,'slip-edit');
+    const label=el('label','Clerk’s copy · this visit');label.htmlFor='arrival-copy';
+    const input=el('textarea');input.id=label.htmlFor;input.rows=4;input.maxLength=480;
+    input.required=true;input.value=arrivalCopy;
+    const file=el('button','Read amended slip');file.type='submit';
+    const enable=()=>{file.disabled=!input.value.trim();};input.oninput=enable;enable();
+    const cancel=action('Cancel',()=>{form.remove();reading.hidden=false;edit.hidden=false;edit.focus();});
+    cancel.type='button';
+    form.onsubmit=event=>{
+      event.preventDefault();
+      if(!input.value.trim())return;
+      arrivalCopy=input.value;draw();$('#amend-slip').focus();
+    };
+    form.append(label,input,file,cancel);
+    if(arrivalCopy!==dispatch){
+      const restore=action('Use original',()=>{input.value=dispatch;enable();input.focus();});
+      restore.type='button';form.append(restore);
+    }
+    reading.hidden=true;edit.hidden=true;sheet.append(form);input.focus();
+  });
+  edit.id='amend-slip';edit.disabled=!ready;
+  const reading=annotated(arrivalCopy,entities,true,true);
+  header.append(el('strong',name,'bench-label'),edit);sheet.append(header,reading);
+  return sheet;
+}
 function draw(rerun=false) {
   cancelAnalysis();
   const content=$('#content');content.replaceChildren();
@@ -236,14 +267,13 @@ function draw(rerun=false) {
       : landing[1]));
   }
   if(screen==='ledger'){
-    const sheet=el('section',undefined,'ledger-sheet');
-    sheet.append(el('strong','West berth · arrivals','bench-label'));
-    const entities=ready?read(dispatch,'pilot',state.vessels):[];
-    sheet.append(annotated(dispatch,entities,true,true));
-    content.append(sheet);
-    const hull=entities.find(row=>row.text==='Kestrel' && category(row.label)==='vessel');
+    const entities=ready?read(arrivalCopy,'pilot',state.vessels):[];
+    content.append(arrivalSlip(entities));
     const entry=el('div',undefined,'hull-entry');
-    entry.append(el('span','Kestrel · '+(ready?(hull?'registered vessel':'no hull entry'):(readerFailed?'reader unavailable':'reader starting'))));
+    const hull=entities.find(row=>category(row.label)==='vessel');
+    const prefix=arrivalCopy===dispatch?'Kestrel · ':'';
+    const lookup=hull?hull.text+' · registered vessel':prefix+'no hull entry';
+    entry.append(el('span',ready?lookup:prefix+(readerFailed?'reader unavailable':'reader starting')));
     const view=action('View in Outfitter',()=>openShop('vessels'));
     view.id='view-register';entry.append(view);content.append(entry);
     content.append(el('p','Harbor pilot · vessel register '+(state.vessels?'fitted':'out'),'small'));
@@ -455,7 +485,8 @@ function shop(){
     source.className='paper-source';preview.append(source);
   }
   const onNotice=atDesk && useNotice;
-  const text=onNotice?notices[state.notice].text:(benchSide && back?back:front);
+  const fromLedger=screen==='ledger' && selected==='vessels';
+  const text=onNotice?notices[state.notice].text:fromLedger?arrivalCopy:(benchSide && back?back:front);
   let reader=selected;
   if(selected==='pilot' && !onNotice && !benchSide)reader='crf';
   if(selected==='vessels')reader='pilot';
@@ -474,7 +505,7 @@ function shop(){
   if(shutter)preview.append(el('p',inspect(text,reader,withRoll,'redact'),'bench-copy'));
   else preview.append(annotated(text,rows,selected==='vessels'));
   if(selected==='vessels'){
-    const hull=rows.find(row=>row.text==='Kestrel' && category(row.label)==='vessel');
+    const hull=rows.find(row=>category(row.label)==='vessel');
     const plate=el('dl',undefined,'spec-plate');
     for(const [name,value] of [
       ['Ship socket',state.vessels?'Register fitted':'Empty'],
@@ -526,7 +557,7 @@ document.querySelectorAll('[data-screen]').forEach(b=>b.onclick=()=>{screen=b.da
 $('#leave').onclick=()=>{state.away=true;save();draw();$('#land').focus();};
 $('#land').onclick=()=>{state.away=false;screen='log';save();draw();$('#heading').focus();};
 function exportPortLog(){
-  const text=screen==='board'?notices[state.notice].text:dispatch;
+  const text=screen==='board'?notices[state.notice].text:arrivalCopy;
   const reader=screen==='ledger'?'pilot':state.reader;
   const report={reader,entities:read(text,reader)};
   if(screen==='board'){
