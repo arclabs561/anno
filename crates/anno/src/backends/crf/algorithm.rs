@@ -887,8 +887,16 @@ impl CrfNER {
 
         let mut current_entity: Option<(usize, usize, EntityType, Vec<&str>)> = None;
 
+        let mut previous_type = None;
         for (i, (token, label)) in tokens.iter().zip(labels.iter()).enumerate() {
-            if label.starts_with("B-") {
+            let begin = label.strip_prefix("B-");
+            let inside = label.strip_prefix("I-");
+            // A fitted CRFsuite decoder can emit I-X at the start, after O,
+            // or after a different type. Each starts a new X span in BIO.
+            let recover =
+                self.scoring == CrfScoring::Fitted && inside.is_some() && inside != previous_type;
+            previous_type = begin.or(inside);
+            if begin.is_some() || recover {
                 // Save previous entity if any
                 if let Some((start_idx, end_idx, entity_type, words)) = current_entity.take() {
                     Self::push_entity_from_positions(
@@ -906,7 +914,7 @@ impl CrfNER {
                 // Start new entity
                 let entity_type = EntityType::from_label(label);
                 current_entity = Some((i, i, entity_type, vec![token]));
-            } else if label.starts_with("I-") {
+            } else if inside.is_some() {
                 // Continue current entity
                 if let Some((_, ref mut end_idx, _, ref mut words)) = current_entity {
                     words.push(token);

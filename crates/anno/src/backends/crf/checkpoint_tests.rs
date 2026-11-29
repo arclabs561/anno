@@ -18,6 +18,44 @@ fn fitted(labels: Value, weights: Value) -> Value {
 }
 
 #[test]
+fn fitted_projection_recovers_unpaired_inside_tags_without_retagging() {
+    // CRFsuite L-BFGS fit on this sequence with word.lower features, c1=0, c2=0.1.
+    // These raw labels are also the reference tagger's predictions.
+    let file = artifact(include_str!("fitted_bio_recovery.json"));
+    let fitted = CrfNER::from_file(file.path()).unwrap();
+    let text = "Lima Sur 🙂 Lima Ada Lima Sur";
+    let tokens: Vec<_> = text.split_whitespace().collect();
+    let tags = fitted.tag_tokens(&tokens);
+    assert_eq!(
+        tags,
+        ["I-LOC", "I-LOC", "O", "I-LOC", "B-PER", "I-LOC", "I-LOC"]
+    );
+    assert_eq!(
+        fitted.supported_types(),
+        [EntityType::Location, EntityType::Person]
+    );
+    let actual = fitted.extract_entities(text, None).unwrap();
+    assert_eq!(
+        actual
+            .iter()
+            .map(|e| (e.text.as_str(), &e.entity_type, e.start(), e.end()))
+            .collect::<Vec<_>>(),
+        [
+            ("Lima Sur", &EntityType::Location, 0, 8),
+            ("Lima", &EntityType::Location, 11, 15),
+            ("Ada", &EntityType::Person, 16, 19),
+            ("Lima Sur", &EntityType::Location, 20, 28),
+        ]
+    );
+    let legacy = CrfNER::new_heuristic().labels_to_entities(text, &tokens, &tags);
+    assert_eq!(legacy.len(), 1);
+    assert_eq!(
+        (legacy[0].text.as_str(), &legacy[0].entity_type),
+        ("Ada Lima Sur", &EntityType::Person)
+    );
+}
+
+#[test]
 fn fitted_float_literals_keep_all_binary64_bits() {
     // The fast serde_json parser rounds this coefficient one ULP away.
     let checkpoint = r#"{"format":"anno-crf-v2","tokenization":"whitespace","labels":["O"],"weights":{"bias:O":-1.4605948754167575}}"#;
