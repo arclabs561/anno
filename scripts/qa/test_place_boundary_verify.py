@@ -80,6 +80,92 @@ class EnglishReplayVerificationTests(unittest.TestCase):
             with self.subTest(field=panel_field), self.assertRaises(ValueError):
                 verify("restaurant", self.study, measured)
 
+    def test_all_differing_counts_scores_types_and_ranks_are_reported_together(self):
+        original = self.study["secondary"]
+        measured = deepcopy(original)
+        measured["native_evidence"]["backend"]["executable_sha256"] = "d" * 64
+        for container in (measured, measured["native_evidence"]):
+            container["ordered_confidence_sha256"] = "e" * 64
+        measured["paid"]["candidate"]["correct"] -= 1
+        measured["paid"]["gained"] = False  # Python compares False equal to 0.
+        measured["pool"]["baseline"]["ordered_spans_sha256"] = "f" * 64
+        del measured["native_evidence"]["ordered_ids_sha256"]
+        with self.assertRaises(ValueError) as failure:
+            verify("atis", self.study, measured)
+        paths = {
+            line.split(" ", 1)[0]: line
+            for line in str(failure.exception).splitlines()[1:]
+        }
+        expected_paths = (
+            "native_evidence.ordered_confidence_sha256",
+            "ordered_confidence_sha256",
+            "paid.candidate.correct",
+            "paid.gained",
+            "pool.baseline.ordered_spans_sha256",
+            "native_evidence.ordered_ids_sha256",
+        )
+        self.assertEqual(set(paths), {"panel." + path for path in expected_paths})
+        for field in (
+            "native_evidence.ordered_confidence_sha256",
+            "ordered_confidence_sha256",
+        ):
+            self.assertIn(
+                f"expected={original['ordered_confidence_sha256']} measured={'e' * 64}",
+                paths["panel." + field],
+            )
+        correct = original["paid"]["candidate"]["correct"]
+        self.assertIn(
+            f"expected={correct} measured={correct - 1}",
+            paths["panel.paid.candidate.correct"],
+        )
+        self.assertIn("expected=0 measured=<bool>", paths["panel.paid.gained"])
+        self.assertIn(
+            "measured=<missing>", paths["panel.native_evidence.ordered_ids_sha256"]
+        )
+
+    def test_cli_failure_never_prints_names_or_values_from_unpublished_fields(self):
+        reference = deepcopy(self.study)
+        original = reference["secondary"]
+        secret_key, secret_value = "private-query-as-key", "unpublished private query"
+        original["native_evidence"][secret_key] = secret_value
+        measured = deepcopy(original)
+        measured["native_evidence"][secret_key] += "?"
+        measured["native_evidence"]["second-" + secret_key] = {"query": secret_value}
+        backend = measured["native_evidence"]["backend"]
+        backend["input"] = secret_value
+        backend["prompts"][1] = secret_value
+        backend["prompts"].append(secret_value)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "reference").write_text(json.dumps(reference), encoding="utf-8")
+            (root / "panel").write_text(json.dumps(measured), encoding="utf-8")
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    str(Path(__file__).with_name("place_boundary_verify.py")),
+                    "--corpus",
+                    "atis",
+                    "--reference",
+                    str(root / "reference"),
+                    "--panel",
+                    str(root / "panel"),
+                    "--output",
+                    str(root / "verified"),
+                ],
+                check=False,
+                text=True,
+                capture_output=True,
+            )
+            self.assertNotEqual(completed.returncode, 0)
+            self.assertFalse((root / "verified").exists())
+        logs = completed.stdout + completed.stderr
+        self.assertIn("native_evidence.<unlisted fields> (2)", logs)
+        self.assertIn("backend.input expected=<str> measured=<str>", logs)
+        self.assertIn("backend.prompts[1] expected=<str> measured=<str>", logs)
+        self.assertIn("backend.prompts.<unexpected items> (1)", logs)
+        self.assertNotIn(secret_key, logs)
+        self.assertNotIn(secret_value, logs)
+
     def test_valid_but_different_counts_unknown_fields_and_type_changes_fail(self):
         original = self.study["confirmation"]
         for modification in ("yield", "extra", "missing", "number type"):
