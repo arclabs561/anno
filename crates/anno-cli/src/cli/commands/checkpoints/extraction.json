@@ -42,10 +42,10 @@
   {
     "id": "candle-ner",
     "command": "anno extract --model candle-ner",
-    "source": "dslim/bert-base-NER",
-    "preparation": "scripts/convert_pytorch_to_safetensors.py",
+    "source": "https://huggingface.co/dslim/bert-base-NER/tree/d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc",
+    "preparation": "scripts/qa/checkpoint_replay/candle_wheel.py",
     "guide": "docs/BACKENDS.md",
-    "notes": "The candle feature loads BERT tokenizer and safetensors assets. The conversion utility handles compatible legacy PyTorch state dictionaries."
+    "notes": "Use anno models download candle-ner before going offline. For the pinned wheel replay, run python3 scripts/qa/checkpoint_replay/candle_wheel.py .generated/candle-hf --fetch and set HF_HOME to that directory. Weights, config and vocabulary hashes are in scripts/qa/checkpoint_replay/candle_wheel.json."
   },
   {
     "id": "crf",
