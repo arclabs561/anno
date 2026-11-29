@@ -1,7 +1,6 @@
 """Run pinned stock NuNER on a complete Nordic MASSIVE split and bind its private output."""
 
 import argparse
-import fcntl
 import json
 import os
 import re
@@ -150,12 +149,13 @@ def verify_stream_receipt(rows, path, receipt, locale, split):
     return actual
 
 
-def _native(args, rows, binary):
+def predict_checkpoint(checkpoint_dir, rows, binary):
+    """Send original row IDs and text to the stock NuNER CLI with only pinned weights."""
     with TemporaryDirectory() as temp:
         ckpt = Path(temp) / "nuner"
         ckpt.mkdir()
         for name in FILES:
-            (ckpt / name).symlink_to((args.checkpoint / name).resolve())
+            (ckpt / name).symlink_to((checkpoint_dir / name).resolve())
         env = {
             **os.environ,
             "NUNER_MODEL_PATH": str(ckpt),
@@ -170,6 +170,8 @@ def _native(args, rows, binary):
 
 
 def run(args):
+    import fcntl
+
     binary = args.anno.resolve()
     destinations = (args.predictions.resolve(), args.output.resolve())
     protected = {
@@ -199,7 +201,7 @@ def run(args):
         TemporaryDirectory(dir=args.output.parent) as reports,
     ):
         stage = Path(work) / "predictions"
-        predictions = _native(args, rows, binary)
+        predictions = predict_checkpoint(args.checkpoint, rows, binary)
         write_atomic(stage, (canonical(r) + b"\n" for r in predictions), private=True)
         receipt = stream_receipt(
             rows, stage, args.locale, args.split, binary_sha, version

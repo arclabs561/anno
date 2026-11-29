@@ -1,0 +1,387 @@
+{
+  "confirmation": {
+    "budget": 200,
+    "cohort": "MIT Restaurant",
+    "distinct_unfamiliar_place_spellings": 188,
+    "internal_connective_places_already_exact_in_stock_pool": 0,
+    "joined_distinct": 6,
+    "joined_new_spans": 6,
+    "joined_new_spans_paid": 0,
+    "joined_ranked_entering_paid_queue": 0,
+    "joined_ranked_paid": 0,
+    "marked_people": null,
+    "marked_places": 812,
+    "marked_places_with_edge_only_connective": 77,
+    "marked_places_with_internal_connective": 5,
+    "marked_unfamiliar_places": 193,
+    "native_evidence": {
+      "backend": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "e86381acd8703f76e9eb20911070a0b98c9099cf5674e547915efa97b293b1fb",
+        "input": "Original publisher tokens joined with one ASCII space, preserving spelling and case.",
+        "observed": "nuner",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "ordered_confidence_sha256": "59034ab776f7d572dbd87a235ff0d40531683271d390f1bb84620e7499bd4f92",
+      "ordered_gold_sha256": "0d76e3be61dd16c912e6e145d3220dea00b5f57a1be879d5c51ef92b3976e13d",
+      "ordered_ids_sha256": "652257a87e7cd2d37e08a238ecc76335252574d06e797e83df352805fb8a0797",
+      "ordered_output_sha256": "28841bf3afedf8449e0f69a241cc1ba084af5a5c11ccfc6d8d162e8dbc75158b",
+      "ordered_source_sha256": "0a31216b0497976d04520eabd0fa6154a1a9629eb31ad61f686388369c3fd4c4",
+      "outputs_by_type": {
+        "LOC": 794,
+        "ORG": 973,
+        "PER": 165
+      },
+      "predictions_file_sha256": "30a7edf43a3d482527866603f7929be4fac88771d3b2bdb73a3d2e994bd7d246",
+      "rows": 1521,
+      "schema": "anno.place-boundary-nuner-stream/v1",
+      "source": {
+        "bytes": 155722,
+        "dataset": "MitRestaurant",
+        "reconstruction": "Original publisher tokens joined with one ASCII space, preserving spelling and case.",
+        "rows": 1521,
+        "sha256": "09809dd126a3781c4205d06e721752054e51a10b1c98f3495ef17cd723f25ce2",
+        "split": "test",
+        "url": "https://groups.csail.mit.edu/sls/downloads/restaurant/restauranttest.bio"
+      }
+    },
+    "ordered_confidence_sha256": "59034ab776f7d572dbd87a235ff0d40531683271d390f1bb84620e7499bd4f92",
+    "ordered_gold_sha256": "0d76e3be61dd16c912e6e145d3220dea00b5f57a1be879d5c51ef92b3976e13d",
+    "ordered_native_spans_sha256": "28841bf3afedf8449e0f69a241cc1ba084af5a5c11ccfc6d8d162e8dbc75158b",
+    "ordered_source_sha256": "0a31216b0497976d04520eabd0fa6154a1a9629eb31ad61f686388369c3fd4c4",
+    "paid": {
+      "baseline": {
+        "correct": 114,
+        "correct_unfamiliar": 45,
+        "ordered_spans_sha256": "3ec27b015dc2ba8a914203498374128c91da7b517175444a480a2af864376cef",
+        "suggestions": 200,
+        "touching_marked_person": null,
+        "unmatched": 86
+      },
+      "candidate": {
+        "correct": 114,
+        "correct_unfamiliar": 45,
+        "ordered_spans_sha256": "3ec27b015dc2ba8a914203498374128c91da7b517175444a480a2af864376cef",
+        "suggestions": 200,
+        "touching_marked_person": null,
+        "unmatched": 86
+      },
+      "entered": 0,
+      "gained": 0,
+      "gained_unfamiliar": 0,
+      "left": 0,
+      "lost": 0,
+      "lost_unfamiliar": 0,
+      "retained": 114
+    },
+    "pool": {
+      "baseline": {
+        "correct": 192,
+        "correct_unfamiliar": 80,
+        "ordered_spans_sha256": "f1d391397c17c2bfdfdfffa35314ccfc1735cb910f7ed1e0c5cae70ecad574e1",
+        "suggestions": 794,
+        "touching_marked_person": null,
+        "unmatched": 602
+      },
+      "candidate": {
+        "correct": 192,
+        "correct_unfamiliar": 80,
+        "ordered_spans_sha256": "6687ab06c0e7008eb5fc03c53f81653d38466ce716bd67ace6c957a961b68e00",
+        "suggestions": 800,
+        "touching_marked_person": null,
+        "unmatched": 608
+      },
+      "entered": 6,
+      "gained": 0,
+      "gained_unfamiliar": 0,
+      "left": 0,
+      "lost": 0,
+      "lost_unfamiliar": 0,
+      "retained": 192
+    },
+    "query_overlap_with_training": {
+      "distinct_test_queries_seen_in_training": 0,
+      "normalization": "Lowercase source text and collapse whitespace to one ASCII space.",
+      "test_repeat_rows_beyond_first": 0,
+      "test_rows_seen_in_training": 0,
+      "test_unique_queries": 1521,
+      "training_rows": 7660,
+      "training_unique_queries": 7659
+    },
+    "rows": 1521,
+    "schema": "anno.place-boundary-panel/v1",
+    "split": "test",
+    "training_source_sha256": "f51794247426c975e7701011d4dba668ac6b881358f162e2c2c10709f2d17b9b"
+  },
+  "decision": {
+    "advance_to_broader_testing": false,
+    "all_confirmation_queues_reached_budget": true,
+    "primary_net_exact": 0,
+    "secondary_net_exact": 0
+  },
+  "discovery": {
+    "budget": 200,
+    "cohort": "MASSIVE nb-NO",
+    "distinct_unfamiliar_place_spellings": 48,
+    "internal_connective_places_already_exact_in_stock_pool": 0,
+    "joined_distinct": 6,
+    "joined_new_spans": 6,
+    "joined_new_spans_paid": 1,
+    "joined_ranked_entering_paid_queue": 1,
+    "joined_ranked_paid": 1,
+    "marked_people": 132,
+    "marked_places": 209,
+    "marked_places_with_edge_only_connective": 0,
+    "marked_places_with_internal_connective": 4,
+    "marked_unfamiliar_places": 50,
+    "native_evidence": {
+      "backend": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "d52dccaa983a064dcfd6d0cc258d4cc0c431e066f3d1ac99bf34f702a6455e7e",
+        "lexicon_executable_sha256": "87ddd1880e6d9fa4ff31f139f3f97c0b1f0e2bf8f326044fc2e64276b54675ca",
+        "observed": "nuner",
+        "ordered_nonconfidence_payload_sha256": "e3643453ee65ab749b2cd912214bcfbb0de3fd3ff837c07871f50597854b1359",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "confidence_proof": {
+        "absolute_difference_strictly_below": 1.52587890625e-05,
+        "anchor_sha256": "39dd195007c36f5678a30d4bad0cfce04a892675972f6f8834e44e7af3066efa",
+        "measured_confidence_sha256": "90febd8be4db159adfac01e4f7f46ae1513814796abc39cdd9fa2231c4ece801",
+        "ordered_bins_sha256": "52fec4d4d7c0557d05b5d767c3c96a65fa1544cdfcc778550ac10c63a9b6175c",
+        "ordered_nonconfidence_payload_sha256": "e3643453ee65ab749b2cd912214bcfbb0de3fd3ff837c07871f50597854b1359",
+        "ordered_output_sha256": "045576e9d764350e780453e4f3be0897e62b4fb7262cafc2bf3a54bf29257edd",
+        "ordered_source_sha256": "5779ae7aca870ca222803d9d502f818626d6d001a3d829ff38e32cc675252fe9",
+        "reference_confidence_sha256": "90febd8be4db159adfac01e4f7f46ae1513814796abc39cdd9fa2231c4ece801",
+        "rows": 2033,
+        "schema": "anno.nordic-place-confidence-proof/v1",
+        "scores": 1603,
+        "split": "nb-NO-validation",
+        "status": "exact"
+      }
+    },
+    "ordered_confidence_sha256": "90febd8be4db159adfac01e4f7f46ae1513814796abc39cdd9fa2231c4ece801",
+    "ordered_gold_sha256": "b31080cf6b923b154540684af8fa28ffc7eeead6d8af7e67a863b9bb12e10527",
+    "ordered_native_spans_sha256": "045576e9d764350e780453e4f3be0897e62b4fb7262cafc2bf3a54bf29257edd",
+    "ordered_source_sha256": "5779ae7aca870ca222803d9d502f818626d6d001a3d829ff38e32cc675252fe9",
+    "paid": {
+      "baseline": {
+        "correct": 147,
+        "correct_unfamiliar": 29,
+        "ordered_spans_sha256": "14c2c5e875ac46e188d07e103022ad7095237fbcfd6c2382b42539edf79744af",
+        "suggestions": 200,
+        "touching_marked_person": 1,
+        "unmatched": 53
+      },
+      "candidate": {
+        "correct": 148,
+        "correct_unfamiliar": 30,
+        "ordered_spans_sha256": "f6a2aef3833136d83d113af696f98be81a9c7f9c4a4f02ad840dfd9a4b05c25b",
+        "suggestions": 200,
+        "touching_marked_person": 1,
+        "unmatched": 52
+      },
+      "entered": 1,
+      "gained": 1,
+      "gained_unfamiliar": 1,
+      "left": 1,
+      "lost": 0,
+      "lost_unfamiliar": 0,
+      "retained": 147
+    },
+    "pool": {
+      "baseline": {
+        "correct": 176,
+        "correct_unfamiliar": 37,
+        "ordered_spans_sha256": "9aa8030637bd7ec61407d503d0122c9876497bc4fe16d690782e6ff6e4363035",
+        "suggestions": 470,
+        "touching_marked_person": 5,
+        "unmatched": 294
+      },
+      "candidate": {
+        "correct": 178,
+        "correct_unfamiliar": 39,
+        "ordered_spans_sha256": "7e4730db4014a68f8797c72e712e3064d126cd9d54ad109af33fbe34b7095d24",
+        "suggestions": 476,
+        "touching_marked_person": 5,
+        "unmatched": 298
+      },
+      "entered": 6,
+      "gained": 2,
+      "gained_unfamiliar": 2,
+      "left": 0,
+      "lost": 0,
+      "lost_unfamiliar": 0,
+      "retained": 176
+    },
+    "rows": 2033,
+    "schema": "anno.place-boundary-panel/v1",
+    "source": {
+      "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+      "member_sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2",
+      "ordered_fields_sha256": "70f423b691388c91f627b28191933bb19bdf7c3d0752ad798589ba6f382a10ca",
+      "ordered_publisher_ids_sha256": "bdc5ed3bfa062c45faae11eb4deb5b0f7a396ef084c1e2568e427d596f5f83c3",
+      "rows": 2033
+    },
+    "split": "validation",
+    "training_source": {
+      "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+      "member_sha256": "4e25d312848540aa72ad76d4eb5d061d27917d067defeacabb71b0ef78f78fe2",
+      "ordered_fields_sha256": "fe56cff911a9dd0b17a5bccd19c556e98d04954f16755f2a428536df1617cdd6",
+      "ordered_publisher_ids_sha256": "868bb2fcf8d32dc353f137ef1c9a99ac6392505a9a787a61e08e31bd1e4bc611",
+      "rows": 11514
+    }
+  },
+  "method_commit": "5240fe1162955072273031c29215b803b0697b6c",
+  "schema": "anno.place-boundary-review/v1",
+  "secondary": {
+    "budget": 200,
+    "cohort": "ATISFlightBooking",
+    "distinct_unfamiliar_place_spellings": 2,
+    "internal_connective_places_already_exact_in_stock_pool": 0,
+    "joined_distinct": 4,
+    "joined_new_spans": 4,
+    "joined_new_spans_paid": 0,
+    "joined_ranked_entering_paid_queue": 0,
+    "joined_ranked_paid": 0,
+    "marked_people": null,
+    "marked_places": 1552,
+    "marked_places_with_edge_only_connective": 0,
+    "marked_places_with_internal_connective": 0,
+    "marked_unfamiliar_places": 3,
+    "native_evidence": {
+      "backend": {
+        "checkpoint": "deepanwa/NuNerZero_onnx@40349bb15d985ced384bed5c35115fd70069f4b9",
+        "checkpoint_sha256": {
+          "gliner_config.json": "84c03b5361224deac8f8af3ba99deab2e0fe24ae7ae953669b6c9e70460a2659",
+          "model.onnx": "65c04518901b4484e32c7aa80edc98ab025067e44569141bee94cc498f8096f5",
+          "tokenizer.json": "44ce8be1f3118c673c7408bf903766c38bf1ea507e9b8f1e3d85b253a9a12ad1"
+        },
+        "executable_sha256": "e86381acd8703f76e9eb20911070a0b98c9099cf5674e547915efa97b293b1fb",
+        "input": "Original word forms between BOS and EOS joined with one ASCII space.",
+        "observed": "nuner",
+        "prompts": [
+          "person",
+          "organization",
+          "location"
+        ],
+        "requested": "nuner",
+        "threshold": 0.5,
+        "version": "anno 0.16.0"
+      },
+      "ordered_confidence_sha256": "5e8489675a4e5dae24e658f34f0c905336f78a3c3b9f50ae3244f9a13e8fe568",
+      "ordered_gold_sha256": "7777b502487c81e0a69f8cb28c2be4497b051f06cb1f464ef917638cf6997f4d",
+      "ordered_ids_sha256": "b5813c6f66bdb356e6f6c385b6fd5922248270620f814ee86483610563556df6",
+      "ordered_output_sha256": "9a070220ce9dc0e6e9ab65223d8cb0253b4dd100855690be196b5725cc00faad",
+      "ordered_source_sha256": "2652fec57f932bec9f0bbaced072356975c4524d11ccf657624214fcff77fc5d",
+      "outputs_by_type": {
+        "LOC": 1596,
+        "ORG": 163,
+        "PER": 6
+      },
+      "predictions_file_sha256": "07f1d12986a1be355b78819f9b9ad0ed9b16d6d4d2d0a6c8539d29fb0096ca4a",
+      "rows": 893,
+      "schema": "anno.place-boundary-nuner-stream/v1",
+      "source": {
+        "bytes": 153924,
+        "dataset": "ATISFlightBooking",
+        "gold": "All city_name, state_name and country_name BIO spans, including directional roles.",
+        "reconstruction": "Original word forms between BOS and EOS joined with one ASCII space.",
+        "rows": 893,
+        "sha256": "744bc272bce1c6a828df7b5580b47a4aee2ad2019e5d2376c348bea1c15f0d6e",
+        "split": "test",
+        "url": "https://raw.githubusercontent.com/yvchen/JointSLU/fad79658f343e98c1737fcfe563e76069b62f064/data/atis.test.w-intent.iob"
+      }
+    },
+    "ordered_confidence_sha256": "5e8489675a4e5dae24e658f34f0c905336f78a3c3b9f50ae3244f9a13e8fe568",
+    "ordered_gold_sha256": "7777b502487c81e0a69f8cb28c2be4497b051f06cb1f464ef917638cf6997f4d",
+    "ordered_native_spans_sha256": "9a070220ce9dc0e6e9ab65223d8cb0253b4dd100855690be196b5725cc00faad",
+    "ordered_source_sha256": "2652fec57f932bec9f0bbaced072356975c4524d11ccf657624214fcff77fc5d",
+    "paid": {
+      "baseline": {
+        "correct": 189,
+        "correct_unfamiliar": 0,
+        "ordered_spans_sha256": "7c128787d6219863482fe5a15d1489824768207291956f53728fe9fbfd10ec5d",
+        "suggestions": 200,
+        "touching_marked_person": null,
+        "unmatched": 11
+      },
+      "candidate": {
+        "correct": 189,
+        "correct_unfamiliar": 0,
+        "ordered_spans_sha256": "7c128787d6219863482fe5a15d1489824768207291956f53728fe9fbfd10ec5d",
+        "suggestions": 200,
+        "touching_marked_person": null,
+        "unmatched": 11
+      },
+      "entered": 0,
+      "gained": 0,
+      "gained_unfamiliar": 0,
+      "left": 0,
+      "lost": 0,
+      "lost_unfamiliar": 0,
+      "retained": 189
+    },
+    "pool": {
+      "baseline": {
+        "correct": 1399,
+        "correct_unfamiliar": 2,
+        "ordered_spans_sha256": "c494b80ba9aa7378c8e45cd4c7a37065bfc9dbabe6bf4a59eada591f889f9faf",
+        "suggestions": 1596,
+        "touching_marked_person": null,
+        "unmatched": 197
+      },
+      "candidate": {
+        "correct": 1399,
+        "correct_unfamiliar": 2,
+        "ordered_spans_sha256": "093ab266850e5b6ac28c440bc0c536c9840c3ffee6cb5e3a3604dfff9d6bd181",
+        "suggestions": 1600,
+        "touching_marked_person": null,
+        "unmatched": 201
+      },
+      "entered": 4,
+      "gained": 0,
+      "gained_unfamiliar": 0,
+      "left": 0,
+      "lost": 0,
+      "lost_unfamiliar": 0,
+      "retained": 1399
+    },
+    "query_overlap_with_training": {
+      "distinct_test_queries_seen_in_training": 10,
+      "normalization": "Lowercase source text and collapse whitespace to one ASCII space.",
+      "test_repeat_rows_beyond_first": 43,
+      "test_rows_seen_in_training": 13,
+      "test_unique_queries": 850,
+      "training_rows": 4478,
+      "training_unique_queries": 4189
+    },
+    "rows": 893,
+    "schema": "anno.place-boundary-panel/v1",
+    "split": "test",
+    "training_source_sha256": "c4b1fe74c23b226814ca0cb905eb68190226f3954799277a873a7d29347b7d0e"
+  }
+}

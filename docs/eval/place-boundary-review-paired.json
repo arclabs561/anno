@@ -1,0 +1,54 @@
+{
+  "baseline": "Stock NuNER locations",
+  "candidate": "Stock locations plus spans joined by i or in",
+  "rows": [
+    {
+      "baseline": {
+        "correct": 114,
+        "unmatched": 86
+      },
+      "candidate": {
+        "correct": 114,
+        "unmatched": 86
+      },
+      "gained": 0,
+      "label": "MIT Restaurant · English",
+      "lost": 0,
+      "observations": 1521,
+      "role": "Primary held-out queries · 0 of 6 new spans exact · 0 in 200 reviews · 5/812 marked slots contain the connective"
+    },
+    {
+      "baseline": {
+        "correct": 189,
+        "unmatched": 11
+      },
+      "candidate": {
+        "correct": 189,
+        "unmatched": 11
+      },
+      "gained": 0,
+      "label": "ATIS · English",
+      "lost": 0,
+      "observations": 893,
+      "role": "Secondary held-out queries · 0 of 4 new spans exact · 0 in 200 reviews · 0/1,552 marked slots contain the connective"
+    },
+    {
+      "baseline": {
+        "correct": 147,
+        "unmatched": 53
+      },
+      "candidate": {
+        "correct": 148,
+        "unmatched": 52
+      },
+      "gained": 1,
+      "label": "MASSIVE · Norwegian Bokmål",
+      "lost": 0,
+      "observations": 2033,
+      "role": "Rule discovery · 2 of 6 new spans exact · 1 in 200 reviews · 4/209 marked slots contain the connective"
+    }
+  ],
+  "schema": "anno.paired/v1",
+  "title": "Joining place names adds no exact matches on either test",
+  "unit": "requests"
+}
