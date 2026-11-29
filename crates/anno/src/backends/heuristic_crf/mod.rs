@@ -1,10 +1,8 @@
 //! CRF sequence labeler with heuristic emission features.
 //!
-//! Uses a real CRF layer (Viterbi decoding over learned transition scores) for
-//! structured sequence prediction. Emission scores come from heuristic features
-//! (gazetteers, word shape, capitalization) rather than a neural BiLSTM encoder.
-//! The architecture follows the BiLSTM-CRF pattern (Huang et al. 2015) but
-//! substitutes the BiLSTM with lightweight feature extraction.
+//! Scores whitespace-delimited tokens with fixed gazetteers, word-shape rules
+//! and context features. Viterbi decoding combines these emission scores with
+//! hand-set transition scores to select a BIO label sequence.
 //!
 //! # Historical Context
 //!
@@ -23,17 +21,12 @@
 //! Collobert et al. 2011 ("NLP from Scratch") first showed CNNs for NER, but
 //! BiLSTM-CRF (2015) became the dominant architecture until BERT (2018).
 //!
-//! # Why Keep the CRF Layer?
+//! # BIO transitions
 //!
-//! The BiLSTM produces emission scores for each position, but doesn't model
-//! label dependencies. The CRF layer ensures:
-//! - Valid BIO sequences (no `I-PER` after `O`)
-//! - Learned transition patterns (e.g., `B-ORG` often followed by `I-ORG`)
-//!
-//! ```text
-//! Without CRF:  BiLSTM predicts [B-PER, I-ORG, O, B-LOC]  // invalid!
-//! With CRF:     Viterbi finds   [B-PER, O,     O, B-LOC]  // valid sequence
-//! ```
+//! Continuing an entity of the same type adds 1 to the sequence score.
+//! Following another type or `O` with an inside tag subtracts 10. Strong
+//! emissions can outweigh this penalty. At the first token, all labels are
+//! scored directly from their emissions.
 //!
 //! # Architecture (this implementation)
 //!
@@ -49,7 +42,7 @@
 //!    ↓  emission scores
 //! ┌─────────────────────────────────────────┐
 //! │ CRF Layer                               │
-//! │  - Transition matrix (learned)          │
+//! │  - Transition scores (hand-set)          │
 //! │  - Viterbi decoding for best sequence   │
 //! └─────────────────────────────────────────┘
 //!    ↓
@@ -89,20 +82,12 @@
 //! let ner = HeuristicCrfNER::new();
 //! let entities = ner.extract_entities("John works at Google", None).unwrap();
 //! ```
-//!
-//! With ONNX feature enabled, load pre-trained weights:
-//!
-//! ```rust,ignore
-//! // Requires: features = ["onnx"]
-//! let ner = HeuristicCrfNER::from_onnx("path/to/model.onnx")?;
-//! // When loaded from ONNX, emission scores come from the neural model
-//! // instead of heuristics. The CRF layer is used in both modes.
-//! ```
 
 use crate::{Entity, EntityCategory, EntityType, Language, Model, Result};
 use std::collections::HashMap;
 
-/// Heuristic-CRF configuration.
+/// Compatibility settings retained by [`HeuristicCrfNER::config`].
+/// Heuristic extraction uses fixed rules independently of these settings.
 #[derive(Debug, Clone)]
 pub struct HeuristicCrfConfig {
     /// Hidden size for LSTM layers.
@@ -131,16 +116,15 @@ impl Default for HeuristicCrfConfig {
 
 /// Heuristic-CRF NER model.
 ///
-/// CRF sequence labeling with heuristic emission features (capitalization,
-/// word shape, gazetteer). The CRF layer (Viterbi decoding, transition matrix)
-/// is real; only the emission source is heuristic rather than neural.
+/// Combines heuristic emission features with a fixed transition matrix and
+/// uses Viterbi decoding to find the highest-scoring label sequence.
 ///
 /// # Components
 ///
 /// 1. **Gazetteer lookup**: Known person/org/location names
 /// 2. **Word shape features**: Capitalization, acronyms, suffixes
 /// 3. **Context window**: Adjacent-token signals
-/// 4. **CRF Decoder**: Structured prediction with transition constraints
+/// 4. **CRF Decoder**: Sequence scoring with finite transition penalties
 #[derive(Debug)]
 pub struct HeuristicCrfNER {
     /// Model configuration.
@@ -153,17 +137,10 @@ pub struct HeuristicCrfNER {
     transitions: Vec<Vec<f64>>,
     /// Word vocabulary (word -> embedding index).
     vocab: HashMap<String, usize>,
-    /// ONNX session for inference (when onnx feature enabled).
-    #[cfg(feature = "onnx-local")]
-    session: Option<ort::session::Session>,
 }
 
 impl HeuristicCrfNER {
     /// Create a new Heuristic-CRF model with default configuration.
-    ///
-    /// This creates a model that uses heuristic-based inference
-    /// (no neural weights). For actual neural inference, use
-    /// `from_onnx()` to load pre-trained weights.
     #[must_use]
     pub fn new() -> Self {
         Self::with_config(HeuristicCrfConfig::default())
@@ -195,7 +172,7 @@ impl HeuristicCrfNER {
         let n = labels.len();
         let mut transitions = vec![vec![0.0; n]; n];
 
-        // BIO constraints: I-X can only follow B-X or I-X
+        // Reward I-X after B-X or I-X and penalize other predecessors.
         for i in 0..n {
             for j in 0..n {
                 let from_label = &labels[i];
@@ -223,27 +200,16 @@ impl HeuristicCrfNER {
             label_to_idx,
             transitions,
             vocab: HashMap::new(),
-            #[cfg(feature = "onnx-local")]
-            session: None,
         }
     }
 
-    /// Load from ONNX model file.
+    /// Returns [`crate::Error::FeatureNotAvailable`] because this backend uses
+    /// fixed heuristic emissions. Use [`Self::new`] to construct the scorer.
     #[cfg(feature = "onnx-local")]
-    pub fn from_onnx(model_path: &str) -> Result<Self> {
-        use crate::Error;
-        use ort::session::{builder::GraphOptimizationLevel, Session};
-
-        let session = Session::builder()
-            .map_err(|e| Error::model_init(format!("Failed to create session builder: {}", e)))?
-            .with_optimization_level(GraphOptimizationLevel::Level3)
-            .map_err(|e| Error::model_init(format!("Failed to set optimization level: {}", e)))?
-            .commit_from_file(model_path)
-            .map_err(|e| Error::model_init(format!("Failed to load ONNX model: {}", e)))?;
-
-        let mut model = Self::new();
-        model.session = Some(session);
-        Ok(model)
+    pub fn from_onnx(_model_path: &str) -> Result<Self> {
+        Err(crate::Error::FeatureNotAvailable(
+            "heuristic_crf does not support ONNX emission models. Use HeuristicCrfNER::new() for heuristic extraction.".into(),
+        ))
     }
 
     /// Returns a reference to the model configuration.
@@ -279,9 +245,7 @@ impl HeuristicCrfNER {
 
     /// Get emission scores for each token.
     ///
-    /// Emission scores are computed from heuristic features (gazetteers, word
-    /// shape, capitalization) rather than a learned BiLSTM encoder. The CRF
-    /// layer above is real; only the emission source is simplified.
+    /// The rules use gazetteers, word shape, capitalization and nearby tokens.
     fn get_emissions(&self, tokens: &[&str]) -> Vec<Vec<f64>> {
         let n_labels = self.labels.len();
         let mut emissions = vec![vec![0.0; n_labels]; tokens.len()];
@@ -738,7 +702,7 @@ impl Model for HeuristicCrfNER {
     }
 
     fn is_available(&self) -> bool {
-        true // Always available with heuristic fallback
+        true
     }
 
     fn capabilities(&self) -> crate::ModelCapabilities {

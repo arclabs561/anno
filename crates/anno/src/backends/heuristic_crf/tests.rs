@@ -29,28 +29,31 @@ fn test_whitespace_only() {
 }
 
 #[test]
-fn test_viterbi_respects_bio_constraints() {
+fn viterbi_applies_a_finite_penalty_to_an_unpaired_inside_tag() {
     let ner = HeuristicCrfNER::new();
+    let outside = ner.label_to_idx["O"];
+    let inside = ner.label_to_idx["I-PER"];
+    let mut emissions = vec![vec![0.0; ner.labels.len()]; 2];
+    emissions[0][outside] = 50.0;
+    emissions[1][outside] = 1.0;
+    emissions[1][inside] = 5.0;
+    assert_eq!(ner.viterbi_decode(&emissions), [outside, outside]);
 
-    // Create emissions that would prefer I-PER after O
-    // But CRF transitions should prevent this
-    let emissions = vec![
-        vec![0.5, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1], // O preferred
-        vec![0.1, 0.1, 0.8, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1], // I-PER has high score
-    ];
+    emissions[1][inside] = 15.0;
+    assert_eq!(ner.viterbi_decode(&emissions), [outside, inside]);
+}
 
-    let path = ner.viterbi_decode(&emissions);
-
-    // Should NOT have I-PER (idx 2) after O (idx 0) due to transition constraints
-    // Instead should have B-PER (idx 1) or O
-    if path[0] == 0 {
-        // If first is O, second should not be I-*
-        assert!(
-            path[1] == 0 || ner.labels[path[1]].starts_with("B-"),
-            "Invalid BIO sequence: O followed by {}",
-            ner.labels[path[1]]
-        );
-    }
+#[cfg(feature = "onnx-local")]
+#[test]
+fn onnx_constructor_reports_unsupported_even_for_an_existing_graph() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/bughunt7_data/bert_cjk/model.onnx"
+    );
+    assert!(std::path::Path::new(path).is_file());
+    assert!(
+        matches!(HeuristicCrfNER::from_onnx(path), Err(crate::Error::FeatureNotAvailable(message)) if message.contains("ONNX"))
+    );
 }
 
 #[test]

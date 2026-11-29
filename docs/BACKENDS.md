@@ -582,6 +582,8 @@ The deterministic path was exercised with Codex CLI 0.172.0-alpha.2.
 
 ### Classical (no feature gate)
 
+A linear-chain conditional random field (CRF) combines token scores from features or a neural encoder with transition scores between adjacent labels. Anno’s `crf` uses feature weights and can load fitted CRFsuite checkpoints exported as JSON, while `heuristic_crf` uses fixed rules for both token and transition scores.
+
 | Backend | Method | Status | Notes |
 |---------|--------|--------|-------|
 | `crf` | Conditional random field | stable | Loads fitted JSON from `ANNO_CRF_MODEL_PATH`. Built-in weights are available. |
