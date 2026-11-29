@@ -275,7 +275,7 @@ pub enum ModelBackend {
     /// Default stack combines pattern and heuristic layers with available ONNX models
     #[default]
     Stacked,
-    /// CRF sequence labeling (classical ML)
+    /// Trained CRF sequence labeling. Set ANNO_CRF_MODEL_PATH to use a local JSON checkpoint.
     Crf,
     /// Hidden Markov Model (classical statistical)
     Hmm,
@@ -304,7 +304,7 @@ pub enum ModelBackend {
     /// Kniv English named entities and within-window facts
     #[value(name = "kniv")]
     Kniv,
-    /// GLiNEREL multilingual entity and relation extraction
+    /// GLiNEREL-72m prompted entity and directed relation extraction via a CPU Python worker
     #[value(name = "glinerel-72m")]
     Glinerel72m,
     /// AdaptNER Arabic nested entities (Wojood label inventory)
@@ -332,7 +332,7 @@ pub enum ModelBackend {
     /// W2NER for nested entities
     #[cfg(feature = "onnx-local")]
     W2ner,
-    /// BERT ONNX for CoNLL-style NER
+    /// ONNX token classification with checkpoint-defined labels. Set BERT_ONNX_MODEL_PATH to a prepared directory.
     #[cfg(feature = "onnx-local")]
     #[value(alias = "bert")]
     BertOnnx,
@@ -352,7 +352,7 @@ pub enum ModelBackend {
     #[cfg(feature = "onnx-local")]
     #[value(alias = "gliner-relex", alias = "relex")]
     GlinerRelex,
-    /// GLiNER Poly-Encoder
+    /// GLiNER Bi with prompted entity labels. Set GLINER_POLY_MODEL_PATH to a prepared ONNX export (default source: Large v2).
     #[cfg(feature = "onnx-local")]
     #[value(alias = "gliner-poly")]
     GlinerPoly,

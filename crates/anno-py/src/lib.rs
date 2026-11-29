@@ -466,7 +466,10 @@ impl Extractor {
     /// English Hub checkpoint. Offline use requires cached weights or a local file.
     /// GLiNER accepts a prepared ONNX directory or a Hub ID. Without model,
     /// GLINER_MODEL_DIR selects a local directory before the default Hub ID.
-    /// For gliner-poly, pass the prepared split export directory or set GLINER_POLY_MODEL_PATH.
+    /// For gliner-poly, model selects a prepared split or fused ONNX directory.
+    /// Without model, GLINER_POLY_MODEL_PATH overrides the installed export.
+    /// The exporter defaults to GLiNER Bi Large v2. Reuse the Extractor to keep
+    /// the model loaded and reuse the ordered label embeddings on split exports.
     /// Prompted models accept labels and threshold. Fixed-label models keep
     /// their checkpoint schema.
     #[new]

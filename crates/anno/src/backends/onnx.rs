@@ -1,18 +1,14 @@
 //! BERT-based NER using ONNX Runtime.
 //!
-//! ONNX-based NER backend using standard
-//! BERT models fine-tuned for token classification (BIO tags).
+//! Loads ONNX token classifiers with BIO tags. The checkpoint's `config.json`
+//! supplies the label map, so the languages and entity types depend on the
+//! selected checkpoint. The default, `protectai/bert-base-NER-onnx`, uses the
+//! English CoNLL-03 person, organization, location and miscellaneous labels.
 //!
-//! Unlike GLiNER which has ONNX export issues, this uses properly exported
-//! BERT NER models like `protectai/bert-base-NER-onnx`.
-//!
-//! ## Default Model
-//!
-//! Uses `protectai/bert-base-NER-onnx` which recognizes:
-//! - PER (Person)
-//! - ORG (Organization)
-//! - LOC (Location)
-//! - MISC (Miscellaneous)
+//! Pass a prepared directory to [`BertNEROnnx::new`] to load local assets.
+//! The directory needs `tokenizer.json` and an ONNX graph. Include
+//! `config.json` for checkpoints with a custom label map. Local checkpoints
+//! without a label map use the CoNLL-03 mapping.
 
 #![allow(missing_docs)] // BIO decoding internals; public API is documented
 #![allow(clippy::manual_strip)] // Complex BIO tag parsing
@@ -347,7 +343,7 @@ impl BertNEROnnx {
         })
     }
 
-    /// Load from a local directory containing `model.onnx`, `tokenizer.json`, and `config.json`.
+    /// Load a local graph and tokenizer, preferring `model_quantized.onnx` when configured.
     fn from_local(dir: &std::path::Path, config: BertNERConfig) -> Result<Self> {
         use crate::backends::hf_loader;
 

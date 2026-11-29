@@ -4,9 +4,8 @@ fn main() {
     let ner = StackedNER::default();
     let text = "John met Mary in Paris.";
 
-    // The default build has ONNX enabled; if you want a no-ML-deps build, compile with
-    // `--no-default-features` and this will still work (it will choose the best available
-    // non-ML backend internally).
+    // With default features, the stack can load ONNX models on first use. With
+    // `--no-default-features`, it uses the pattern and heuristic layers.
     let entities = ner
         .extract_entities(text, None)
         .expect("NER should succeed");

@@ -17,17 +17,16 @@
 //!
 //! ## Quickstart
 //!
-//! ```rust
-//! use anno::{Model, StackedNER};
+//! Use [`auto`] for learned NER. It selects an available model and reports a
+//! loading error if a learned backend cannot start. For pattern and heuristic
+//! layers alongside available ONNX models, construct a [`StackedNER`] with `StackedNER::default()`.
 //!
-//! let m = StackedNER::default();
-//! let ents = m.extract_entities("Lynn Conway worked at IBM and Xerox PARC.", None)?;
+//! ```rust,no_run
+//! let model = anno::auto()?;
+//! let ents = model.extract_entities("Lynn Conway worked at IBM and Xerox PARC.", None)?;
 //! for e in &ents {
 //!     println!("{} [{}] ({},{}) {:.2}", e.text, e.entity_type, e.start(), e.end(), e.confidence);
 //! }
-//! // Lynn Conway [PER] (0,12) 0.95
-//! // IBM [ORG] (27,30) 0.95
-//! // Xerox PARC [ORG] (35,45) 0.95
 //! # Ok::<(), anno::Error>(())
 //! ```
 //!
