@@ -163,9 +163,21 @@ jobs:
           LD_LIBRARY_PATH: ${{ runner.temp }}/large-ort
         run: |
           python scripts/qa/gliner_bi_labeled.py --binary "$RUNNER_TEMP/anno" --export "$RUNNER_TEMP/large-export" \
-            --data-dir "$RUNNER_TEMP/crossner-bi" --fetch --output "$RUNNER_TEMP/large-labeled.json"
+            --data-dir "$RUNNER_TEMP/crossner-bi" --fetch --precision fp32 --output "$RUNNER_TEMP/large-labeled.json"
+      - name: Evaluate the INT8 export on the same offline CrossNER panel
+        env:
+          ANNO_NO_DOWNLOADS: '1'
+          HF_HUB_OFFLINE: '1'
+          HF_HOME: ${{ runner.temp }}/empty-large-hub
+          LD_LIBRARY_PATH: ${{ runner.temp }}/large-ort
+        run: |
+          python scripts/export_gliner_poly_onnx.py --output "$RUNNER_TEMP/large-export" --inventory-only --quantize
+          python scripts/qa/gliner_bi_labeled.py --binary "$RUNNER_TEMP/anno" --export "$RUNNER_TEMP/large-export" \
+            --data-dir "$RUNNER_TEMP/crossner-bi" --precision int8 --output "$RUNNER_TEMP/large-int8-labeled.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: gliner-bi-large-labeled
-          path: ${{ runner.temp }}/large-labeled.json
+          path: |
+            ${{ runner.temp }}/large-labeled.json
+            ${{ runner.temp }}/large-int8-labeled.json
           if-no-files-found: error
