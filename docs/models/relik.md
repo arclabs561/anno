@@ -2,12 +2,12 @@
 
 `anno relik` finds mentions in English text and links them to candidate titles supplied with the document. Its JSON output includes the caller's stable ID, predicted title, exact source text, half-open Unicode character range, and reader probability for that candidate. The reader uses the trained AIDA DeBERTa-v3-base checkpoint and an explicit no-match option. No Wikipedia retrieval index is needed for this mode. [Upstream reader-only example](https://github.com/SapienzaNLP/relik/tree/850da1c62a922e8e1866c935369c518c70f4dccb#usage) · [Reader checkpoint](https://huggingface.co/sapienzanlp/relik-reader-deberta-v3-base-aida/tree/3bed88483cabb40188d7a3f8e79ec895c45b3a28)
 
-Prepare the CPU environment and the model once from an Anno checkout. The commands below use the upstream implementation with the tested CPU PyTorch and Transformers versions. The reader package's original dependency pins target an older environment, so its source installation uses the dependencies installed explicitly here.
+Prepare the CPU environment and the model once from an Anno checkout. The commands below use Python 3.12 on x86-64 Linux with the tested CPU PyTorch and Transformers versions. The reader package's original dependency pins target an older environment, so its source installation uses the dependencies installed explicitly here.
 
 ```sh
 python3.12 -m venv .venv-relik
 py="$PWD/.venv-relik/bin/python"
-"$py" -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0'
+"$py" -m pip install 'https://download-r2.pytorch.org/whl/cpu/torch-2.8.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl#sha256=cb9a8ba8137ab24e36bf1742cb79a1294bd374db570f09fc15a5e1318160db4e'
 "$py" -m pip install 'transformers==4.48.3' 'numpy==1.26.4' 'spacy==3.7.5' \
   'pytorch-lightning==2.3.3' 'lightning==2.3.3' 'lightning-fabric==2.3.3' 'torchmetrics==1.4.3' \
   'typer==0.12.5' 'click==8.1.8' 'art==6.2' 'rich==13.9.4' 'pprintpp==0.4.0' \

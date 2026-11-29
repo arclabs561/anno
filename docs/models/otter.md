@@ -4,12 +4,12 @@ Use `--model otter-cross` or `--model otter-bi` with a list of entity types. Bot
 
 ## Prepare the local models
 
-The Rust library and CLI use a persistent Python CPU worker. The tested environment used Python 3.12, PyTorch 2.8.0+cpu and Transformers 4.48.3. Python 3.11 or later supports the checkpoint hash verification. Run these commands from the Anno checkout.
+The Rust library and CLI use a persistent Python CPU worker. The Linux x86-64 replay used Python 3.12, PyTorch 2.8.0+cpu and Transformers 4.48.3. Python 3.11 or later supports the checkpoint hash verification. Run these commands from the Anno checkout.
 
 ```sh
-python3 -m venv .venv-otter
+python3.12 -m venv .venv-otter
 export ANNO_OTTER_PYTHON="$PWD/.venv-otter/bin/python"
-"$ANNO_OTTER_PYTHON" -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0'
+"$ANNO_OTTER_PYTHON" -m pip install 'https://download-r2.pytorch.org/whl/cpu/torch-2.8.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl#sha256=cb9a8ba8137ab24e36bf1742cb79a1294bd374db570f09fc15a5e1318160db4e'
 "$ANNO_OTTER_PYTHON" -m pip install 'transformers==4.48.3' 'tokenizers==0.21.4' 'numpy==1.26.4'
 export OTTER_CROSS_MODEL_DIR="$PWD/models/otter-cross-mmbert"
 export OTTER_BI_MODEL_DIR="$PWD/models/otter-bi-mmbert"

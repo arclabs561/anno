@@ -30,16 +30,16 @@ The JSON response contains `id`, the unchanged `text`, the supplied `entities` w
 
 ## Install the multilingual checkpoint
 
-The following commands set up the published multilingual v2 checkpoint for CPU inference. Its Apache-2.0 weights occupy 2.45 GB decimal. Choose a work directory with additional space for Python and PyTorch.
+The following commands set up the published multilingual v2 checkpoint for CPU inference on x86-64 Linux with Python 3.12. Its Apache-2.0 weights occupy 2.45 GB decimal. Choose a work directory with additional space for Python and PyTorch.
 
 ```bash
 work="$PWD/glidre-work"
 mkdir -p "$work"
 git clone https://github.com/robinarmingaud/glidre "$work/glidre"
 git -C "$work/glidre" checkout --detach 1a830bb2154fc503c968081e4d583d320fa5c309
-python3 -m venv "$work/venv"
+python3.12 -m venv "$work/venv"
 source "$work/venv/bin/activate"
-python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install 'https://download-r2.pytorch.org/whl/cpu/torch-2.8.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl#sha256=cb9a8ba8137ab24e36bf1742cb79a1294bd374db570f09fc15a5e1318160db4e'
 python -m pip install "$work/glidre" huggingface-hub==0.36.2 sentencepiece protobuf
 export GLIDRE_WORK="$work" HF_HOME="$work/hf"
 python - <<'PY'

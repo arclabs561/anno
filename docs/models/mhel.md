@@ -59,7 +59,7 @@ The candidate file contains one entry per supplied occurrence. You can also prov
 [{"doc_id":7,"entity_id":"ada","start":2,"end":14,"candidates":[{"wb_id":"Q7259","label":"Ada Lovelace","descr":"English mathematician"}]}]
 ~~~
 
-Each output line includes the original `doc_id`, `entity_id`, `start`, `end`, source `text`, `type` and predicted `wikidata_id`. Different entities may share the same mention range. Unresolved occurrences have a null `wikidata_id`. For upstream-format datasets, both commands continue to accept `--dataset DIRECTORY` with UTF-8 `paragraphs_test.csv` and `annotations_test.csv` and their existing candidate format.
+Each output line includes the original `doc_id`, `entity_id`, `start`, `end`, source `text`, `type` and predicted `wikidata_id`. Different entities may share the same mention range. Unresolved occurrences have a null `wikidata_id`. With the authors’ CSV format, `anno mhel retrieve --dataset DIRECTORY` reads `paragraphs_test.csv` for source text and `annotations_test.csv` for mention spans. For `anno mhel rerank --dataset DIRECTORY --candidates FILE`, provide `paragraphs_test.csv` and the candidate file in the authors’ format. Each candidate row supplies its own mention span.
 
 The authors' reported models include Mistral-Small-24B-Instruct-2501. The local chat checkpoint and candidate count are explicit choices. The optional `--seed` fixes the sampling seed for replay with the same model, runtime and device. A positive score threshold accepts high-confidence retrievals directly. With threshold zero the model makes the NIL and candidate decisions.
 
