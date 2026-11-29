@@ -1,6 +1,6 @@
 # Native checkpoint replay
 
-The Linux CPU job reads immutable revisions and SHA-256 hashes from [models.json](models.json). It loads BERT-large, ModernBERT, NuNER Zero-span INT8, GLiNER2.5 FP32 and multilingual GLiNER2-PII FP32 through `anno extract`. The cases check the runtime identity, entity type, occurrence IDs, and half-open character and UTF-8 byte offsets into the source. The GLiNER2.5 cases also compare probabilities with the upstream Python output (absolute tolerance 0.001), including repeated names, Unicode, missing terminal punctuation and an empty prediction.
+The Linux CPU job reads immutable revisions and SHA-256 hashes from [models.json](models.json). It loads BERT-large, ModernBERT, MasqueNER v5 INT8, NuNER Zero-span INT8, GLiNER2.5 FP32 and multilingual GLiNER2-PII FP32 through `anno extract`. The cases check the runtime identity, entity type, occurrence IDs, and half-open character and UTF-8 byte offsets into the source. The GLiNER2.5 cases also compare probabilities with the upstream Python output (absolute tolerance 0.001), including repeated names, Unicode, missing terminal punctuation and an empty prediction.
 
 To prepare one checkpoint from the repository root, use its catalog ID. For example, these commands download and verify ModernBERT, then run it on local text:
 
@@ -10,6 +10,8 @@ BERT_ONNX_MODEL_PATH=.generated/models/modernbert anno extract --model bert-onnx
 ```
 
 The same preparer accepts `bert-large`, `nuner-span`, `gliner25` and `gliner2-pii`. Run `anno models checkpoints ID` for the matching extraction command. Omitting `--fetch` verifies the files offline. Preparation requires Python 3.11 or later.
+
+The MasqueNER replay covers three short French inputs, including repeated place names, accented text and an input with no entities. Anno and the publisher’s Python decoder produced identical types and character spans on all three. Both labeled the city Bouaké as an organization in the second input. The fixture preserves this observed model error. Confidence scores differed between the two runtimes, so the replay checks spans for this checkpoint. [Publisher’s model card](https://huggingface.co/JPMSA1212/distilbert-ner-masquener/blob/e04859d750a458787b5ddcf9e5668928cf25a8fb/README.md) · [Publisher’s decoder](https://github.com/jpsangare/MasqueNER/blob/e8ad8638570fee152e2dd7a762e3f0cb55252bdf/masquener/onnx_ner.py)
 
 On pull requests and pushes to main that change the replay or extraction code, CI restores two GitHub Actions caches, one for explicit checkpoints and one for the default stack. Each key includes the source repositories, immutable revisions, filenames and SHA-256 hashes. A cold run downloads the files and saves them after verification. Inference verifies every file again, including on a cache hit, and both Anno and Hugging Face run offline. If GitHub evicts a cache, the next run downloads its pinned files again. A missing or damaged file in a restored entry fails the replay. Delete the affected Actions cache to rebuild it on the next run.
 

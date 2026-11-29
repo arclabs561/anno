@@ -208,6 +208,14 @@
     "notes": "Requires the pinned local Python package and INT8 ONNX graphs. Directed facts are scoped to individual English windows."
   },
   {
+    "id": "masquener",
+    "command": "BERT_ONNX_MODEL_PATH=.generated/models/masquener anno extract --model bert-onnx",
+    "source": "https://huggingface.co/JPMSA1212/distilbert-ner-masquener/tree/e04859d750a458787b5ddcf9e5668928cf25a8fb",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
+    "guide": "scripts/qa/checkpoint_replay/README.md",
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py masquener --models .generated/models --fetch. MasqueNER v5 is an INT8 DistilBERT fine-tuned for person, organization and place names in French documents from Côte d’Ivoire and France. The publisher handles dates separately."
+  },
+  {
     "id": "modernbert",
     "command": "BERT_ONNX_MODEL_PATH=.generated/models/modernbert anno extract --model bert-onnx",
     "source": "https://huggingface.co/onnx-community/modernbert-ner-conll2003-ONNX/tree/feac2551592e650f9d952fe23839ca052b6fa096",
