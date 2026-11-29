@@ -2,6 +2,18 @@
 
 use super::*;
 
+/// Known encoders take precedence over naming conventions for older exports.
+fn uses_4k_context(model_id: &str, encoder: Option<&str>) -> bool {
+    match encoder {
+        Some("allenai/longformer-large-4096") => true,
+        Some("microsoft/deberta-v3-large") => false,
+        _ => model_id
+            .rsplit(['/', '\\'])
+            .find(|part| !part.is_empty() && *part != ".")
+            .is_some_and(|name| name.to_ascii_lowercase().contains("4k")),
+    }
+}
+
 impl NuNER {
     /// Create NuNER with default configuration (512-token context).
     ///
@@ -135,9 +147,9 @@ impl NuNER {
     /// The canonical Zero-4k ID loads the prepared export via the Hub cache or
     /// the explicit `NUNER_4K_MODEL_PATH` directory.
     ///
-    /// Reads `HF_TOKEN` from the process environment if set. Auto-detects the 4k
-    /// variant from the model ID (looks for "4k" case-insensitively) and sets
-    /// the chunk threshold accordingly.
+    /// Reads `HF_TOKEN` from the process environment if set. The chunk limit follows
+    /// the recognized encoder in `gliner_config.json`. Other exports use the name
+    /// of the checkpoint directory or Hub repository as a fallback.
     ///
     /// # Arguments
     /// * `model_id` - HuggingFace model ID (e.g., "deepanwa/NuNerZero_onnx",
@@ -195,8 +207,7 @@ impl NuNER {
             hf_loader::create_onnx_session(&model_path, hf_loader::OnnxSessionConfig::default())?;
         let tokenizer = hf_loader::load_tokenizer(&tokenizer_path)?;
 
-        let is_4k = model_id.to_lowercase().contains("4k")
-            || metadata["model_name"].as_str() == Some("allenai/longformer-large-4096");
+        let is_4k = uses_4k_context(model_id, metadata["model_name"].as_str());
 
         Ok(Self {
             model_id: model_id.to_string(),
@@ -223,12 +234,11 @@ impl NuNER {
 
     /// Create with custom model identifier (for configuration only).
     ///
-    /// Auto-detects the 4k variant from the model ID and sets the chunk
-    /// threshold accordingly.
+    /// Uses the checkpoint directory or Hub repository name to select the chunk limit.
     #[must_use]
     pub fn with_model(model_id: impl Into<String>) -> Self {
         let id = model_id.into();
-        let is_4k = id.to_lowercase().contains("4k");
+        let is_4k = uses_4k_context(&id, None);
         let mut new = if is_4k { Self::new_4k() } else { Self::new() };
         new.model_id = id;
         new
