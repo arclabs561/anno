@@ -2,6 +2,20 @@
 
 use super::*;
 
+/// Context hint for legacy checkpoint names and configuration-only identifiers.
+fn named_4k_context(model_id: &str) -> bool {
+    let mut parents = 0_usize;
+    for part in model_id.rsplit(['/', '\\']) {
+        match part {
+            "" | "." => {}
+            ".." => parents += 1,
+            _ if parents > 0 => parents -= 1,
+            name => return name.to_ascii_lowercase().contains("4k"),
+        }
+    }
+    false
+}
+
 impl NuNER {
     /// Create NuNER with default configuration (512-token context).
     ///
@@ -135,9 +149,9 @@ impl NuNER {
     /// The canonical Zero-4k ID loads the prepared export via the Hub cache or
     /// the explicit `NUNER_4K_MODEL_PATH` directory.
     ///
-    /// Reads `HF_TOKEN` from the process environment if set. Auto-detects the 4k
-    /// variant from the model ID (looks for "4k" case-insensitively) and sets
-    /// the chunk threshold accordingly.
+    /// Reads `HF_TOKEN` from the process environment if set. The chunk limit follows
+    /// the recognized encoder in `gliner_config.json`. Other exports use the name
+    /// of the checkpoint directory or Hub repository as a fallback.
     ///
     /// # Arguments
     /// * `model_id` - HuggingFace model ID (e.g., "deepanwa/NuNerZero_onnx",
@@ -152,6 +166,7 @@ impl NuNER {
         use crate::backends::hf_loader;
 
         let dir = std::path::Path::new(model_id);
+        let local_directory = dir.is_dir();
         let (model_path, tokenizer_path, config_path) = if model_id == crate::models::NUNER_ZERO_4K
         {
             let (graph, tokenizer) = Self::export_4k_paths().ok_or_else(|| {
@@ -159,7 +174,7 @@ impl NuNER {
             })?;
             let config = tokenizer.with_file_name("gliner_config.json");
             (graph, tokenizer, Some(config).filter(|p| p.is_file()))
-        } else if dir.is_dir() {
+        } else if local_directory {
             let graph = Self::local_graph(dir).ok_or_else(|| {
                 Error::Retrieval(format!("Missing NuNER ONNX graph in {model_id}"))
             })?;
@@ -195,8 +210,27 @@ impl NuNER {
             hf_loader::create_onnx_session(&model_path, hf_loader::OnnxSessionConfig::default())?;
         let tokenizer = hf_loader::load_tokenizer(&tokenizer_path)?;
 
-        let is_4k = model_id.to_lowercase().contains("4k")
-            || metadata["model_name"].as_str() == Some("allenai/longformer-large-4096");
+        let is_4k = match metadata["model_name"].as_str() {
+            Some("allenai/longformer-large-4096") => true,
+            Some("microsoft/deberta-v3-large") => false,
+            _ if local_directory => {
+                // A path ending in `..` may cross a symlink. Resolve only
+                // when the export path itself has no basename to inspect.
+                let resolved;
+                let export = if dir.file_name().is_some() {
+                    dir
+                } else {
+                    resolved = dir.canonicalize().map_err(|e| {
+                        Error::Retrieval(format!("Resolve NuNER directory {}: {e}", dir.display()))
+                    })?;
+                    &resolved
+                };
+                export
+                    .file_name()
+                    .is_some_and(|name| name.to_string_lossy().to_ascii_lowercase().contains("4k"))
+            }
+            _ => named_4k_context(model_id),
+        };
 
         Ok(Self {
             model_id: model_id.to_string(),
@@ -223,12 +257,11 @@ impl NuNER {
 
     /// Create with custom model identifier (for configuration only).
     ///
-    /// Auto-detects the 4k variant from the model ID and sets the chunk
-    /// threshold accordingly.
+    /// Uses the checkpoint directory or Hub repository name to select the chunk limit.
     #[must_use]
     pub fn with_model(model_id: impl Into<String>) -> Self {
         let id = model_id.into();
-        let is_4k = id.to_lowercase().contains("4k");
+        let is_4k = named_4k_context(&id);
         let mut new = if is_4k { Self::new_4k() } else { Self::new() };
         new.model_id = id;
         new

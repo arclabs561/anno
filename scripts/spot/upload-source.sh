@@ -10,7 +10,7 @@ archive_worker_source() {
     git -C "$script_dir/../.." archive --format=tar.gz -o "$1" "${2:-HEAD}" -- \
         Cargo.toml Cargo.lock README.md 'LICENSE*' ':(glob)crates/*/Cargo.toml' \
         ':(glob)crates/*/src/**/*.rs' ':(glob)crates/*/examples/**/*.rs' ':(glob)crates/*/benches/**/*.rs' \
-        crates/anno/src/viz/report.css crates/anno/src/backends/{hmm_params,crf_weights}.json \
+        crates/anno/src/viz/report.css \
         crates/anno/src/backends/coref/{maverick_worker.py,maverick_models.json} \
         crates/anno-cli/src/cli/commands/joint.py \
         crates/anno-eval/src/eval/{litbank_attribution.json,shared_cache_exclusions.tsv} \

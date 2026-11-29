@@ -49,8 +49,9 @@ type EncodedPrompt = (Vec<i64>, Vec<i64>, Vec<i64>, i64);
 /// - `NuNER::new_4k()` / `NuNER::from_pretrained("/path/to/exported-4k")` -- 4096-token
 ///   context, chunks at ~16000 chars. Useful for long documents without heavy chunking.
 ///
-/// `from_pretrained` auto-detects the 4k variant from the model ID and sets the chunk
-/// threshold accordingly.
+/// `from_pretrained` uses the encoder named in `gliner_config.json` to recognize
+/// standard DeBERTa and long-context Longformer exports. Other exports use the
+/// checkpoint directory or Hub repository name as a fallback.
 ///
 /// # Feature Requirements
 ///

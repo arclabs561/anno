@@ -92,7 +92,7 @@
 //!
 //! # Trained Parameters
 //!
-//! Bundled parameters in `hmm_params.json` are trained on WikiANN EN (20k sentences)
+//! Hub parameters in `hmm_params.json` are trained on WikiANN EN (20k sentences)
 //! via `scripts/train_hmm_params.py`. The training produces initial probabilities,
 //! transition probabilities, and a compact emission backoff table (word features, no
 //! word identity) with Laplace smoothing. Labels: PER, ORG, LOC (no MISC in WikiANN).
@@ -112,13 +112,13 @@
 use crate::{Entity, EntityCategory, EntityType, Language, Model, Result};
 use std::collections::HashMap;
 
-#[cfg(feature = "bundled-hmm-params")]
+#[cfg(all(feature = "bundled-hmm-params", not(target_arch = "wasm32")))]
 use std::sync::OnceLock;
 
-#[cfg(feature = "bundled-hmm-params")]
+#[cfg(all(feature = "bundled-hmm-params", not(target_arch = "wasm32")))]
 use serde_json as _;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Deserialize)]
 struct HmmParams {
     states: Vec<String>,
     initial: Vec<f64>,

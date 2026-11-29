@@ -242,7 +242,7 @@ fn crf_plan_uses_the_configured_checkpoint_file() {
     assert_eq!(candidate["eligible"], bundled);
     assert_eq!(
         candidate["local_assets"],
-        if bundled { "built_in" } else { "missing" }
+        if bundled { "present" } else { "missing" }
     );
     if !bundled {
         assert!(String::from_utf8_lossy(&actual.stderr).contains("ANNO_CRF_MODEL_PATH"));

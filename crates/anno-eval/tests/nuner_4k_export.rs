@@ -26,6 +26,13 @@ fn prepared_4k_export_runs_offline_through_the_evaluation_factory() {
     assert!(!listed());
     fs::copy(fixture.join("tokenizer.json"), out.join("tokenizer.json")).unwrap();
     assert!(listed());
+    // The canonical Hub ID supplies the context hint for a metadata-free export
+    // in the cache's `onnx` directory.
+    let direct = anno::NuNER::from_pretrained(anno::models::NUNER_ZERO_4K).unwrap();
+    assert_eq!(
+        direct.max_input_chars(),
+        anno::NuNER::new_4k().max_input_chars()
+    );
     let model = BackendFactory::create("nuner_4k").unwrap();
     let entities = model.extract_entities("Call John Smith now", None).unwrap();
     assert_eq!(entities.len(), 1);

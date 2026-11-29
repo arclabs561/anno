@@ -73,7 +73,7 @@
 //!
 //! # Trained Parameters
 //!
-//! Bundled weights in `crf_weights.json` (28k features) are trained via `python-crfsuite`
+//! Hub weights in `crf_weights.json` (28k features) are trained via `python-crfsuite`
 //! on WikiANN EN (15k sentences, L1=0.1, L2=0.1, 100 iterations). Includes shape, affix,
 //! casing, context features, and transition weights. Word identity features are limited
 //! to a top-2000 vocab to keep the file shippable. Labels: PER, ORG, LOC.
@@ -83,9 +83,9 @@
 //! uv run scripts/train_crf_weights.py --dataset <hf_dataset> --config <config>
 //! ```
 //!
-//! The default `bundled-crf-weights` feature embeds the English checkpoint.
+//! Native default builds fetch the pinned English checkpoint on first use.
 //! Set `ANNO_CRF_MODEL_PATH` to use a different local checkpoint. Builds without
-//! the bundled weights require an explicit checkpoint.
+//! Hub weights support require an explicit checkpoint.
 //!
 //! # Usage
 //!
@@ -225,13 +225,6 @@ pub enum FeatureTemplate {
     LabelBigram,
     /// Word + Label combination
     WordLabel,
-}
-
-#[cfg(feature = "bundled-crf-weights")]
-impl Default for CrfNER {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 mod algorithm;
