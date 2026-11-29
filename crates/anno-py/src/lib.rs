@@ -1,14 +1,13 @@
 //! Python bindings for the `anno` entity extraction crate.
 //!
 //! Thin binding layer: type conversion and error mapping only. All extraction
-//! logic lives in `anno`. The default Python stack is pattern + heuristic
-//! extraction even in an ONNX-enabled wheel: no model downloads, works offline.
+//! logic lives in `anno`. The default Python extractor uses Rust's learned NER
+//! selector. Choose `Extractor(backend="offline")` for pattern and heuristic rules.
 //!
 //! Offsets are **character offsets** (Unicode scalar values), which match
 //! Python `str` indexing. An entity’s `segments` give its exact source ranges.
 
 use std::collections::BTreeSet;
-use std::sync::OnceLock;
 
 #[cfg(feature = "fastino")]
 use anno::backends::gliner2_fastino::{GLiNER2Fastino, SUPPORTED_GLINER2_FASTINO_MODEL};
@@ -19,6 +18,7 @@ use anno::{BertNEROnnx, GLiNEROnnx};
 use anno::{HeuristicNER, Model, RegexNER, StackedNER};
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::sync::PyOnceLock;
 use pyo3::types::PyString;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -250,16 +250,26 @@ fn run_model_extract<M: Model + ?Sized>(
     Ok(entities.into_iter().map(Entity::from).collect())
 }
 
-/// The explicit offline stack used by both Python convenience APIs.
-///
-/// `StackedNER::default()` can attempt ML initialization when `anno/onnx` is
-/// enabled. Python's offline backend must retain the no-download behavior in
-/// either build, so construct the documented pattern + heuristic fallback.
+/// Explicit pattern and heuristic extraction, including in ONNX-enabled wheels.
 fn offline_stack() -> StackedNER {
     StackedNER::builder()
         .layer(RegexNER::new())
         .layer(HeuristicNER::new())
         .build()
+}
+
+fn auto_model(py: Python<'_>) -> PyResult<Box<dyn Model>> {
+    py.detach(anno::auto).map_err(|error| {
+        let build_hint = if cfg!(feature = "onnx") {
+            ""
+        } else {
+            " For an ONNX-enabled build, run maturin develop --features extension-module,onnx from crates/anno-py."
+        };
+        PyRuntimeError::new_err(format!(
+            "backend='auto' could not load a learned NER model: {error}.{build_hint} \
+             For pattern and heuristic extraction, use Extractor(backend='offline')."
+        ))
+    })
 }
 
 enum ExtractorBackend {
@@ -276,8 +286,8 @@ enum ExtractorBackend {
 /// This is intentionally separate from [`Extractor`]: Fastino has both
 /// zero-shot entity extraction and single-label classification, while the
 /// other `Extractor` backends do not offer the latter operation. Build with
-/// the optional `fastino` Cargo feature; the default Python wheel remains
-/// offline-only and never bundles Fastino weights.
+/// the optional `fastino` Cargo feature. The standard wheel omits Fastino
+/// and its weights.
 #[pyclass(frozen, module = "anno_py")]
 pub struct FastinoExtractor {
     #[cfg(feature = "fastino")]
@@ -385,8 +395,8 @@ impl FastinoExtractor {
     }
 }
 
-/// Entity extractor with a selected backend. The default constructs the offline
-/// pattern and heuristic stack. Model construction and extraction release the GIL.
+/// Entity extractor with a selected backend. The default loads a learned NER
+/// model or raises RuntimeError. Model construction and extraction release the GIL.
 #[pyclass(frozen, module = "anno_py")]
 pub struct Extractor {
     backend: ExtractorBackend,
@@ -459,7 +469,7 @@ fn onnx_required(backend: &str) -> PyErr {
 
 #[pymethods]
 impl Extractor {
-    /// Select offline, crf, bert, gliner, gliner-poly, otter-cross, otter-bi, glinerel-72m,
+    /// Select auto, offline, crf, bert, gliner, gliner-poly, otter-cross, otter-bi, glinerel-72m,
     /// kniv, adaptner, or gliner2-pii. For the named specialists, model selects
     /// a prepared local directory and overrides the backend's environment setting.
     /// CRF uses the explicit checkpoint file, then ANNO_CRF_MODEL_PATH, then the pinned
@@ -473,7 +483,7 @@ impl Extractor {
     /// Prompted models accept labels and threshold. Fixed-label models keep
     /// their checkpoint schema.
     #[new]
-    #[pyo3(signature = (backend="offline", model=None, labels=None, threshold=None))]
+    #[pyo3(signature = (backend="auto", model=None, labels=None, threshold=None))]
     fn new(
         py: Python<'_>,
         backend: &str,
@@ -481,14 +491,19 @@ impl Extractor {
         labels: Option<Vec<String>>,
         threshold: Option<f32>,
     ) -> PyResult<Self> {
-        if backend == "offline" {
+        if matches!(backend, "auto" | "offline") {
             if model.is_some() || labels.is_some() || threshold.is_some() {
-                return Err(PyValueError::new_err(
-                    "backend='offline' does not accept model, labels, or threshold",
-                ));
+                return Err(PyValueError::new_err(format!(
+                    "backend='{backend}' does not accept model, labels, or threshold; select a named model backend to supply these"
+                )));
             }
+            let fixed = if backend == "auto" {
+                auto_model(py)?
+            } else {
+                Box::new(offline_stack())
+            };
             return Ok(Self {
-                backend: ExtractorBackend::Fixed(Box::new(offline_stack())),
+                backend: ExtractorBackend::Fixed(fixed),
             });
         }
         let supplied = model_argument(model)?;
@@ -607,7 +622,7 @@ impl Extractor {
             #[cfg(not(feature = "onnx"))]
             "gliner" | "gliner-poly" => return Err(onnx_required(backend)),
             _ => return Err(PyValueError::new_err(
-                "backend must be one of: 'offline', 'crf', 'bert', 'gliner', 'gliner-poly', 'otter-cross', 'otter-bi', 'glinerel-72m', 'kniv', 'adaptner', 'gliner2-pii'",
+                "backend must be one of: 'auto', 'offline', 'crf', 'bert', 'gliner', 'gliner-poly', 'otter-cross', 'otter-bi', 'glinerel-72m', 'kniv', 'adaptner', 'gliner2-pii'",
             )),
         };
         let threshold = threshold.unwrap_or_else(|| prompted.default_threshold());
@@ -649,7 +664,7 @@ impl Extractor {
 }
 
 /// Process-wide default model for the module-level `extract()`.
-static DEFAULT_MODEL: OnceLock<StackedNER> = OnceLock::new();
+static DEFAULT_MODEL: PyOnceLock<Box<dyn Model>> = PyOnceLock::new();
 
 /// Extract entities from `text` using a shared default extractor.
 ///
@@ -658,8 +673,8 @@ static DEFAULT_MODEL: OnceLock<StackedNER> = OnceLock::new();
 /// offsets (end exclusive). Use `entity.segments` to slice the source pieces.
 #[pyfunction]
 fn extract(py: Python<'_>, text: &str) -> PyResult<Vec<Entity>> {
-    let model = DEFAULT_MODEL.get_or_init(offline_stack);
-    run_model_extract(py, model, text)
+    let model = DEFAULT_MODEL.get_or_try_init(py, || auto_model(py))?;
+    run_model_extract(py, model.as_ref(), text)
 }
 
 /// Python module definition.

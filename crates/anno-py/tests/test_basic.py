@@ -2,8 +2,8 @@
 
 Run after `maturin develop --uv` in crates/anno-py.
 
-The default path exercises offline pattern + heuristic extraction; email
-detection is deterministic (confidence 0.98), so it anchors the assertions.
+The explicit offline path exercises pattern and heuristic extraction. Email
+detection anchors the source-offset and provenance assertions.
 Set ANNO_PY_TEST_MODELS=1 with an ONNX wheel to opt into cached real-model
 coverage without permitting downloads.
 """
@@ -12,6 +12,8 @@ import json
 import math
 import os
 from pathlib import Path
+import subprocess
+import sys
 
 import anno_py
 import pytest
@@ -19,7 +21,7 @@ import pytest
 
 def test_extract_email():
     text = "Contact us at support@example.com for help."
-    ents = anno_py.extract(text)
+    ents = anno_py.Extractor(backend="offline").extract(text)
     emails = [e for e in ents if e.label == "EMAIL"]
     assert len(emails) == 1
     e = emails[0]
@@ -39,7 +41,7 @@ def test_char_offsets_with_emoji():
     # Non-ASCII prefix shifts byte offsets away from char offsets; the
     # invariant text[start:end] == text only holds for char offsets.
     text = "\U0001f4e7\U0001f4e7 email: jane.doe@company.org"
-    ents = anno_py.Extractor().extract(text)
+    ents = anno_py.Extractor(backend="offline").extract(text)
     emails = [e for e in ents if e.label == "EMAIL"]
     assert len(emails) == 1
     e = emails[0]
@@ -48,7 +50,7 @@ def test_char_offsets_with_emoji():
 
 
 def test_extractor_reuse_and_empty_input():
-    ex = anno_py.Extractor()
+    ex = anno_py.Extractor(backend="offline")
     assert ex.extract("") == []
     # second call on the same instance works (no consumed state)
     assert any(
@@ -57,7 +59,7 @@ def test_extractor_reuse_and_empty_input():
 
 
 def test_repr():
-    ents = anno_py.extract("mail me: a@b.io")
+    ents = anno_py.Extractor(backend="offline").extract("mail me: a@b.io")
     assert ents, "expected at least the email entity"
     r = repr(ents[0])
     assert r.startswith("Entity(") and "label=" in r
@@ -69,6 +71,31 @@ def test_offline_backend_is_explicit_and_rejects_model_options():
     with pytest.raises(ValueError, match="does not accept") as error:
         anno_py.Extractor(backend="offline", model="some-model")
     assert error.type is ValueError
+
+
+def test_auto_reports_unavailable_model(monkeypatch, tmp_path):
+    monkeypatch.setenv("ANNO_NO_DOWNLOADS", "1")
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "hub"))
+    monkeypatch.setenv("HF_HOME", str(tmp_path))
+    # The one-shot model is process-wide. Start fresh even if another test used it.
+    subprocess.run([sys.executable, "-c", """
+import anno_py
+import pytest
+for call in (anno_py.Extractor, lambda: anno_py.Extractor(backend="auto"),
+             lambda: anno_py.extract("Contact admin@example.org")):
+    with pytest.raises(RuntimeError, match="backend='offline'") as error:
+        call()
+    assert "learned NER" in str(error.value)
+    if not anno_py.__onnx_enabled__:
+        assert "extension-module,onnx" in str(error.value)
+"""], check=True)
+
+
+@pytest.mark.parametrize("option", [{"model": "model-id"}, {"labels": ["person"]}, {"threshold": 0.2}])
+def test_auto_rejects_explicit_model_options(option):
+    with pytest.raises(ValueError, match="backend='auto' does not accept"):
+        anno_py.Extractor(**option)
 
 
 def test_fitted_crf_checkpoint(monkeypatch, tmp_path):
@@ -213,6 +240,23 @@ def test_cached_model_extractors_are_repeatable(monkeypatch, backend, kwargs):
     assert [(e.text, e.label, e.start, e.end) for e in first] == [
         (e.text, e.label, e.start, e.end) for e in warm
     ]
+
+
+def test_cached_auto_matches_both_python_defaults(monkeypatch):
+    if not anno_py.__onnx_enabled__ or os.environ.get("ANNO_PY_TEST_MODELS") != "1":
+        pytest.skip("requires an ONNX wheel and cached general NER weights")
+    monkeypatch.setenv("ANNO_NO_DOWNLOADS", "1")
+    text = "🌍 Barack Obama visited Paris."
+
+    def spans(extract):
+        entities = extract(text)
+        assert entities
+        assert all(text[e.start:e.end] == e.text for e in entities)
+        return [(e.start, e.end, e.label, e.source) for e in entities]
+
+    expected = spans(anno_py.Extractor(backend="auto").extract)
+    assert spans(anno_py.Extractor().extract) == expected
+    assert spans(anno_py.extract) == spans(anno_py.extract) == expected
 
 
 def test_cached_fastino_binding_is_repeatable(monkeypatch):

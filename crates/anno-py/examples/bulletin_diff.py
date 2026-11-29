@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import inspect
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -41,7 +42,12 @@ def main():
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
     args = parser.parse_args()
-    extractor = anno_py.Extractor()
+    # This example needs the date patterns. PyPI 0.1.0's rules-only constructor
+    # predates backend selection.
+    if "backend" in inspect.signature(anno_py.Extractor).parameters:
+        extractor = anno_py.Extractor(backend="offline")
+    else:
+        extractor = anno_py.Extractor()
     before_source, before = read_dates(args.before, extractor)
     after_source, after = read_dates(args.after, extractor)
     changes = []
