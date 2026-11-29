@@ -106,7 +106,7 @@ class SeededPrompt(unittest.TestCase):
 
 class NativeDocuments(unittest.TestCase):
     def setUp(self):
-        self.doc = {"id": 7, "language": "fr", "text": "📰\r\nÉva court.", "entities": [
+        self.doc = {"id": 7, "language": "fr-CA", "text": "📰\r\nÉva court.", "entities": [
             {"id": eid, "type": "PER", "mentions": [{"start": 3, "end": 6, "text": "Éva"}]}
             for eid in [3, "3"]]}
         self.native = mhel.SourceDocuments([self.doc, {**self.doc, "id": "7", "entities": []}])
@@ -119,6 +119,7 @@ class NativeDocuments(unittest.TestCase):
             dataset = Path(args[args.index("--dataset_path") + 1])
             paragraphs = mhel.rows(dataset / "paragraphs_test.csv")
             self.assertEqual(len(paragraphs), 2)
+            self.assertEqual(paragraphs[0]["lang"], "fr")
             self.assertEqual(paragraphs[0]["text"][3:6], "Éva")
             self.assertEqual(paragraphs[0]["publication_date"], "")
             payload = json.loads(Path(args[args.index("--json_f") + 1]).read_text())
@@ -200,11 +201,24 @@ with (arg("--output_dir") / "output.csv").open("w", encoding="utf-8", newline=""
                 self.native.candidate_rows(entries, 0.)
         with self.assertRaisesRegex(ValueError, "scored candidates"):
             self.native.candidate_rows(self.entries, 1.)
-        with self.assertRaisesRegex(ValueError, "supported language"):
-            mhel.SourceDocuments([{**self.doc, "language": "xx"}])
         self.doc["entities"][0]["mentions"][0]["end"] = 5
         with self.assertRaisesRegex(ValueError, "mismatched mention"):
             mhel.SourceDocuments([self.doc])
+
+    def test_source_language_routes_tags_to_the_publisher_or_identifies_the_document(self):
+        for value, expected in (("FR", "fr"), ("eN-LaTn-gB", "en"), ("de-CH-1901", "de"),
+                                ("nl-BE-u-nu-latn", "nl"), ("fi-x-local", "fi")):
+            with self.subTest(value=value):
+                docs = mhel.SourceDocuments([{**self.doc, "language": value}])
+                self.assertEqual(docs.docs["0"]["lang"], expected)
+        base = {k: v for k, v in self.doc.items() if k != "language"}
+        for extra, message in (({}, "requires a language"), ({"language": 7}, "requires a language"),
+                               ({"language": "ja-JP"}, "unsupported language 'ja-JP'"),
+                               ({"language": "en--GB"}, "unrecognized language tag"),
+                               ({"language": "de-1901-1901"}, "duplicate language tag"),
+                               ({"language": "en-u-nu-latn-u-ca-gregory"}, "duplicate language tag")):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "document 7.*" + message):
+                mhel.SourceDocuments([{**base, **extra}])
 
 
 if __name__ == "__main__":

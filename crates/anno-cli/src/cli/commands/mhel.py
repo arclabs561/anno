@@ -11,6 +11,34 @@ import tempfile
 from pathlib import Path
 
 REVISION = "b262dfb77285ea00993af8d453387fd7bf81228b"
+SUPPORTED_LANGUAGES = ("de", "en", "fi", "fr", "it", "nl", "sv")
+# The publisher chooses a Wikipedia table and prompt language by primary code.
+# Accept case-insensitive language, script, region, variants, extensions and private use.
+LANGUAGE_TAG = re.compile(
+    r"(?P<primary>[a-z]{2,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|[0-9]{3}))?"
+    r"(?P<variants>(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*)"
+    r"(?P<extensions>(?:-[0-9a-wy-z](?:-[a-z0-9]{2,8})+)*)"
+    r"(?:-x(?:-[a-z0-9]{1,8})+)?",
+    re.IGNORECASE | re.ASCII,
+)
+
+
+def source_language(doc):
+    value = doc.get("language")
+    supported = ", ".join(SUPPORTED_LANGUAGES)
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"document {doc['id']!r} requires a language (supported: {supported})")
+    tag = LANGUAGE_TAG.fullmatch(value)
+    if tag is None:
+        raise ValueError(f"document {doc['id']!r}: unrecognized language tag {value!r} (supported: {supported})")
+    variants = tag["variants"].lower().split("-")[1:]
+    extensions = [part for part in tag["extensions"].lower().split("-") if len(part) == 1]
+    if len(set(variants)) != len(variants) or len(set(extensions)) != len(extensions):
+        raise ValueError(f"document {doc['id']!r}: duplicate language tag component in {value!r}")
+    language = tag["primary"].lower()
+    if language not in SUPPORTED_LANGUAGES:
+        raise ValueError(f"document {doc['id']!r}: unsupported language {value!r} (supported: {supported})")
+    return language
 
 
 def csv_limit(path):
@@ -51,11 +79,12 @@ class SourceDocuments:
         self.occurrences = {}
         seen = set()
         for index, doc in enumerate(source):
-            doc_id, text, lang = doc["id"], doc["text"], doc["language"]
+            doc_id, text = doc["id"], doc["text"]
             if not valid_id(doc_id) or doc_id in seen:
                 raise ValueError(f"invalid or duplicate document ID {doc_id!r}")
-            if not isinstance(text, str) or lang not in ("de", "en", "fi", "fr", "it", "nl", "sv"):
-                raise ValueError(f"{doc_id}: expected text and a supported language")
+            if not isinstance(text, str):
+                raise ValueError(f"document {doc_id!r}: expected a text string")
+            lang = source_language(doc)
             seen.add(doc_id)
             # One string key per document keeps integer and string IDs distinct in CSV.
             key = str(index)
