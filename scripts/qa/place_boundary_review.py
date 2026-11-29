@@ -102,6 +102,18 @@ def location_proposals(text, row_number, predictions, scores):
     return locations, joins
 
 
+def ranked_locations(originals, joins):
+    """Order both distinct-span pools using the frozen score and tie breaks."""
+    augmented = dict(originals)
+    for span, rank in joins.items():
+        augmented[span] = min(rank, augmented.get(span, rank))
+    return (
+        sorted(originals, key=originals.__getitem__),
+        sorted(augmented, key=augmented.__getitem__),
+        augmented,
+    )
+
+
 def gold_connective_position(text):
     """A join of two nonblank component names needs a whole connective inside the target."""
     words = text.casefold().split()
@@ -199,12 +211,8 @@ def measure(
         _update(native_hash, row.identity, predictions)
         _update(confidence_hash, row.identity, scores)
 
-    augmented = dict(originals)
-    for span, rank in joins.items():
-        augmented[span] = min(rank, augmented.get(span, rank))
     new_spans = joins.keys() - originals.keys()
-    base_order = sorted(originals, key=originals.__getitem__)
-    new_order = sorted(augmented, key=augmented.__getitem__)
+    base_order, new_order, augmented = ranked_locations(originals, joins)
 
     def arm(order):
         hits = places.intersection(order)

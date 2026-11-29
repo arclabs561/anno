@@ -1,0 +1,41 @@
+{
+  "method": {
+    "bin_digest": "SHA-256 of canonical JSON [phase_codes, ordered_bins], where bin = floor((score - phase * 2^-20) / 2^-16)",
+    "bin_width": "2^-16",
+    "block_scores": 8,
+    "phase_encoding": "one lowercase hexadecimal digit per block in publisher row and entity order",
+    "phase_selection": "maximize the minimum whole 2^-24 units to a bin edge on reference scores, then choose the lowest phase",
+    "phase_spacing": "2^-20",
+    "phases": 16,
+    "score": "native IEEE 754 binary32 in [0,1], negative zero normalized"
+  },
+  "reference_panels_sha256": {
+    "atis": "29f6a8794e53456dabaf9d1671b5a37686ba0fce9ad394f62af91addde214fa5",
+    "restaurant": "a487c84ec1f576c1841e9870704ebfb1f1ef191761212cc18c1425b81b0d47e0"
+  },
+  "schema": "anno.place-boundary-confidence/v1",
+  "splits": {
+    "atis": {
+      "decision_evidence_sha256": "a102cec6cd9ed49d58bb5979da980c52cdc5405e538761e2ca9f1a97933a9b0d",
+      "ordered_bins_sha256": "a684be655376ccaf23cfb568ee6b58eebf87cb5562147034355e72d06737833c",
+      "ordered_confidence_sha256": "5e8489675a4e5dae24e658f34f0c905336f78a3c3b9f50ae3244f9a13e8fe568",
+      "ordered_nonconfidence_payload_sha256": "5aadbc7e8c29d6c52a7341a40ae75ab734ec2b0e2198878c07f54efe5dd5da03",
+      "ordered_output_sha256": "9a070220ce9dc0e6e9ab65223d8cb0253b4dd100855690be196b5725cc00faad",
+      "ordered_source_sha256": "2652fec57f932bec9f0bbaced072356975c4524d11ccf657624214fcff77fc5d",
+      "phase_codes": "ef23a70f2263db78d2c2e2ca963c8108d2c65bb22acdb889035c7c5bac502b8a9cabfaef59d9a1cc9bc79a3207c02bc7815a673167146b6a986fd5c5f2e09e349051b2adff1f4adf14467c8979613fa122add148b96a3c8112929dcefb29560499d0c9f0d775a3ad3fe2f40423a07",
+      "rows": 893,
+      "scores": 1765
+    },
+    "restaurant": {
+      "decision_evidence_sha256": "d574144bf314258fbbea363c26f400bf8edc39d4c884553d100f83d55223df27",
+      "ordered_bins_sha256": "a1b9c182024baa50004d7b58aed008097219f5486daa0d251d6ead9f9b6590d4",
+      "ordered_confidence_sha256": "59034ab776f7d572dbd87a235ff0d40531683271d390f1bb84620e7499bd4f92",
+      "ordered_nonconfidence_payload_sha256": "38ed59552f5590220dda38ca28b6b1400b067b0e4ef31ed042a75caedfb26c26",
+      "ordered_output_sha256": "28841bf3afedf8449e0f69a241cc1ba084af5a5c11ccfc6d8d162e8dbc75158b",
+      "ordered_source_sha256": "0a31216b0497976d04520eabd0fa6154a1a9629eb31ad61f686388369c3fd4c4",
+      "phase_codes": "ed6443af3a09718716b875633cd3cd1bef53d254e9c443d6c0cb0c3c22108695f75fc656550daffbf00cad085e1f7eb893849fc51efd1923b36e5f3fa0e053232283a03470c9ccecdcb50875f9b2d2f38f4e9ef74c7242f7dc9a64d02ed56dee0728a330295439a319647f4f8e5e96e6c2b03f3467d17f0fbd",
+      "rows": 1521,
+      "scores": 1932
+    }
+  }
+}

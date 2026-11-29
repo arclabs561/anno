@@ -13,7 +13,11 @@ on:
         type: boolean
         default: false
       require_bitwise_confidence:
-        description: Require identical binary32 scores on this runner
+        description: Require bit-identical binary32 scores on each selected runner
+        type: boolean
+        default: false
+      require_full_pool_order:
+        description: Require identical ordering below the 200 reviews on both English tests
         type: boolean
         default: false
   pull_request:
@@ -224,14 +228,21 @@ jobs:
     env:
       CORPUS: ${{ matrix.corpus }}
       ADAPTER: ${{ matrix.adapter }}
+      REQUIRE_BITWISE: ${{ github.event_name == 'workflow_dispatch' && inputs.require_bitwise_confidence }}
+      REQUIRE_FULL_ORDER: ${{ github.event_name == 'workflow_dispatch' && inputs.require_full_pool_order }}
     steps:
       - *checkout-replay
       - *replay-python
       - *replay-runtime
       - *replay-cargo-cache
       - *build-replay-cli
-      - name: Test strict panel comparison
-        run: python -m unittest discover -s scripts/qa -p test_place_boundary_verify.py
+      - name: Test confidence bounds and ordered panel comparisons
+        run: |
+          LC_ALL=C lscpu | grep -E '^(Architecture|Vendor ID|Model name):'
+          sha256sum "$ORT_LIB_LOCATION/libonnxruntime.so.1.24.2"
+          python -m unittest discover -s scripts/qa -p test_place_boundary_confidence.py
+          python -m unittest discover -s scripts/qa -p test_place_boundary_ranks.py
+          python -m unittest discover -s scripts/qa -p test_place_boundary_verify.py
       - name: Fetch both pinned publisher splits and the stock model
         shell: bash
         run: |
@@ -273,7 +284,21 @@ jobs:
             }
           python scripts/qa/place_boundary_verify.py --corpus "$CORPUS" \
             --reference docs/eval/place-boundary-review.json --panel "$sub/panel.json" \
+            --predictions "$sub/predictions.jsonl" --confidence-reference docs/eval/place-boundary-confidence.json \
+            --report-tail-order --source "$sub/test.source" --rank-reference docs/eval/place-boundary-ranks.json \
             --output "$WORK/output/english-$CORPUS.json"
+          python - "$WORK/output/english-$CORPUS.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          result = json.loads(Path(sys.argv[1]).read_bytes())
+          proof = result["confidence_proof"]
+          hits = result["paid_exact_matches"]
+          print(f"**{result['corpus']}** · {result['rows']:,} queries · {proof['scores']:,} confidence scores · **{proof['status']}**")
+          print(f"\nStock and joined queues recovered {hits['baseline']} and {hits['candidate']} exact locations in 200 reviews. Both ordered review queues matched.")
+          full = result["rank_proof"]["full_order_identical"]
+          print("\nEvery rank matched." if full else "\nOrdering changed below the review cutoff. The receipt lists the affected rank ranges.")
+          PY
       - name: Save the verified aggregate English replay evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -281,6 +306,21 @@ jobs:
           path: ${{ runner.temp }}/nordic/output/english-${{ matrix.corpus }}.json
           if-no-files-found: error
           retention-days: 30
+      - name: Check any additional exact-replay requirements
+        if: env.REQUIRE_BITWISE == 'true' || env.REQUIRE_FULL_ORDER == 'true'
+        shell: bash
+        run: |
+          python - "$WORK/output/english-$CORPUS.json" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+          result = json.loads(Path(sys.argv[1]).read_bytes())
+          if os.environ["REQUIRE_BITWISE"] == "true" and result["confidence_proof"]["status"] != "exact":
+              raise SystemExit("The verified scores differed from the original binary32 values.")
+          if not result["rank_proof"]["full_order_identical"]:
+              raise SystemExit("The complete pool order differed. See the uploaded rank comparison.")
+          PY
 
   report:
     needs: replay

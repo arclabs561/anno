@@ -1,0 +1,347 @@
+{
+  "block_size": 100,
+  "budget": 200,
+  "schema": "anno.place-boundary-ranks/v1",
+  "splits": {
+    "atis": {
+      "arms": {
+        "baseline": {
+          "blocks": [
+            {
+              "count": 100,
+              "first": 1,
+              "last": 100,
+              "order_sha256": "0d6ecda1f4bc8d877b83adcdad3f8e52f1b46f78f08c4e079ce63c77894f78c2"
+            },
+            {
+              "count": 100,
+              "first": 101,
+              "last": 200,
+              "order_sha256": "0981b5de5bf97304492db15bf86cf329e4faa2e43008e022f78a91a373e82d9e"
+            },
+            {
+              "count": 100,
+              "first": 201,
+              "last": 300,
+              "order_sha256": "45a3915f90d05f45ebad2d10df89751056a2f805762c3a73a1dcd435c8b55d2e"
+            },
+            {
+              "count": 100,
+              "first": 301,
+              "last": 400,
+              "order_sha256": "cf92c623d49326315ba291958c8467c44138bcf319ef723752397a1da4a5d390"
+            },
+            {
+              "count": 100,
+              "first": 401,
+              "last": 500,
+              "order_sha256": "c3e46a3afced70add3e0d9d300eaf1623fd89a0b33f391eecac25643b0f7a994"
+            },
+            {
+              "count": 100,
+              "first": 501,
+              "last": 600,
+              "order_sha256": "5e7e1cc430742bbd5c80e13668c556299b895aac748dce1733c1cc6278521f79"
+            },
+            {
+              "count": 100,
+              "first": 601,
+              "last": 700,
+              "order_sha256": "6675b25a7703bc6993448f3cc9df44f93eaf07dcb93fe7f9c09ef9ba85890078"
+            },
+            {
+              "count": 100,
+              "first": 701,
+              "last": 800,
+              "order_sha256": "dbccfeed3918343434f9613f050d51d8284ca893d12e35ecd2f9f22a054df9cd"
+            },
+            {
+              "count": 100,
+              "first": 801,
+              "last": 900,
+              "order_sha256": "a29cf47d4451c41c5510aeb3e273fcf317b3571a9df2f4bbf4b557070f49bcf6"
+            },
+            {
+              "count": 100,
+              "first": 901,
+              "last": 1000,
+              "order_sha256": "052647becc1d753861b3f97418b8ab31f9410248b8dbe7f8624a537ea762bd80"
+            },
+            {
+              "count": 100,
+              "first": 1001,
+              "last": 1100,
+              "order_sha256": "66003ec569724f26eb5fa18941ca94535485f32f461a152ae93adbb6bb850936"
+            },
+            {
+              "count": 100,
+              "first": 1101,
+              "last": 1200,
+              "order_sha256": "869b923fbbab7ed890ed12d38f5d65eb6e0d3666e5243b2ff0a6d157d2dfd54e"
+            },
+            {
+              "count": 100,
+              "first": 1201,
+              "last": 1300,
+              "order_sha256": "7227a995b56cefc3f6d9c2268756875b8b49d5ac0ed0985b5b99fd7dde7be2d4"
+            },
+            {
+              "count": 100,
+              "first": 1301,
+              "last": 1400,
+              "order_sha256": "8766a3980316a83e9e0bb4aef0d84fc5db9d5e69a192f388fb2c237c0ade8e01"
+            },
+            {
+              "count": 100,
+              "first": 1401,
+              "last": 1500,
+              "order_sha256": "bbd2e9238c20f44dec5a6057dd830dee67e4eade8e1d1e8e390cd829b4d2c208"
+            },
+            {
+              "count": 96,
+              "first": 1501,
+              "last": 1596,
+              "order_sha256": "ece6e050cefd51b594fca795a45fcf531f56d745b75031c7a5239987448c9ed0"
+            }
+          ],
+          "candidates": 1596,
+          "full_order_sha256": "c494b80ba9aa7378c8e45cd4c7a37065bfc9dbabe6bf4a59eada591f889f9faf",
+          "membership_sha256": "c93a0841546e7ad12f0014c8c840bca44893585dad7782a914400ab281687138",
+          "paid_order_sha256": "7c128787d6219863482fe5a15d1489824768207291956f53728fe9fbfd10ec5d",
+          "paid_reviews": 200
+        },
+        "candidate": {
+          "blocks": [
+            {
+              "count": 100,
+              "first": 1,
+              "last": 100,
+              "order_sha256": "0d6ecda1f4bc8d877b83adcdad3f8e52f1b46f78f08c4e079ce63c77894f78c2"
+            },
+            {
+              "count": 100,
+              "first": 101,
+              "last": 200,
+              "order_sha256": "0981b5de5bf97304492db15bf86cf329e4faa2e43008e022f78a91a373e82d9e"
+            },
+            {
+              "count": 100,
+              "first": 201,
+              "last": 300,
+              "order_sha256": "45a3915f90d05f45ebad2d10df89751056a2f805762c3a73a1dcd435c8b55d2e"
+            },
+            {
+              "count": 100,
+              "first": 301,
+              "last": 400,
+              "order_sha256": "cf92c623d49326315ba291958c8467c44138bcf319ef723752397a1da4a5d390"
+            },
+            {
+              "count": 100,
+              "first": 401,
+              "last": 500,
+              "order_sha256": "c3e46a3afced70add3e0d9d300eaf1623fd89a0b33f391eecac25643b0f7a994"
+            },
+            {
+              "count": 100,
+              "first": 501,
+              "last": 600,
+              "order_sha256": "5e7e1cc430742bbd5c80e13668c556299b895aac748dce1733c1cc6278521f79"
+            },
+            {
+              "count": 100,
+              "first": 601,
+              "last": 700,
+              "order_sha256": "6675b25a7703bc6993448f3cc9df44f93eaf07dcb93fe7f9c09ef9ba85890078"
+            },
+            {
+              "count": 100,
+              "first": 701,
+              "last": 800,
+              "order_sha256": "dbccfeed3918343434f9613f050d51d8284ca893d12e35ecd2f9f22a054df9cd"
+            },
+            {
+              "count": 100,
+              "first": 801,
+              "last": 900,
+              "order_sha256": "a29cf47d4451c41c5510aeb3e273fcf317b3571a9df2f4bbf4b557070f49bcf6"
+            },
+            {
+              "count": 100,
+              "first": 901,
+              "last": 1000,
+              "order_sha256": "052647becc1d753861b3f97418b8ab31f9410248b8dbe7f8624a537ea762bd80"
+            },
+            {
+              "count": 100,
+              "first": 1001,
+              "last": 1100,
+              "order_sha256": "66003ec569724f26eb5fa18941ca94535485f32f461a152ae93adbb6bb850936"
+            },
+            {
+              "count": 100,
+              "first": 1101,
+              "last": 1200,
+              "order_sha256": "869b923fbbab7ed890ed12d38f5d65eb6e0d3666e5243b2ff0a6d157d2dfd54e"
+            },
+            {
+              "count": 100,
+              "first": 1201,
+              "last": 1300,
+              "order_sha256": "7227a995b56cefc3f6d9c2268756875b8b49d5ac0ed0985b5b99fd7dde7be2d4"
+            },
+            {
+              "count": 100,
+              "first": 1301,
+              "last": 1400,
+              "order_sha256": "8766a3980316a83e9e0bb4aef0d84fc5db9d5e69a192f388fb2c237c0ade8e01"
+            },
+            {
+              "count": 100,
+              "first": 1401,
+              "last": 1500,
+              "order_sha256": "bbd2e9238c20f44dec5a6057dd830dee67e4eade8e1d1e8e390cd829b4d2c208"
+            },
+            {
+              "count": 100,
+              "first": 1501,
+              "last": 1600,
+              "order_sha256": "aeb786a0defa56f5c985c3c1bbe2d3e5c49f1a62f4e938979eb2b2c0c52618ee"
+            }
+          ],
+          "candidates": 1600,
+          "full_order_sha256": "093ab266850e5b6ac28c440bc0c536c9840c3ffee6cb5e3a3604dfff9d6bd181",
+          "membership_sha256": "787679d5ebd1ef3bc75901eab41712d0dbcc1161a95aabac143135c60d0c958a",
+          "paid_order_sha256": "7c128787d6219863482fe5a15d1489824768207291956f53728fe9fbfd10ec5d",
+          "paid_reviews": 200
+        }
+      },
+      "reference_panel_sha256": "29f6a8794e53456dabaf9d1671b5a37686ba0fce9ad394f62af91addde214fa5",
+      "reference_predictions_file_sha256": "07f1d12986a1be355b78819f9b9ad0ed9b16d6d4d2d0a6c8539d29fb0096ca4a",
+      "rows": 893,
+      "source_file_sha256": "744bc272bce1c6a828df7b5580b47a4aee2ad2019e5d2376c348bea1c15f0d6e"
+    },
+    "restaurant": {
+      "arms": {
+        "baseline": {
+          "blocks": [
+            {
+              "count": 100,
+              "first": 1,
+              "last": 100,
+              "order_sha256": "6cd6e750b1ecb015d0399841f37008be3e9626020956334e543aab6a84c153de"
+            },
+            {
+              "count": 100,
+              "first": 101,
+              "last": 200,
+              "order_sha256": "aed6a44fa19782c783955658c8844f46559a4ed2dd949651f1f084eb6b2a25ee"
+            },
+            {
+              "count": 100,
+              "first": 201,
+              "last": 300,
+              "order_sha256": "76d4f1ebde75d6b3c37c238efda6012d47f67988619e103e178513ca09fc1d65"
+            },
+            {
+              "count": 100,
+              "first": 301,
+              "last": 400,
+              "order_sha256": "6738d36e8020c5461177d2276b6fc171f02f9409c4bdff0bbec8813919c19b2b"
+            },
+            {
+              "count": 100,
+              "first": 401,
+              "last": 500,
+              "order_sha256": "bb3302a156ea4e0213590fc6cf14eacd169876369d8877179cca57b77f05634c"
+            },
+            {
+              "count": 100,
+              "first": 501,
+              "last": 600,
+              "order_sha256": "c23af85b8ef106b99e1b88d91bcbce258773a3def2a67c11eaa2c7f099b140bb"
+            },
+            {
+              "count": 100,
+              "first": 601,
+              "last": 700,
+              "order_sha256": "a5f30acebe3ab3e13d1f15e13685682a529f178cb6503114a5294f939dab58c4"
+            },
+            {
+              "count": 94,
+              "first": 701,
+              "last": 794,
+              "order_sha256": "0cd15f2853a09b4a1ba27177e57f2af7e229b99084f1bb924e774c047424286c"
+            }
+          ],
+          "candidates": 794,
+          "full_order_sha256": "f1d391397c17c2bfdfdfffa35314ccfc1735cb910f7ed1e0c5cae70ecad574e1",
+          "membership_sha256": "3a9d4b0bd5084ae51dc4706a34d126ce0d34ed34a6e7f2d18e9d525192a54b4a",
+          "paid_order_sha256": "3ec27b015dc2ba8a914203498374128c91da7b517175444a480a2af864376cef",
+          "paid_reviews": 200
+        },
+        "candidate": {
+          "blocks": [
+            {
+              "count": 100,
+              "first": 1,
+              "last": 100,
+              "order_sha256": "6cd6e750b1ecb015d0399841f37008be3e9626020956334e543aab6a84c153de"
+            },
+            {
+              "count": 100,
+              "first": 101,
+              "last": 200,
+              "order_sha256": "aed6a44fa19782c783955658c8844f46559a4ed2dd949651f1f084eb6b2a25ee"
+            },
+            {
+              "count": 100,
+              "first": 201,
+              "last": 300,
+              "order_sha256": "76d4f1ebde75d6b3c37c238efda6012d47f67988619e103e178513ca09fc1d65"
+            },
+            {
+              "count": 100,
+              "first": 301,
+              "last": 400,
+              "order_sha256": "f43dbf2db7315ad02c8e1c2eefaab2343bd4c20f89e60eaf3e83d08c20872f27"
+            },
+            {
+              "count": 100,
+              "first": 401,
+              "last": 500,
+              "order_sha256": "fcffdc2d448c9371003fbfd0a014db96b8a847100b7ea276819c0ffddef8364d"
+            },
+            {
+              "count": 100,
+              "first": 501,
+              "last": 600,
+              "order_sha256": "645bd106df1a9a9a3247b88b36362a38fa21e8542ce440601658fdbbf7b8c4e2"
+            },
+            {
+              "count": 100,
+              "first": 601,
+              "last": 700,
+              "order_sha256": "fb2a8d859e94ad29e2c0124ecaf22e0a20736e6bf7e4fd7fde10ee75a0a7e1ec"
+            },
+            {
+              "count": 100,
+              "first": 701,
+              "last": 800,
+              "order_sha256": "42e8b3a2059a40dd228fa4f3cebed74307f3e3a5bc7f8b4f130b811b173d5d43"
+            }
+          ],
+          "candidates": 800,
+          "full_order_sha256": "6687ab06c0e7008eb5fc03c53f81653d38466ce716bd67ace6c957a961b68e00",
+          "membership_sha256": "f59d255006e15c98917386afc3cf4fe66948e7fdc91cf84eeec5ad97770b2084",
+          "paid_order_sha256": "3ec27b015dc2ba8a914203498374128c91da7b517175444a480a2af864376cef",
+          "paid_reviews": 200
+        }
+      },
+      "reference_panel_sha256": "a487c84ec1f576c1841e9870704ebfb1f1ef191761212cc18c1425b81b0d47e0",
+      "reference_predictions_file_sha256": "30a7edf43a3d482527866603f7929be4fac88771d3b2bdb73a3d2e994bd7d246",
+      "rows": 1521,
+      "source_file_sha256": "09809dd126a3781c4205d06e721752054e51a10b1c98f3495ef17cd723f25ce2"
+    }
+  }
+}
