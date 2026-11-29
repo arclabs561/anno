@@ -44,7 +44,7 @@ use crate::{Entity, EntityCategory, EntityType, Error, Language, Model, Result};
 #[cfg(feature = "candle")]
 use {
     super::encoder_candle::{CandleEncoder, CandleTextEncoder},
-    candle_core::{DType, Device, Module, Tensor, D},
+    candle_core::{DType, Device, Module, Tensor},
     candle_nn::{linear, Linear, VarBuilder},
     std::collections::HashMap,
     tokenizers::Tokenizer,
@@ -281,26 +281,19 @@ impl CandleNER {
             .forward(&hidden)
             .map_err(|e| Error::Parse(format!("classifier forward: {}", e)))?;
 
-        // Argmax to get predictions
-        let predictions = logits
-            .argmax(D::Minus1)
-            .map_err(|e| Error::Parse(format!("argmax: {}", e)))?
-            .flatten_all()
-            .map_err(|e| Error::Parse(format!("flatten: {}", e)))?
-            .to_vec1::<u32>()
-            .map_err(|e| Error::Parse(format!("to_vec: {}", e)))?;
-
-        // Decode BIO to entities using token offsets (like BertNEROnnx)
-        self.decode_with_offsets(text, &predictions, &offsets)
+        let scores = logits
+            .squeeze(0)
+            .and_then(|xs| xs.to_vec2::<f32>())
+            .map_err(|e| Error::Parse(format!("token classification logits: {e}")))?;
+        Self::decode_with_offsets(text, &scores, &offsets, &self.id2label)
     }
 
-    /// Decode BIO predictions using token offsets.
-    /// This properly handles subword tokenization by using the exact character offsets.
+    /// A span retains its opening token's winning probability, as in BERT ONNX.
     fn decode_with_offsets(
-        &self,
         text: &str,
-        predictions: &[u32],
+        scores: &[Vec<f32>],
         offsets: &[(usize, usize)],
+        labels: &[String],
     ) -> Result<Vec<Entity>> {
         let mut entities = Vec::with_capacity(16);
         let mut current_entity: Option<(usize, usize, String, f64)> = None;
@@ -308,18 +301,12 @@ impl CandleNER {
         // Build once so conversion is O(1) per entity.
         let span_converter = crate::offset::SpanConverter::new(text);
 
-        for (token_idx, &pred) in predictions.iter().enumerate() {
-            if token_idx >= offsets.len() {
-                break;
-            }
-
-            let (byte_start, byte_end) = offsets[token_idx];
-
+        for (row, &(byte_start, byte_end)) in scores.iter().zip(offsets) {
             // Skip special tokens (offset 0,0)
             if byte_start == byte_end {
                 // Finalize current entity if any
                 if let Some((start, end, etype, conf)) = current_entity.take() {
-                    if let Some(e) = self.create_entity_from_offsets(
+                    if let Some(e) = Self::create_entity_from_offsets(
                         text,
                         &span_converter,
                         start,
@@ -333,16 +320,13 @@ impl CandleNER {
                 continue;
             }
 
-            let label = self
-                .id2label
-                .get(pred as usize)
-                .map(|s| s.as_str())
-                .unwrap_or("O");
+            let (pred, confidence) = super::inference::winning_class(row);
+            let label = labels.get(pred).map(|s| s.as_str()).unwrap_or("O");
 
             if label == "O" {
                 // Outside label - finalize current entity
                 if let Some((start, end, etype, conf)) = current_entity.take() {
-                    if let Some(e) = self.create_entity_from_offsets(
+                    if let Some(e) = Self::create_entity_from_offsets(
                         text,
                         &span_converter,
                         start,
@@ -356,7 +340,7 @@ impl CandleNER {
             } else if label.starts_with("B-") {
                 // Begin new entity - finalize previous if any
                 if let Some((start, end, etype, conf)) = current_entity.take() {
-                    if let Some(e) = self.create_entity_from_offsets(
+                    if let Some(e) = Self::create_entity_from_offsets(
                         text,
                         &span_converter,
                         start,
@@ -368,7 +352,7 @@ impl CandleNER {
                     }
                 }
                 let entity_type = label.strip_prefix("B-").unwrap_or("MISC");
-                current_entity = Some((byte_start, byte_end, entity_type.to_string(), 0.9));
+                current_entity = Some((byte_start, byte_end, entity_type.to_string(), confidence));
             } else if label.starts_with("I-") {
                 // Inside continuation
                 let entity_type = label.strip_prefix("I-").unwrap_or("MISC");
@@ -380,16 +364,18 @@ impl CandleNER {
                         // Type mismatch - start new entity
                         if let Some((s, e, t, c)) = current_entity.take() {
                             if let Some(ent) =
-                                self.create_entity_from_offsets(text, &span_converter, s, e, &t, c)
+                                Self::create_entity_from_offsets(text, &span_converter, s, e, &t, c)
                             {
                                 entities.push(ent);
                             }
                         }
-                        current_entity = Some((byte_start, byte_end, entity_type.to_string(), 0.9));
+                        current_entity =
+                            Some((byte_start, byte_end, entity_type.to_string(), confidence));
                     }
                 } else {
                     // No current entity - start new one (treat I- as B-)
-                    current_entity = Some((byte_start, byte_end, entity_type.to_string(), 0.9));
+                    current_entity =
+                        Some((byte_start, byte_end, entity_type.to_string(), confidence));
                 }
             }
         }
@@ -397,7 +383,7 @@ impl CandleNER {
         // Flush final entity
         if let Some((start, end, etype, conf)) = current_entity.take() {
             if let Some(e) =
-                self.create_entity_from_offsets(text, &span_converter, start, end, &etype, conf)
+                Self::create_entity_from_offsets(text, &span_converter, start, end, &etype, conf)
             {
                 entities.push(e);
             }
@@ -408,7 +394,6 @@ impl CandleNER {
 
     /// Create an entity from tokenizer byte offsets, converting to character offsets for `Entity`.
     fn create_entity_from_offsets(
-        &self,
         text: &str,
         span_converter: &crate::offset::SpanConverter,
         byte_start: usize,
@@ -585,6 +570,36 @@ mod tests {
                     label
                 );
             }
+        }
+    }
+
+    #[cfg(feature = "candle")]
+    #[test]
+    fn spans_keep_the_opening_bio_tokens_winning_probability() {
+        // The weaker I-PER continues the first span. After O, the unpaired I-PER
+        // starts another span with its own probability. Large shifts of all logits
+        // leave softmax unchanged.
+        let labels = ["O", "B-PER", "I-PER"].map(String::from);
+        let logits = vec![
+            vec![1000., 1002., 1000.],
+            vec![0., 0., 1.],
+            vec![2., 0., 0.],
+            vec![0., 0., 3.],
+        ];
+        let spans = CandleNER::decode_with_offsets(
+            "Ada Li met Jo",
+            &logits,
+            &[(0, 3), (4, 6), (7, 10), (11, 13)],
+            &labels,
+        )
+        .unwrap();
+        assert_eq!(
+            spans.iter().map(|e| e.text.as_str()).collect::<Vec<_>>(),
+            ["Ada Li", "Jo"]
+        );
+        for (entity, margin) in spans.iter().zip([2.0_f64, 3.0]) {
+            let expected = 1.0 / (1.0 + 2.0 * (-margin).exp());
+            assert!((entity.confidence.value() - expected).abs() < 1e-6);
         }
     }
 

@@ -1008,7 +1008,7 @@ impl BertNEROnnx {
                 .iter()
                 .map(|row| {
                     let label_id = match self.aggregation {
-                        BertAggregation::FirstWhitespace => Self::winning_class(row).0,
+                        BertAggregation::FirstWhitespace => super::inference::winning_class(row).0,
                         BertAggregation::Native => row
                             .iter()
                             .enumerate()
@@ -1083,7 +1083,7 @@ impl BertNEROnnx {
                 Error::Parse("tokenizer returned an unknown source word ID".into())
             })?;
             // Ties select the first column, the same argmax convention as PyTorch.
-            slot.get_or_insert_with(|| Self::winning_class(row));
+            slot.get_or_insert_with(|| super::inference::winning_class(row));
         }
         Ok(winners)
     }
@@ -1162,19 +1162,6 @@ impl BertNEROnnx {
             emit(previous);
         }
         entities
-    }
-
-    fn winning_class(row: &[f32]) -> (usize, f64) {
-        let mut id = 0;
-        let mut max = f32::NEG_INFINITY;
-        for (i, &value) in row.iter().enumerate() {
-            if value > max {
-                id = i;
-                max = value;
-            }
-        }
-        let sum: f32 = row.iter().map(|x| (x - max).exp()).sum();
-        (id, if sum > 0.0 { (1.0 / sum) as f64 } else { 0.0 })
     }
 
     /// Decode model output logits to NER entities.

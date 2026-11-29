@@ -18,6 +18,21 @@
 
 pub(crate) mod registry;
 
+/// First winning label and its softmax probability for a token's class logits.
+#[cfg(any(feature = "onnx-local", feature = "candle"))]
+pub(crate) fn winning_class(row: &[f32]) -> (usize, f64) {
+    let mut id = 0;
+    let mut max = f32::NEG_INFINITY;
+    for (i, &value) in row.iter().enumerate() {
+        if value > max {
+            id = i;
+            max = value;
+        }
+    }
+    let sum: f32 = row.iter().map(|x| (x - max).exp()).sum();
+    (id, if sum > 0.0 { (1.0 / sum) as f64 } else { 0.0 })
+}
+
 pub mod encoder;
 pub use encoder::{EncoderOutput, TextEncoder};
 

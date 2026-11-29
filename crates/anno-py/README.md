@@ -102,8 +102,8 @@ In a checkout build, `Extractor()`, `Extractor(backend="auto")` and
 `anno_py.extract(text)` use the Rust learned-model selector. The standard
 wheel uses CPU Candle with an English BERT token classifier (PER, ORG, LOC
 and MISC). Its safetensors file is 433,292,294 bytes and is downloaded
-separately from the wheel. Candle currently reports a fixed entity confidence
-of 0.9. [Verified checkpoint and MIT license](https://huggingface.co/dslim/bert-base-NER/tree/d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc)
+separately from the wheel. Each span's confidence is the opening token’s softmax probability
+for its predicted BIO label. [Verified checkpoint and MIT license](https://huggingface.co/dslim/bert-base-NER/tree/d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc)
 
 An ONNX-enabled build can also open BERT, NuNER and GLiNER ONNX
 checkpoints and acquire the default BERT or GLiNER checkpoint. Set `ANNO_NO_DOWNLOADS=1` to
