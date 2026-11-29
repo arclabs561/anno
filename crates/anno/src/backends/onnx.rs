@@ -608,14 +608,13 @@ impl BertNEROnnx {
     }
 
     /// Resolve a checkpoint tag using the same type and spelling for inference and discovery.
-    fn decode_tag(&self, label: &str) -> (&'static str, EntityType) {
+    fn decode_tag(types: &HashMap<String, EntityType>, label: &str) -> (&'static str, EntityType) {
         let (bio, name) = if let Some(name) = label.strip_prefix("I-") {
             ("I", name)
         } else {
             ("B", label.strip_prefix("B-").unwrap_or(label))
         };
-        let ty = self
-            .label_to_entity_type
+        let ty = types
             .get(label)
             .cloned()
             .unwrap_or_else(|| EntityType::custom(name, EntityCategory::Misc));
@@ -1216,6 +1215,55 @@ impl BertNEROnnx {
             ));
         }
 
+        Ok(Self::decode_native(
+            &self.id_to_label,
+            &self.label_to_entity_type,
+            text,
+            encoding,
+            logits_data,
+            [seq_len, num_labels],
+        ))
+    }
+
+    /// For each piece, find the enclosing run of adjacent alphanumeric
+    /// pieces with the same tokenizer word ID. Some classifiers predict only
+    /// a later piece or disagree about the class within a single word.
+    fn lexical_piece_bounds(text: &str, encoding: &tokenizers::Encoding) -> Vec<(usize, usize)> {
+        let offsets = encoding.get_offsets();
+        let words = encoding.get_word_ids();
+        let lexical = |piece: &str| !piece.is_empty() && piece.chars().all(char::is_alphanumeric);
+        let surface = |(start, end)| text.get(start..end);
+        let mut bounds = offsets.to_vec();
+        let mut first = 0;
+        for next in 1..=offsets.len() {
+            if next < offsets.len()
+                && words
+                    .get(next)
+                    .copied()
+                    .flatten()
+                    .is_some_and(|id| words[next - 1] == Some(id))
+                && offsets[next - 1].1 == offsets[next].0
+                // Byte-level tokenizers may include the leading space in a
+                // word's first piece. A space on the right starts a new run.
+                && surface(offsets[next - 1]).is_some_and(|piece: &str| lexical(piece.trim_start()))
+                && surface(offsets[next]).is_some_and(lexical)
+            {
+                continue;
+            }
+            bounds[first..next].fill((offsets[first].0, offsets[next - 1].1));
+            first = next;
+        }
+        bounds
+    }
+
+    fn decode_native(
+        labels: &HashMap<usize, String>,
+        types: &HashMap<String, EntityType>,
+        text: &str,
+        encoding: &tokenizers::Encoding,
+        logits_data: &[f32],
+        [seq_len, num_labels]: [usize; 2],
+    ) -> Vec<Entity> {
         // Get token offsets for mapping back to character positions
         let offsets = encoding.get_offsets();
 
@@ -1233,60 +1281,38 @@ impl BertNEROnnx {
             logits_data[token_idx * num_labels + label_idx]
         };
 
-        // Helper: finalize an entity from byte offsets, trimming whitespace and
-        // adjusting character offsets to match the trimmed text.
-        let finalize_entity = |start: usize,
-                               end: usize,
+        let bounds = Self::lexical_piece_bounds(text, encoding);
+        let finalize_entity = |first: usize,
+                               last: usize,
                                entity_type: EntityType,
                                conf: f64,
                                entities: &mut Vec<Entity>| {
-            if start >= end || end > text.len() {
-                return;
-            }
+            let (start, end) = (bounds[first].0, bounds[last].1);
             if let Some(slice) = text.get(start..end) {
                 let trimmed = slice.trim();
                 if trimmed.is_empty() {
                     return;
                 }
-                // Adjust byte offsets to account for trimmed whitespace.
-                let leading = slice.len() - slice.trim_start().len();
-                let trailing = slice.len() - slice.trim_end().len();
-                let mut adj_start = start + leading;
-                let mut adj_end = end - trailing;
+                let start =
+                    span_converter.byte_to_char(start + slice.len() - slice.trim_start().len());
+                let end =
+                    span_converter.byte_to_char_ceil(end - (slice.len() - slice.trim_end().len()));
 
-                // Heal word-boundary misalignment from BPE subword
-                // mislabeling: extend to the enclosing word boundary when the
-                // entity starts or ends mid-word.
-                while adj_start > 0
-                    && text
-                        .get(adj_start.saturating_sub(1)..adj_start)
-                        .and_then(|s| s.chars().next())
-                        .is_some_and(|c| c.is_alphanumeric())
+                // Several BIO runs within a word can project to the same
+                // source interval. Keep each proposed type once, in decode
+                // order, with the strongest confidence for that type.
+                if let Some(existing) = entities
+                    .iter_mut()
+                    .rev()
+                    .take_while(|e| e.end() == end)
+                    .find(|e| e.start() == start && e.entity_type == entity_type)
                 {
-                    adj_start -= text[..adj_start]
-                        .chars()
-                        .next_back()
-                        .map_or(1, |c| c.len_utf8());
+                    if conf > existing.confidence.value() {
+                        existing.confidence = conf.into();
+                    }
+                } else {
+                    entities.push(Entity::new(trimmed, entity_type, start, end, conf));
                 }
-                while adj_end < text.len()
-                    && text
-                        .get(adj_end..adj_end + 1)
-                        .and_then(|s| s.chars().next())
-                        .is_some_and(|c| c.is_alphanumeric())
-                {
-                    adj_end += text[adj_end..].chars().next().map_or(1, |c| c.len_utf8());
-                }
-                let healed = text.get(adj_start..adj_end).unwrap_or(trimmed).trim();
-                if healed.is_empty() {
-                    return;
-                }
-                entities.push(Entity::new(
-                    healed.to_string(),
-                    entity_type,
-                    span_converter.byte_to_char(adj_start),
-                    span_converter.byte_to_char_ceil(adj_end),
-                    conf,
-                ));
             }
         };
 
@@ -1297,7 +1323,7 @@ impl BertNEROnnx {
         // Performance: Pre-allocate entities vec with estimated capacity
         // Most texts have 0-20 entities, but we'll start with a reasonable default
         let mut entities = Vec::with_capacity(16);
-        let mut current_entity: Option<(usize, usize, EntityType, f64)> = None; // (start_byte, end_byte, type, confidence)
+        let mut current_entity: Option<(usize, usize, EntityType, f64)> = None; // (first piece, last piece, type, confidence)
 
         for token_idx in 0..seq_len {
             // Skip special tokens (no offset)
@@ -1337,8 +1363,7 @@ impl BertNEROnnx {
                 0.0 // Fallback for edge cases
             };
 
-            let label = self
-                .id_to_label
+            let label = labels
                 .get(&max_idx)
                 .cloned()
                 .unwrap_or_else(|| format!("LABEL_{}", max_idx));
@@ -1359,7 +1384,7 @@ impl BertNEROnnx {
                 && !word_ids_known
                 && current_entity
                     .as_ref()
-                    .map(|(_, prev_end, _, _)| byte_start == *prev_end)
+                    .map(|(_, last, _, _)| byte_start == offsets[*last].1)
                     .unwrap_or(false);
             let is_subword_continuation = current_entity.is_some() && (same_word || byte_adjacent);
 
@@ -1375,12 +1400,13 @@ impl BertNEROnnx {
                 if is_subword_continuation {
                     // Extend: keep the entity open with the new byte_end.
                     if let Some((start, _, etype, conf)) = current_entity.take() {
-                        current_entity = Some((start, byte_end, etype, conf));
+                        current_entity = Some((start, token_idx, etype, conf));
                         last_entity_word_id = cur_word_id;
                     }
                 } else if current_entity
                     .as_ref()
-                    .is_some_and(|(_, prev_end, prev_type, _)| {
+                    .is_some_and(|(_, last, prev_type, _)| {
+                        let prev_end = offsets[*last].1;
                         // Name completion: BERT often tags surnames as O when
                         // they follow a recognized given name.  Absorb adjacent
                         // capitalized words (proper-noun pattern: Uppercase
@@ -1389,11 +1415,11 @@ impl BertNEROnnx {
                         // Also absorb across hyphens (e.g. "Jean-Claude") where
                         // the gap is exactly a '-' character.
                         matches!(prev_type, EntityType::Person)
-                            && byte_start <= *prev_end + 2
+                            && byte_start <= prev_end + 2
                             && {
-                                let gap_is_connector = byte_start == *prev_end + 1
+                                let gap_is_connector = byte_start == prev_end + 1
                                     || text
-                                        .get(*prev_end..byte_start)
+                                        .get(prev_end..byte_start)
                                         .is_some_and(|g| g == " " || g == "-");
                                 gap_is_connector
                             }
@@ -1412,16 +1438,17 @@ impl BertNEROnnx {
                     })
                 {
                     if let Some((start, _, etype, conf)) = current_entity.take() {
-                        current_entity = Some((start, byte_end, etype, conf));
+                        current_entity = Some((start, token_idx, etype, conf));
                         last_entity_word_id = cur_word_id;
                     }
                 } else if current_entity
                     .as_ref()
-                    .is_some_and(|(_, prev_end, prev_type, _)| {
+                    .is_some_and(|(_, last, prev_type, _)| {
+                        let prev_end = offsets[*last].1;
                         // Keep PER entity open across a hyphen token so the
                         // next B-PER token can merge (e.g. "Jean-Claude").
                         matches!(prev_type, EntityType::Person)
-                            && byte_start == *prev_end
+                            && byte_start == prev_end
                             && text.get(byte_start..byte_end).is_some_and(|t| t == "-")
                     })
                 {
@@ -1434,7 +1461,7 @@ impl BertNEROnnx {
                 continue;
             }
 
-            let (bio, entity_type) = self.decode_tag(&label);
+            let (bio, entity_type) = Self::decode_tag(types, &label);
 
             match bio {
                 "B" => {
@@ -1453,7 +1480,7 @@ impl BertNEROnnx {
                     if should_merge {
                         // Extend the current entity instead of starting new
                         if let Some((start, _, prev_type, conf)) = current_entity.take() {
-                            current_entity = Some((start, byte_end, prev_type, conf));
+                            current_entity = Some((start, token_idx, prev_type, conf));
                             last_entity_word_id = cur_word_id;
                         }
                     } else {
@@ -1462,7 +1489,7 @@ impl BertNEROnnx {
                             finalize_entity(start, end, prev_type, conf, &mut entities);
                         }
                         // Start new entity
-                        current_entity = Some((byte_start, byte_end, entity_type, confidence));
+                        current_entity = Some((token_idx, token_idx, entity_type, confidence));
                         last_entity_word_id = cur_word_id;
                     }
                 }
@@ -1470,7 +1497,7 @@ impl BertNEROnnx {
                     // Continue current entity if same type
                     if let Some((start, _end, ref prev_type, conf)) = current_entity {
                         if continues_bio_entity("I", false, Some(prev_type), &entity_type) {
-                            current_entity = Some((start, byte_end, entity_type, conf));
+                            current_entity = Some((start, token_idx, entity_type, conf));
                             last_entity_word_id = cur_word_id;
                         } else {
                             // Different type - finalize and start new
@@ -1478,12 +1505,12 @@ impl BertNEROnnx {
                             let (start, end) = (start, _end);
                             current_entity.take();
                             finalize_entity(start, end, prev_type, conf, &mut entities);
-                            current_entity = Some((byte_start, byte_end, entity_type, confidence));
+                            current_entity = Some((token_idx, token_idx, entity_type, confidence));
                             last_entity_word_id = cur_word_id;
                         }
                     } else {
                         // No current entity, treat I- as B-
-                        current_entity = Some((byte_start, byte_end, entity_type, confidence));
+                        current_entity = Some((token_idx, token_idx, entity_type, confidence));
                         last_entity_word_id = cur_word_id;
                     }
                 }
@@ -1496,7 +1523,7 @@ impl BertNEROnnx {
             finalize_entity(start, end, entity_type, conf, &mut entities);
         }
 
-        Ok(entities)
+        entities
     }
 
     /// Get the model name.
@@ -1517,7 +1544,7 @@ impl crate::Model for BertNEROnnx {
         let mut types = Vec::new();
         for (_, tag) in tags {
             if tag != "O" {
-                let (_, ty) = self.decode_tag(tag);
+                let (_, ty) = Self::decode_tag(&self.label_to_entity_type, tag);
                 if !types.contains(&ty) {
                     types.push(ty);
                 }
@@ -1575,6 +1602,92 @@ mod tests {
     use super::*;
 
     #[test]
+    fn lexical_completion_requires_word_ids_and_contiguous_letters() {
+        let text = "X日A-B Z";
+        let offsets = vec![(0, 1), (1, 4), (4, 5), (5, 6), (6, 7), (8, 9)];
+        for words in [vec![], vec![None; 6], vec![Some(0); 6]] {
+            let known = words.first() == Some(&Some(0));
+            let encoding = tokenizers::Encoding::new(
+                vec![1; 6],
+                vec![0; 6],
+                vec![String::new(); 6],
+                words,
+                offsets.clone(),
+                vec![0; 6],
+                vec![1; 6],
+                vec![],
+                Default::default(),
+            );
+            let mut expected = offsets.clone();
+            if known {
+                expected[..3].fill((0, 5));
+            }
+            assert_eq!(BertNEROnnx::lexical_piece_bounds(text, &encoding), expected);
+        }
+    }
+
+    #[test]
+    fn leading_space_on_a_byte_level_piece_allows_only_rightward_completion() {
+        let text = "X Éva";
+        let encoding = tokenizers::Encoding::new(
+            vec![1; 3],
+            vec![0; 3],
+            vec!["X".into(), "ĠÉ".into(), "va".into()],
+            vec![Some(0); 3],
+            vec![(0, 1), (1, 4), (4, 6)],
+            vec![0; 3],
+            vec![1; 3],
+            vec![],
+            Default::default(),
+        );
+        assert_eq!(
+            BertNEROnnx::lexical_piece_bounds(text, &encoding),
+            vec![(0, 1), (1, 6), (1, 6)]
+        );
+    }
+
+    #[test]
+    fn one_word_emits_each_observed_type_once_at_its_strongest_confidence() {
+        let text = "Vératti";
+        let offsets = vec![(0, 1), (1, 4), (4, 7), (7, 8)];
+        let encoding = tokenizers::Encoding::new(
+            vec![1; 4],
+            vec![0; 4],
+            vec![String::new(); 4],
+            vec![Some(0); 4],
+            offsets,
+            vec![0; 4],
+            vec![1; 4],
+            vec![],
+            Default::default(),
+        );
+        let labels = [(0, "O".into()), (1, "I-ORG".into()), (2, "I-PER".into())]
+            .into_iter()
+            .collect();
+        let logits = [0., 1., 0., 0., 2., 0., 0., 0., 3., 0., 4., 0.];
+        let entities = BertNEROnnx::decode_native(
+            &labels,
+            &BertNEROnnx::build_label_to_entity_type(),
+            text,
+            &encoding,
+            &logits,
+            [4, 3],
+        );
+        assert_eq!(
+            entities
+                .iter()
+                .map(|e| (&*e.text, e.start(), e.end(), &e.entity_type))
+                .collect::<Vec<_>>(),
+            [
+                (text, 0, 7, &EntityType::Organization),
+                (text, 0, 7, &EntityType::Person)
+            ]
+        );
+        let strongest = BertNEROnnx::winning_class(&logits[9..12]).1;
+        assert!((entities[0].confidence.value() - strongest).abs() < 1e-6);
+    }
+
+    #[test]
     fn first_whitespace_uses_bio_classes_and_original_punctuation() {
         let labels = [
             (0, "O"),
@@ -1614,6 +1727,51 @@ mod tests {
     }
 
     proptest::proptest! {
+        #[test]
+        fn conflicting_pieces_keep_one_candidate_per_type_within_the_tokenizer_word(
+            pieces in proptest::collection::vec("[a-zÉЖ界𐐀0-9]{1,4}", 2..15),
+            tags in proptest::collection::vec(0_usize..3, 2..15),
+        ) {
+            // Adjacent words share no whitespace: lexical completion must
+            // honor the distinct word IDs on both sides of the middle word.
+            let middle = pieces.concat();
+            let text = format!("西{middle}z");
+            let mut offsets = vec![(0, "西".len())];
+            let mut end = "西".len();
+            let mut ids = vec![Some(0)];
+            let mut logits = vec![0.0, 0.0, 0.0, 3.0];
+            let mut expected_types = Vec::new();
+            for (i, piece) in pieces.iter().enumerate() {
+                offsets.push((end, end + piece.len()));
+                end += piece.len();
+                ids.push(Some(1));
+                let tag = tags[i % tags.len()];
+                let mut row = [0.0; 4];
+                row[tag] = 3.0;
+                logits.extend(row);
+                if tag != 0 && !expected_types.contains(&tag) {
+                    expected_types.push(tag);
+                }
+            }
+            offsets.push((end, end + 1));
+            ids.push(Some(2));
+            logits.extend([0.0, 0.0, 0.0, 3.0]);
+            let n = ids.len();
+            let encoding = tokenizers::Encoding::new(vec![1; n], vec![0; n],
+                vec![String::new(); n], ids, offsets, vec![0; n], vec![1; n], vec![],
+                Default::default());
+            let names = ["O", "I-ORG", "I-LOC", "B-MISC"];
+            let labels = names.iter().enumerate().map(|(i, name)| (i, (*name).to_owned())).collect();
+            let types = BertNEROnnx::build_label_to_entity_type();
+            let entities = BertNEROnnx::decode_native(&labels, &types, &text, &encoding, &logits, [n, 4]);
+            let actual: Vec<_> = entities.iter().map(|e| (e.start(), e.end(), &*e.text, &e.entity_type)).collect();
+            let mut expected = vec![(0, 1, "西", &types["B-MISC"])];
+            let middle_end = 1 + middle.chars().count();
+            expected.extend(expected_types.iter().map(|&tag| (1, middle_end, middle.as_str(), &types[names[tag]])));
+            expected.push((middle_end, middle_end + 1, "z", &types["B-MISC"]));
+            proptest::prop_assert_eq!(actual, expected);
+        }
+
         #[test]
         fn first_whitespace_roundtrips_unicode_bio_spans(
             runs in proptest::collection::vec(
