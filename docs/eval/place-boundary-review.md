@@ -41,6 +41,8 @@ Set `QUERIES` to the private English replay directory and `NORDIC` to the unpack
 
 Two separately built Anno executables emitted byte-identical prediction files on all 2,414 English queries, including the spans and binary32 confidences for 3,697 emitted entities. A separate implementation reconstructed the BIO gold and recovered the identical paid outcomes on both tests. Restoring the saved publisher files and original prediction streams reproduced the study and chart input byte for byte.
 
+The first hosted restaurant run matched the complete panel. The first ATIS runner finished scoring and reported a discrepancy without identifying the field. On a second runner, the same revision matched every recorded ATIS field apart from the independently built executable’s digest. The cause of the first discrepancy is unknown. The verifier now reports which counts or fingerprints differ on a failed comparison. [Original ATIS comparison](https://github.com/arclabs561/anno/actions/runs/46261226070/job/141341147902) · [Exact ATIS rerun](https://github.com/arclabs561/anno/actions/runs/46261226070/job/141343592035) · [Restaurant comparison](https://github.com/arclabs561/anno/actions/runs/46261226070/job/141341148083)
+
 ```sh
 out=$(mktemp -d)
 run=scripts/qa/place_boundary_review.py
