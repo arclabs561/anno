@@ -2,8 +2,9 @@
 
 Python bindings for [anno](https://github.com/arclabs561/anno).
 
-The default extractor runs offline. Offsets count Unicode code points and
-index Python strings directly.
+Offsets count Unicode code points and index Python strings directly. The
+released PyPI 0.1.0 wheel runs its default extractor offline. A checkout
+wheel built with Maturin uses CPU Candle for neural NER by default.
 
 ## Compare dates in two bulletins
 
@@ -40,14 +41,18 @@ bytes when copying the notices, including line endings.
 
 ## Install from a checkout
 
-From the repository root with `uv` and `maturin` available:
+From the repository root, build the standard CPU extension with `uv` and
+`maturin`. The first extraction can download the English BERT checkpoint.
+To prepare its cache ahead of time, run
+`hf download dslim/bert-base-NER --include config.json model.safetensors vocab.txt`.
+Set `ANNO_NO_DOWNLOADS=1` when running from the prepared cache.
 
 ```sh
 cd crates/anno-py
 uv venv && maturin develop --uv
 ```
 
-To test the installed wheel from a fresh checkout, run the following from the repository root. The wheel and test environment are created outside the source tree.
+To test the standard checkout wheel, which omits ONNX, run the following from the repository root. The wheel and test environment are created outside the source tree.
 
 ```sh
 work=$(mktemp -d)
@@ -69,12 +74,15 @@ ANNO_PY_TEST_MODELS=1 "$work/venv/bin/python" -I -m pytest -q \
 ```python
 import anno_py
 
-ents = anno_py.extract("Contact Jane Doe at jane.doe@example.com.")
+ents = anno_py.extract("Ada Lovelace lived in London.")
 for e in ents:
     print(e.text, e.label, e.start, e.end, e.confidence)
 ```
 
-For repeated calls, reuse an extractor: `ex = anno_py.Extractor()`, then `ex.extract(text)`.
+For repeated calls, reuse an extractor with `ex = anno_py.Extractor()`, then
+call `ex.extract(text)`. With the standard wheel, this reuses the loaded
+`dslim/bert-base-NER` checkpoint. Choose `anno_py.Extractor("offline")`
+for pattern and heuristic extraction.
 
 In a checkout build, a contiguous entity has `e.segments == [(e.start, e.end)]`.
 For a discontinuous entity, `e.start` and `e.end` bound the whole mention,
@@ -90,17 +98,30 @@ when the backend did not record one; it is never inferred from a backend name.
 
 ## Select a model in a checkout build
 
-`Extractor()` and `anno_py.extract()` run the pattern and heuristic stack offline.
-Reuse an `Extractor` to keep a selected checkpoint loaded between documents.
-All selectors return entities with end-exclusive Python string offsets.
+In a checkout build, `Extractor()`, `Extractor(backend="auto")` and
+`anno_py.extract(text)` use the Rust learned-model selector. The standard
+wheel uses CPU Candle with an English BERT token classifier (PER, ORG, LOC
+and MISC). Its safetensors file is 433,292,294 bytes and is downloaded
+separately from the wheel. Each span's confidence is the opening token’s softmax probability
+for its predicted BIO label. [Verified checkpoint and MIT license](https://huggingface.co/dslim/bert-base-NER/tree/d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc)
+
+An ONNX-enabled build can also open BERT, NuNER and GLiNER ONNX
+checkpoints and acquire the default BERT or GLiNER checkpoint. Set `ANNO_NO_DOWNLOADS=1` to
+require a prepared cache. Model loading raises
+`RuntimeError` if no learned checkpoint can be loaded. For dates, email
+addresses and other structured patterns without model files, use
+`anno_py.Extractor(backend="offline")`. Reuse an `Extractor` to keep a
+selected checkpoint loaded between documents. All selectors return entities
+with end-exclusive Python string offsets.
 
 | Backend | Extraction schema | Setup |
 |---|---|---|
 | `crf` | Checkpoint BIO labels and tokenization | Fetches the pinned English WikiANN table on first use and reuses its verified cache offline. Supply a JSON file in `model` or set `ANNO_CRF_MODEL_PATH` to override it. |
 | `bert` | Fixed checkpoint labels | Build with `onnx`. Pass a Hub ID or local ONNX checkpoint directory in `model`, or set `BERT_ONNX_MODEL_PATH` as for CLI `--model bert-onnx`. |
 | `gliner` | Prompted, defaults to person, organization and location | Build with `onnx`. Pass a Hub ID or a prepared GLiNER v1 ONNX directory, or set `GLINER_MODEL_DIR` to the directory. |
+| `gliner-poly` | Prompted GLiNER Bi, with optional labels and threshold | Build with `onnx`. Pass the prepared split or fused export directory as `model`, or select it with `GLINER_POLY_MODEL_PATH`. The exporter defaults to Large v2. [Export instructions](../../docs/BACKENDS.md#selecting-ner-checkpoints) |
 | `otter-cross`, `otter-bi` | Prompted multilingual NER | [Prepare the matching snapshot and worker](../../docs/models/otter.md). Set `OTTER_CROSS_MODEL_DIR` or `OTTER_BI_MODEL_DIR`. |
-| `glinerel-72m` | Prompted English NER | [Install the worker](../../docs/models/glinerel-72m.md). Uses the pinned Hub snapshot or `ANNO_GLINEREL_MODEL_DIR`. |
+| `glinerel-72m` | Prompted multilingual NER | [Install the worker](../../docs/models/glinerel-72m.md). Uses the pinned Hub snapshot or `ANNO_GLINEREL_MODEL_DIR`. |
 | `kniv` | Fixed English BIO labels | [Prepare the checkpoint and worker](../../docs/models/kniv.md). Set `KNIV_MODEL_DIR`. |
 | `adaptner` | Fixed Arabic Wojood labels, including nested spans | Build with `onnx` and [prepare the local export](../../docs/models/adaptner.md). Set `ADAPTNER_MODEL_DIR`. |
 | `gliner2-pii` | Prompted PII extraction, defaults to email and phone | Build with `fastino`. Uses the [pinned Hub export or a local snapshot](../../docs/models/gliner2-pii.md) at `GLINER2_PII_MODEL_DIR`. |
@@ -113,15 +134,41 @@ file even when `ANNO_CRF_MODEL_PATH` points elsewhere. The trainer writes
 this format with `--checkpoint-format anno-crf-v2` and a `--tokenization`
 policy matching the training tokens. [Training script](../../scripts/train_crf_weights.py)
 
-For BERT, GLiNER and the six named specialists, an explicit `model` overrides the
-environment setting. Local directories can be strings or `pathlib.Path`
-objects. A path object always refers to the filesystem, including when the
-directory is missing. BERT uses its default Hub checkpoint when both
-`model` and `BERT_ONNX_MODEL_PATH` are unset. GLiNER uses its default
-Hub ID when both `model` and `GLINER_MODEL_DIR` are unset. For local v1
-uni-encoder exports, place `tokenizer.json` and `gliner_config.json` in
-the root directory alongside `model.onnx` or `model_quantized.onnx`.
-The graph can also reside in an `onnx/` subdirectory.
+An explicit `model` takes precedence over the backend's environment setting.
+A `pathlib.Path` always selects a filesystem path. With `backend="bert"` or
+`backend="gliner"`, a string can also select a Hub ID. With both `model` and the
+corresponding environment variable unset, BERT loads
+`protectai/bert-base-NER-onnx` and GLiNER loads `onnx-community/gliner_small-v2.1`.
+A local GLiNER v1 uni-encoder export has `tokenizer.json` and `gliner_config.json`
+at the root, plus `model.onnx`, `model_quantized.onnx` or `model_int8.onnx` at
+the root or under `onnx/`.
+
+To use the same pinned MasqueNER checkpoint from an ONNX-enabled Python wheel
+and the CLI, run these commands from the repository root. The preparation step
+verifies each downloaded file. Repeating it without `--fetch` verifies the
+existing files offline.
+
+```sh
+python3 scripts/qa/checkpoint_replay/prepare.py masquener --models .generated/models --fetch
+anno models checkpoints masquener
+```
+
+```python
+from pathlib import Path
+import anno_py
+
+model = anno_py.Extractor(backend="bert", model=Path(".generated/models/masquener"))
+text = "À Abidjan, Adjoua Koné a quitté Abidjan pour Bouaké."
+for entity in model.extract(text):
+    print(entity.label, text[entity.start:entity.end])
+```
+
+For a prepared GLiNER Bi export, construct one extractor with your labels
+and reuse it across documents. The split graphs cache the latest ordered
+label embeddings when they fit in the backend's 4 MiB cache. For example,
+`anno_py.Extractor("gliner-poly", model=Path("exports/bi-edge"), labels=["person", "location"])`
+opens that directory and uses its recorded precision.
+[GLiNER Bi export recipes](../../docs/BACKENDS.md#selecting-ner-checkpoints)
 
 Worker-backed selectors start the current Python interpreter. Set `ANNO_OTTER_PYTHON`, `ANNO_GLINEREL_PYTHON`, or `KNIV_PYTHON`
 to use a separate environment with the backend's dependencies. The native
@@ -189,9 +236,8 @@ current Fastino classifier is single-label; it has no threshold argument. If
 Fastino's internal count head produces no classification, `classify` raises
 `RuntimeError`; it does not fabricate or normalize an all-zero score vector.
 `FastinoExtractor` releases the GIL while loading and running the native
-model. The backend is experimental, and this source-build path has only been
-validated on the build host; do not treat it as a standard wheel distribution
-commitment.
+model. Linux CI builds and installs the ONNX/Fastino wheel in a clean environment and
+replays the multilingual PII checkpoint offline. [Native checkpoint workflow](../../.github/workflows/native-checkpoint-replay.yml)
 
 ## Tests
 
@@ -199,10 +245,10 @@ commitment.
 pytest tests/
 ```
 
-CI builds the Fastino extension and tests its conversion and offline error
-contracts without model downloads. The cached-model parity gate is manual:
-with the Fastino extension installed and the pinned assets already cached,
-run from the repository root:
+The native checkpoint workflow tests local BERT, GLiNER v1 and GLiNER2-PII
+through the installed extension. To compare `FastinoExtractor` directly with
+the Rust API on the general-purpose checkpoint, use the following commands
+from the repository root with the pinned assets already cached:
 
 ```sh
 ANNO_NO_DOWNLOADS=1 cargo run -p anno-py --example fastino_reference \

@@ -17,17 +17,16 @@
 //!
 //! ## Quickstart
 //!
-//! ```rust
-//! use anno::{Model, StackedNER};
+//! Use [`auto`] for learned NER. It selects an available model and reports a
+//! loading error if a learned backend cannot start. For pattern and heuristic
+//! layers alongside available ONNX models, construct a [`StackedNER`] with `StackedNER::default()`.
 //!
-//! let m = StackedNER::default();
-//! let ents = m.extract_entities("Lynn Conway worked at IBM and Xerox PARC.", None)?;
+//! ```rust,no_run
+//! let model = anno::auto()?;
+//! let ents = model.extract_entities("Lynn Conway worked at IBM and Xerox PARC.", None)?;
 //! for e in &ents {
 //!     println!("{} [{}] ({},{}) {:.2}", e.text, e.entity_type, e.start(), e.end(), e.confidence);
 //! }
-//! // Lynn Conway [PER] (0,12) 0.95
-//! // IBM [ORG] (27,30) 0.95
-//! // Xerox PARC [ORG] (35,45) 0.95
 //! # Ok::<(), anno::Error>(())
 //! ```
 //!
@@ -715,12 +714,9 @@ pub use backends::CandleNER;
 // Convenience API
 // =============================================================================
 
-/// Extract entities from text using the best available backend.
+/// Extract entities using the learned model selected by [`auto()`].
 ///
-/// This is a one-liner convenience function. For control over which backend
-/// to use, construct a specific model (e.g., [`StackedNER`] or native `GLiNEROnnx`).
-///
-/// ```rust
+/// ```no_run
 /// let entities = anno::extract("Marie Curie won the Nobel Prize.")?;
 /// for e in &entities {
 ///     println!("{} [{}]", e.text, e.entity_type);
@@ -728,26 +724,21 @@ pub use backends::CandleNER;
 /// # Ok::<(), anno::Error>(())
 /// ```
 ///
-/// # Performance
-///
-/// Empty text returns immediately. Each nonempty call constructs a fresh
-/// [`StackedNER`]. For repeated calls, build the
-/// model once (`let m = StackedNER::default();`) and reuse it via
-/// [`Model::extract_entities`] to avoid per-call initialization overhead.
+/// Empty text returns immediately. For repeated calls, load the model once with
+/// [`auto()`] and reuse it via [`Model::extract_entities`].
 pub fn extract(text: &str) -> Result<Vec<Entity>> {
     if text.is_empty() {
         return Ok(Vec::new());
     }
-    let model = StackedNER::default();
-    model.extract_entities(text, None)
+    auto()?.extract_entities(text, None)
 }
 
-/// Extract entities from multiple texts using the best available backend.
+/// Extract entities from multiple texts with one learned model selected by [`auto()`].
 ///
-/// Batch counterpart to [`extract()`]. Each result is independent: a failure
-/// on one text does not prevent others from succeeding.
+/// Results follow input order. If initialization fails, each nonempty input
+/// receives the initialization error. Empty inputs always return an empty result.
 ///
-/// ```rust
+/// ```no_run
 /// let results = anno::extract_batch(&[
 ///     "Marie Curie won the Nobel Prize.",
 ///     "Ada Lovelace wrote the first program.",
@@ -756,24 +747,36 @@ pub fn extract(text: &str) -> Result<Vec<Entity>> {
 /// # Ok::<(), anno::Error>(())
 /// ```
 ///
-/// # Performance
-///
-/// A nonempty batch runs sequentially on one [`StackedNER`] instance.
-/// An empty batch returns immediately without initializing a backend.
 /// For parallel execution, enable the `parallel` feature and use
 /// `Model::par_extract_batch` on a shared model instance.
 pub fn extract_batch(texts: &[&str]) -> Vec<Result<Vec<Entity>>> {
-    extract_batch_with_factory(texts, StackedNER::default)
+    extract_batch_with_factory(texts, auto)
 }
 
 fn extract_batch_with_factory(
     texts: &[&str],
-    make_model: impl FnOnce() -> StackedNER,
+    make_model: impl FnOnce() -> Result<Box<dyn Model>>,
 ) -> Vec<Result<Vec<Entity>>> {
-    if texts.is_empty() {
-        return Vec::new();
+    if texts.iter().all(|text| text.is_empty()) {
+        return texts.iter().map(|_| Ok(Vec::new())).collect();
     }
-    make_model().extract_batch(texts, None)
+    let model = make_model();
+    texts
+        .iter()
+        .map(|text| {
+            if text.is_empty() {
+                return Ok(Vec::new());
+            }
+            match &model {
+                Ok(model) => model.extract_entities(text, None),
+                Err(Error::FeatureNotAvailable(message)) => {
+                    Err(Error::FeatureNotAvailable(message.clone()))
+                }
+                Err(Error::ModelInit(message)) => Err(Error::ModelInit(message.clone())),
+                Err(error) => Err(Error::ModelInit(error.to_string())),
+            }
+        })
+        .collect()
 }
 
 pub use annotated::{
@@ -838,8 +841,10 @@ pub mod models {
     /// numind; see [`NUNER`] for the ONNX-converted variant anno's runtime
     /// loader actually uses.
     pub const NUNER_ZERO: &str = "numind/NuNER_Zero";
-    /// GLiNER Poly-Encoder ONNX model (HuggingFace).
-    pub const GLINER_POLY: &str = "knowledgator/gliner-bi-large-v1.0";
+    /// Default source for the opt-in GLiNER Poly ONNX exporter and backend.
+    pub const GLINER_POLY: &str = GLINER_BI_LARGE;
+    /// Previous Large source, supported for existing prepared exports.
+    pub const GLINER_BI_LARGE_V1: &str = "knowledgator/gliner-bi-large-v1.0";
     /// W2NER ONNX model (HuggingFace).
     pub const W2NER: &str = "ljynlp/w2ner-bert-base";
     /// B2NER model (COLING 2025, trained on 54 unified NER datasets).
@@ -854,10 +859,7 @@ pub mod models {
     pub const GLINER_PII: &str = "knowledgator/gliner-pii-edge-v1.0";
     /// GLiNER-RelEx checkpoint. Anno runs its locally exported entity head for NER.
     pub const GLINER_RELEX: &str = "knowledgator/gliner-relex-large-v1.0";
-    /// GLiNER bi-encoder base model (HuggingFace, Feb 2026).
-    ///
-    /// Bi-encoder architecture pre-computes label embeddings, giving ~130x
-    /// speedup at high label counts compared to cross-encoder GLiNER.
+    /// GLiNER Bi Base v2 source for a prepared ONNX export.
     pub const GLINER_BI_BASE: &str = "knowledgator/gliner-bi-base-v2.0";
     /// GLiNER bi-encoder large model (HuggingFace, Feb 2026).
     pub const GLINER_BI_LARGE: &str = "knowledgator/gliner-bi-large-v2.0";
@@ -885,40 +887,73 @@ pub const DEFAULT_GLINER_POLY_MODEL: &str = models::GLINER_POLY;
 #[doc(hidden)]
 pub const DEFAULT_W2NER_MODEL: &str = models::W2NER;
 
-/// Automatically select the best available NER backend.
+/// Load a learned model for general named entity recognition.
+///
+/// With ONNX support, the first choice among cached default checkpoints is BERT,
+/// followed by NuNER and GLiNER. Native builds with `candle` also try cached Candle
+/// BERT before acquiring any weights. Uncached defaults are tried in order of
+/// ONNX BERT, GLiNER, then Candle BERT under the current download policy.
+/// Each checkpoint is attempted at most once.
+///
+/// Returns [`Error::FeatureNotAvailable`] if this build lacks a supported neural
+/// backend, or [`Error::ModelInit`] with the checkpoint errors if all attempts fail.
+/// To select rule-based layers explicitly, construct a [`StackedNER`].
 pub fn auto() -> Result<Box<dyn Model>> {
-    #[cfg(feature = "onnx-local")]
+    #[cfg(any(
+        feature = "onnx-local",
+        all(feature = "candle", not(target_arch = "wasm32"))
+    ))]
     {
-        match GLiNEROnnx::new(DEFAULT_GLINER_MODEL) {
-            Ok(model) => return Ok(Box::new(model)),
-            Err(error) => log::warn!(
-                "could not load default GLiNER model {}; trying default BERT model {}: {}",
-                DEFAULT_GLINER_MODEL,
-                DEFAULT_BERT_ONNX_MODEL,
-                error
+        let mut failures = Vec::new();
+        type Loader = fn(&str) -> Result<Box<dyn Model>>;
+        let candidates: &[(&str, bool, Loader)] = &[
+            #[cfg(feature = "onnx-local")]
+            (
+                models::BERT_ONNX,
+                BertNEROnnx::cached_assets_available(models::BERT_ONNX),
+                |id| Ok(Box::new(BertNEROnnx::new(id)?)),
             ),
-        }
-        match BertNEROnnx::new(DEFAULT_BERT_ONNX_MODEL) {
-            Ok(model) => return Ok(Box::new(model)),
-            Err(error) => log::warn!(
-                "could not load default BERT model {}; trying the default backend stack: {}",
-                DEFAULT_BERT_ONNX_MODEL,
-                error
+            #[cfg(feature = "onnx-local")]
+            (
+                models::NUNER,
+                NuNER::cached_assets_available(models::NUNER),
+                |id| Ok(Box::new(NuNER::from_pretrained(id)?)),
             ),
+            #[cfg(feature = "onnx-local")]
+            (
+                models::GLINER,
+                GLiNEROnnx::cached_assets_available(models::GLINER),
+                |id| Ok(Box::new(GLiNEROnnx::new(id)?)),
+            ),
+            #[cfg(all(feature = "candle", not(target_arch = "wasm32")))]
+            (
+                models::CANDLE,
+                CandleNER::cached_assets_available(models::CANDLE),
+                |id| Ok(Box::new(CandleNER::from_pretrained(id)?)),
+            ),
+        ];
+        let cached = candidates.iter().filter(|(_, cached, _)| *cached);
+        let uncached = candidates
+            .iter()
+            .filter(|(id, cached, _)| !cached && *id != models::NUNER);
+        for &(id, _, load) in cached.chain(uncached) {
+            match load(id) {
+                Ok(model) => return Ok(model),
+                Err(error) => {
+                    log::warn!("could not load {id}: {error}");
+                    failures.push(format!("{id}: {error}"));
+                }
+            }
         }
+        Err(Error::ModelInit(format!(
+            "Could not load a default learned NER model. Populate the Hugging Face cache (HF_HUB_CACHE) with a checkpoint, or enable Hub downloads with the `hub-downloads` feature and unset ANNO_NO_DOWNLOADS. Attempts: {}",
+            failures.join(" | ")
+        )))
     }
-    #[cfg(all(feature = "candle", not(target_arch = "wasm32")))]
-    {
-        match CandleNER::from_pretrained(DEFAULT_CANDLE_MODEL) {
-            Ok(model) => return Ok(Box::new(model)),
-            Err(error) => log::warn!(
-                "could not load default Candle model {}; trying the default backend stack: {}",
-                DEFAULT_CANDLE_MODEL,
-                error
-            ),
-        }
-    }
-    Ok(Box::new(StackedNER::default()))
+    #[cfg(not(any(feature = "onnx-local", all(feature = "candle", not(target_arch = "wasm32")))))]
+    Err(Error::FeatureNotAvailable(
+        "Automatic NER needs a learned backend. Enable the `onnx` feature for Hub downloads, `onnx-local` for cached checkpoints, or `candle` on native targets.".into()
+    ))
 }
 
 /// List backends and whether their required features are compiled into this build.
@@ -1183,12 +1218,6 @@ mod convenience_tests {
     use super::*;
 
     #[test]
-    fn extract_finds_entities() {
-        let ents = extract("Marie Curie won the Nobel Prize.").unwrap();
-        assert!(!ents.is_empty(), "extract() should find entities");
-    }
-
-    #[test]
     fn extract_empty_text() {
         let ents = extract("").unwrap();
         assert!(ents.is_empty());
@@ -1215,24 +1244,25 @@ mod batch_tests {
     }
 
     #[test]
-    fn extract_batch_single_text() {
-        let results = extract_batch(&["Marie Curie won the Nobel Prize."]);
-        assert_eq!(results.len(), 1);
-        assert!(results[0].is_ok());
-        assert!(!results[0].as_ref().unwrap().is_empty());
+    fn empty_texts_skip_model_initialization() {
+        let results =
+            extract_batch_with_factory(&["", ""], || panic!("initialized an empty batch"));
+        assert_eq!(results.len(), 2);
+        assert!(results.into_iter().all(|r| r.unwrap().is_empty()));
     }
 
     #[test]
-    fn extract_batch_multiple_texts() {
-        let results = extract_batch(&[
-            "Marie Curie won the Nobel Prize.",
-            "Ada Lovelace wrote the first program.",
-            "No entities here in this plain sentence.",
-        ]);
+    fn extract_batch_reports_load_errors_for_nonempty_inputs() {
+        let results = extract_batch_with_factory(&["first", "", "third"], || {
+            Err(Error::ModelInit("missing weights".into()))
+        });
         assert_eq!(results.len(), 3);
-        for r in &results {
-            assert!(r.is_ok());
+        for index in [0, 2] {
+            assert!(
+                matches!(&results[index], Err(Error::ModelInit(message)) if message == "missing weights")
+            );
         }
+        assert!(results[1].as_ref().unwrap().is_empty());
     }
 
     #[test]

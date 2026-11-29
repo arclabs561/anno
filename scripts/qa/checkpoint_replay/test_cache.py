@@ -1,15 +1,31 @@
 import hashlib
 import io
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from run import verify_assets
+from prepare import assets
+from run import HERE, verify_assets
 
 
 class CheckpointCache(unittest.TestCase):
+    def test_catalog_selects_the_requested_snapshot_and_backend(self):
+        manifest = json.loads((HERE / "models.json").read_text())
+        catalog_path = HERE.parents[2] / "crates/anno-cli/src/cli/commands/checkpoints/extraction.json"
+        catalog = {entry["id"]: entry for entry in json.loads(catalog_path.read_text())}
+        group = assets("native", manifest)
+        for name, spec in manifest.items():
+            with self.subTest(model=name):
+                self.assertEqual(assets(name, manifest), {name: group[name]})
+                entry = catalog[name]
+                self.assertEqual(entry["source"], f"https://huggingface.co/{spec['repo']}/tree/{spec['revision']}")
+                self.assertIn(f"{spec['env']}=.generated/models/{name} ", entry["command"])
+                self.assertIn(f"--model {spec['backend']}", entry["command"])
+                self.assertIn(f"{entry['preparation']} {name} --models .generated/models --fetch", entry["notes"])
+
     def test_cold_retry_warm_offline_and_corruption(self):
         payload = b"checkpoint"
         filename = "fp32_v2/encoder.onnx"

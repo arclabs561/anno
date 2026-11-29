@@ -1,7 +1,9 @@
 # Extraction workflows
 
-This page separates a deterministic local check from an evaluation that can
-support a deployment decision.
+The local examples select `--model pattern` for reproducible rule-based spans.
+For ordinary `anno extract` and `anno batch`, omitting the model selector uses
+trained NER unless a profile specifies another backend. Inspect the choice on
+your installation with `anno models explain extract --json`. [Selection by task](BACKENDS.md#defaults-by-task)
 
 ## Saving and converting annotations
 

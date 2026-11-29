@@ -44,7 +44,7 @@ use crate::{Entity, EntityCategory, EntityType, Error, Language, Model, Result};
 #[cfg(feature = "candle")]
 use {
     super::encoder_candle::{CandleEncoder, CandleTextEncoder},
-    candle_core::{DType, Device, Module, Tensor, D},
+    candle_core::{DType, Device, Module, Tensor},
     candle_nn::{linear, Linear, VarBuilder},
     std::collections::HashMap,
     tokenizers::Tokenizer,
@@ -82,6 +82,18 @@ impl CandleNER {
     const CONFIG_FILES: &[&str] = &["config.json"];
     const TOKENIZER_FILES: &[&str] = &["tokenizer.json", "vocab.txt"];
     const NATIVE_WEIGHTS: &[&str] = &["model.safetensors"];
+
+    /// Whether the active Hub snapshot contains the config, tokenizer and weights.
+    pub fn cached_assets_available(model: &str) -> bool {
+        use crate::backends::hf_loader;
+        let repo = hf_loader::model_cache_dir(&hf_loader::hub_cache_dir(), model);
+        hf_loader::cached_candle_files(
+            &repo,
+            Self::CONFIG_FILES,
+            Self::TOKENIZER_FILES,
+            Self::NATIVE_WEIGHTS,
+        )
+    }
 
     /// Check prerequisites for this Hub constructor without reading weights.
     pub fn hub_assets_available(model: &str) -> bool {
@@ -256,7 +268,7 @@ impl CandleNER {
         }
 
         // Get encoder output with token offsets
-        let (embeddings, seq_len, offsets) = self.encoder.encode_with_offsets(text)?;
+        let (embeddings, seq_len, encoding) = self.encoder.encode_with_tokenization(text)?;
 
         // Reshape to [1, seq_len, hidden]
         let hidden_dim = self.encoder.hidden_dim();
@@ -269,157 +281,73 @@ impl CandleNER {
             .forward(&hidden)
             .map_err(|e| Error::Parse(format!("classifier forward: {}", e)))?;
 
-        // Argmax to get predictions
-        let predictions = logits
-            .argmax(D::Minus1)
-            .map_err(|e| Error::Parse(format!("argmax: {}", e)))?
-            .flatten_all()
-            .map_err(|e| Error::Parse(format!("flatten: {}", e)))?
-            .to_vec1::<u32>()
-            .map_err(|e| Error::Parse(format!("to_vec: {}", e)))?;
-
-        // Decode BIO to entities using token offsets (like BertNEROnnx)
-        self.decode_with_offsets(text, &predictions, &offsets)
+        let scores = logits
+            .squeeze(0)
+            .and_then(|xs| xs.to_vec2::<f32>())
+            .map_err(|e| Error::Parse(format!("token classification logits: {e}")))?;
+        Self::decode_with_offsets(
+            text,
+            &scores,
+            &encoding.get_offsets()[..seq_len],
+            encoding.get_word_ids(),
+            &self.id2label,
+        )
     }
 
-    /// Decode BIO predictions using token offsets.
-    /// This properly handles subword tokenization by using the exact character offsets.
+    /// A span retains its opening token's winning probability, as in BERT ONNX.
     fn decode_with_offsets(
-        &self,
         text: &str,
-        predictions: &[u32],
+        scores: &[Vec<f32>],
         offsets: &[(usize, usize)],
+        word_ids: &[Option<u32>],
+        labels: &[String],
     ) -> Result<Vec<Entity>> {
         let mut entities = Vec::with_capacity(16);
-        let mut current_entity: Option<(usize, usize, String, f64)> = None;
-        // `tokenizers::Encoding::get_offsets()` are byte offsets. `Entity` expects char offsets.
-        // Build once so conversion is O(1) per entity.
-        let span_converter = crate::offset::SpanConverter::new(text);
-
-        for (token_idx, &pred) in predictions.iter().enumerate() {
-            if token_idx >= offsets.len() {
-                break;
-            }
-
-            let (byte_start, byte_end) = offsets[token_idx];
-
-            // Skip special tokens (offset 0,0)
-            if byte_start == byte_end {
-                // Finalize current entity if any
-                if let Some((start, end, etype, conf)) = current_entity.take() {
-                    if let Some(e) = self.create_entity_from_offsets(
-                        text,
-                        &span_converter,
-                        start,
-                        end,
-                        &etype,
-                        conf,
-                    ) {
-                        entities.push(e);
-                    }
+        let bounds = super::inference::lexical_piece_bounds(text, offsets, word_ids);
+        let converter = crate::offset::SpanConverter::new(text);
+        let mut current: Option<(usize, usize, &str, f64)> = None;
+        let mut finish = |(start, end, label, confidence)| {
+            super::inference::push_lexical_entity(
+                &mut entities,
+                text,
+                &converter,
+                (start, end),
+                Self::entity_type(label),
+                confidence,
+            );
+        };
+        for (row, (start, end)) in scores.iter().zip(bounds) {
+            let (index, confidence) = super::inference::winning_class(row);
+            let label = labels.get(index).map(String::as_str).unwrap_or("O");
+            if start == end || label == "O" {
+                if let Some(previous) = current.take() {
+                    finish(previous);
                 }
                 continue;
             }
-
-            let label = self
-                .id2label
-                .get(pred as usize)
-                .map(|s| s.as_str())
-                .unwrap_or("O");
-
-            if label == "O" {
-                // Outside label - finalize current entity
-                if let Some((start, end, etype, conf)) = current_entity.take() {
-                    if let Some(e) = self.create_entity_from_offsets(
-                        text,
-                        &span_converter,
-                        start,
-                        end,
-                        &etype,
-                        conf,
-                    ) {
-                        entities.push(e);
-                    }
-                }
-            } else if label.starts_with("B-") {
-                // Begin new entity - finalize previous if any
-                if let Some((start, end, etype, conf)) = current_entity.take() {
-                    if let Some(e) = self.create_entity_from_offsets(
-                        text,
-                        &span_converter,
-                        start,
-                        end,
-                        &etype,
-                        conf,
-                    ) {
-                        entities.push(e);
-                    }
-                }
-                let entity_type = label.strip_prefix("B-").unwrap_or("MISC");
-                current_entity = Some((byte_start, byte_end, entity_type.to_string(), 0.9));
-            } else if label.starts_with("I-") {
-                // Inside continuation
-                let entity_type = label.strip_prefix("I-").unwrap_or("MISC");
-                if let Some((start, _, ref etype, conf)) = current_entity {
-                    if entity_type == etype {
-                        // Continue entity
-                        current_entity = Some((start, byte_end, etype.clone(), conf));
-                    } else {
-                        // Type mismatch - start new entity
-                        if let Some((s, e, t, c)) = current_entity.take() {
-                            if let Some(ent) =
-                                self.create_entity_from_offsets(text, &span_converter, s, e, &t, c)
-                            {
-                                entities.push(ent);
-                            }
+            if let Some((tag @ ("B" | "I"), kind)) = label.split_once('-') {
+                if tag == "I" {
+                    if let Some((_, last, previous_kind, _)) = &mut current {
+                        if *previous_kind == kind {
+                            *last = end;
+                            continue;
                         }
-                        current_entity = Some((byte_start, byte_end, entity_type.to_string(), 0.9));
                     }
-                } else {
-                    // No current entity - start new one (treat I- as B-)
-                    current_entity = Some((byte_start, byte_end, entity_type.to_string(), 0.9));
                 }
+                if let Some(previous) = current.take() {
+                    finish(previous);
+                }
+                current = Some((start, end, kind, confidence));
             }
         }
-
-        // Flush final entity
-        if let Some((start, end, etype, conf)) = current_entity.take() {
-            if let Some(e) =
-                self.create_entity_from_offsets(text, &span_converter, start, end, &etype, conf)
-            {
-                entities.push(e);
-            }
+        if let Some(previous) = current {
+            finish(previous);
         }
-
         Ok(entities)
     }
 
-    /// Create an entity from tokenizer byte offsets, converting to character offsets for `Entity`.
-    fn create_entity_from_offsets(
-        &self,
-        text: &str,
-        span_converter: &crate::offset::SpanConverter,
-        byte_start: usize,
-        byte_end: usize,
-        entity_type: &str,
-        confidence: f64,
-    ) -> Option<Entity> {
-        if byte_start >= byte_end || byte_end > text.len() {
-            return None;
-        }
-
-        // Extract text using byte offsets (tokenizers use byte indices in Rust).
-        let entity_text = text.get(byte_start..byte_end)?;
-
-        // Skip empty or whitespace-only entities
-        if entity_text.trim().is_empty() {
-            return None;
-        }
-
-        let char_start = span_converter.byte_to_char(byte_start);
-        let char_end = span_converter.byte_to_char(byte_end);
-
-        let etype = match entity_type.to_uppercase().as_str() {
+    fn entity_type(entity_type: &str) -> EntityType {
+        match entity_type.to_uppercase().as_str() {
             "PER" | "PERSON" => EntityType::Person,
             "ORG" | "ORGANIZATION" => EntityType::Organization,
             "LOC" | "LOCATION" | "GPE" => EntityType::Location,
@@ -429,15 +357,7 @@ impl CandleNER {
             "PERCENT" => EntityType::Percent,
             "MISC" => EntityType::custom("MISC", EntityCategory::Misc),
             other => EntityType::custom(other, EntityCategory::Misc),
-        };
-
-        Some(Entity::new(
-            entity_text.trim().to_string(),
-            etype,
-            char_start,
-            char_end,
-            confidence,
-        ))
+        }
     }
 
     /// Get model name.
@@ -574,6 +494,64 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[cfg(feature = "candle")]
+    #[test]
+    fn spans_keep_the_opening_bio_tokens_winning_probability() {
+        // The weaker I-PER continues the first span. After O, the unpaired I-PER
+        // starts another span with its own probability. Large shifts of all logits
+        // leave softmax unchanged.
+        let labels = ["O", "B-PER", "I-PER"].map(String::from);
+        let logits = vec![
+            vec![1000., 1002., 1000.],
+            vec![0., 0., 1.],
+            vec![2., 0., 0.],
+            vec![0., 0., 3.],
+        ];
+        let spans = CandleNER::decode_with_offsets(
+            "Ada Li met Jo",
+            &logits,
+            &[(0, 3), (4, 6), (7, 10), (11, 13)],
+            &[],
+            &labels,
+        )
+        .unwrap();
+        assert_eq!(
+            spans.iter().map(|e| e.text.as_str()).collect::<Vec<_>>(),
+            ["Ada Li", "Jo"]
+        );
+        for (entity, margin) in spans.iter().zip([2.0_f64, 3.0]) {
+            let expected = 1.0 / (1.0 + 2.0 * (-margin).exp());
+            assert!((entity.confidence.value() - expected).abs() < 1e-6);
+        }
+    }
+
+    #[cfg(feature = "candle")]
+    #[test]
+    fn partial_wordpiece_predictions_reopen_the_complete_typed_word() {
+        let labels = ["O", "B-PER", "I-PER"].map(String::from);
+        let text = "🧪 Marie Curie-X";
+        let spans = CandleNER::decode_with_offsets(
+            text,
+            &[
+                vec![0., 3., 0.], // Marie
+                vec![0., 0., 3.], // C
+                vec![0., 0., 2.], // ##uri
+                vec![3., 0., 0.], // ##e
+                vec![3., 0., 0.], // punctuation and next word are outside
+                vec![3., 0., 0.],
+            ],
+            &[(5, 10), (11, 12), (12, 15), (15, 16), (16, 17), (17, 18)],
+            &[Some(1), Some(2), Some(2), Some(2), Some(2), Some(3)],
+            &labels,
+        )
+        .unwrap();
+        assert_eq!(spans.len(), 1);
+        assert_eq!(
+            (spans[0].text.as_str(), spans[0].start(), spans[0].end()),
+            ("Marie Curie", 2, 13)
+        );
     }
 
     #[cfg(feature = "candle")]

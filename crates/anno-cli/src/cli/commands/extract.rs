@@ -183,10 +183,28 @@ fn load_extract_model<T>(
             }
         }
     }
-    if custom_schema {
-        failures.push("Custom entity labels require a zero-shot model. Prepare an Otter or GLiNEREL checkpoint using 'anno models checkpoints', or enable ONNX and cache GLiNER with 'anno models download gliner' before running offline.".into());
-    }
+    let setup = if relations {
+        "Automatic relation extraction requires a prepared joint model. See 'anno models checkpoints glinerel-72m' or 'anno models checkpoints gliner-relex'.".into()
+    } else if custom_schema {
+        "Custom entity labels require a zero-shot model. Prepare an Otter or GLiNER checkpoint using 'anno models checkpoints', or cache GLiNER with 'anno models download gliner' in an ONNX-enabled build.".into()
+    } else {
+        format!("Automatic entity extraction requires a trained neural model. {} For rule-based extraction, explicitly pass '--model heuristic'.", super::model_routing::general_model_setup())
+    };
+    failures.push(setup);
     Err(failures.join("\n"))
+}
+
+/// Select and initialize the ordinary, unprompted extraction backend once per workflow.
+pub(super) fn load_general_model(
+    model: ModelBackend,
+) -> Result<(ModelBackend, Box<dyn anno::Model>), String> {
+    load_extract_model(
+        super::model_routing::specific_backend(Some(model)),
+        false,
+        false,
+        |candidate| super::model_routing::preflight(candidate, false, false).eligible,
+        ModelBackend::create_model,
+    )
 }
 
 /// Execute the extract command.
@@ -409,8 +427,9 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
 
     // If relations are requested and the backend supports `RelationExtractor`, prefer the joint
     // path so entity/relation indices remain consistent.
+    let requested = super::model_routing::specific_backend(args.model);
     let (model, backend) = load_extract_model(
-        args.model,
+        requested,
         extract_types
             .as_ref()
             .is_some_and(|labels| !labels.is_empty()),
@@ -422,7 +441,7 @@ pub fn run(args: ExtractArgs) -> Result<(), CliError> {
     let mut ran_joint = false;
     let mut relation_provenance = None;
     let (mut entities, mut relation_triples) = if args.extract_relations {
-        let entity_schema: Vec<&str> = match (&extract_types, args.model, model) {
+        let entity_schema: Vec<&str> = match (&extract_types, requested, model) {
             (None, None, ModelBackend::Glinerel72m) => backend
                 .as_zero_shot()
                 .map(|ner| ner.default_types().to_vec())
@@ -1409,18 +1428,25 @@ mod tests {
         )
         .unwrap();
         assert_eq!(model.1, "pattern");
-        let (_, model) = load_extract_model(
-            None,
-            false,
-            true,
-            |b| matches!(b, ModelBackend::Stacked),
-            |backend| Ok(backend.name()),
-        )
-        .unwrap();
-        assert_eq!(model, "stacked");
-        assert!(load_extract_model(None, true, true, |_| false, |_| Ok(()))
-            .unwrap_err()
-            .contains("Custom entity labels require a zero-shot model"));
+        for (custom, relations, message) in [
+            (false, false, "requires a trained neural model"),
+            (
+                true,
+                false,
+                "Custom entity labels require a zero-shot model",
+            ),
+            (true, true, "requires a prepared joint model"),
+        ] {
+            let error = load_extract_model(
+                None,
+                custom,
+                relations,
+                |b| matches!(b, ModelBackend::Stacked),
+                |_| Ok(()),
+            )
+            .unwrap_err();
+            assert!(error.contains(message), "{error}");
+        }
     }
 
     #[test]
@@ -1454,10 +1480,7 @@ mod tests {
                     .1,
                 "gliner25"
             );
-            assert_eq!(
-                load_extract_model(None, true, true, ready, load).unwrap().1,
-                "gliner"
-            );
+            assert!(load_extract_model(None, true, true, ready, load).is_err());
         }
         let mut attempts = Vec::new();
         let (_, result) = load_extract_model(
@@ -1476,7 +1499,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(result, "otter-bi");
-        assert_eq!(attempts, ["otter-cross", "glinerel-72m", "otter-bi"]);
+        assert_eq!(attempts, ["otter-cross", "otter-bi"]);
         #[cfg(feature = "onnx-local")]
         {
             assert_eq!(

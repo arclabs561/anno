@@ -24,7 +24,8 @@ For clients that load a local Agent Plugins package, select the checkout’s `.a
 
 | Task | Guide |
 |---|---|
-| Select a model, feature flags and runtime | [Backends](BACKENDS.md) |
+| Run English BERT on CPU from the checkout’s Python wheel | [Install the Python bindings and extract names](../README.md#compare-two-notices-in-python) · [Python setup and selectors](../crates/anno-py/README.md) |
+| Find the default on this machine or choose a checkpoint | `anno models explain extract` · `anno models checkpoints` · [Defaults and preparation](BACKENDS.md#defaults-by-task) |
 | Reuse a model across documents and interpret a measured extraction profile | [Extraction workflows](EXTRACTION_WORKFLOWS.md) |
 | Check why an HTML highlight is missing for a nested mention | [Review overlapping highlights](EXTRACTION_WORKFLOWS.md#review-overlapping-highlights) |
 | Work with entities, signals, tracks and identities | [Architecture](ARCHITECTURE.md) · [Public contract](CONTRACT.md) |
@@ -52,7 +53,7 @@ Run `just regenerate-datasets` to produce the dataset registry in the generated 
 ## Build, operate and release
 
 - [Build instructions and local checks](BUILDING.md)
-- [Dataset cache in CI](S3_CACHE_CI.md)
+- [Dataset cache in CI](S3_CACHE_CI.md) · [Pinned neural weights and native replay](../scripts/qa/checkpoint_replay/README.md) · [GLiNER Bi cache verification](../scripts/qa/gliner_bi_large/README.md)
 - [Publishing and validation](PUBLISH_STATUS.md) · [Git tags and releases](TAGS.md)
 
 ## Understand a design decision

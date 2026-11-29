@@ -23,18 +23,19 @@ impl GLiNERPoly {
     /// Is a self-contained bi-encoder export ready for offline sampling?
     #[must_use]
     pub fn local_export_available() -> bool {
-        Self::prepared_export_dir(crate::models::GLINER_POLY).is_some()
+        if let Some(path) = std::env::var_os("GLINER_POLY_MODEL_PATH").filter(|p| !p.is_empty()) {
+            return Export::ready(path.as_ref());
+        }
+        Self::prepared_export_dir(crate::models::GLINER_POLY, false).is_some()
     }
 
-    fn prepared_export_dir(model_name: &str) -> Option<std::path::PathBuf> {
-        if let Some(path) = std::env::var_os("GLINER_POLY_MODEL_PATH").filter(|p| !p.is_empty()) {
-            let dir = std::path::PathBuf::from(path);
-            return Export::ready(&dir).then_some(dir);
-        }
-        super::local_model_cache_candidates()
-            .into_iter()
-            .find(|dir| Export::ready(dir))
-            .or_else(|| Export::hub_dir(&crate::backends::hf_loader::hub_cache_dir(), model_name))
+    fn prepared_export_dir(model: &str, legacy: bool) -> Option<std::path::PathBuf> {
+        Export::discover(
+            model,
+            &super::local_model_cache_candidates(),
+            &crate::backends::hf_loader::hub_cache_dir(),
+            legacy,
+        )
     }
 
     fn uses_label_encoder(session: &ort::session::Session) -> Result<bool> {
@@ -52,45 +53,10 @@ impl GLiNERPoly {
 
     /// Create a new poly-encoder GLiNER model.
     ///
-    /// Checks the local anno cache (`~/.cache/anno/models/gliner-poly/`) first.
-    /// The default checkpoint needs an ONNX export. Custom Hub models may supply ONNX directly.
-    ///
-    /// # Arguments
-    ///
-    /// * `model_name` - HuggingFace model ID
-    ///   (e.g., `"knowledgator/gliner-bi-large-v1.0"`)
+    /// An explicit `GLINER_POLY_MODEL_PATH` selects its export. The default also
+    /// checks Anno's shared export directory and existing Large v1 Hub caches.
+    /// A named Hub ID can use its own export or a matching shared installation.
     pub fn new(model_name: &str) -> Result<Self> {
-        if let Some(path) = std::env::var_os("GLINER_POLY_MODEL_PATH").filter(|p| !p.is_empty()) {
-            return Self::from_dir(path.as_ref());
-        }
-        if let Some(dir) = Self::prepared_export_dir(model_name) {
-            return Self::from_dir(&dir);
-        }
-        // Explicit callers may also load older exports with a separately cached tokenizer.
-        for dir in &super::local_model_cache_candidates() {
-            if dir.join("model.onnx").exists() && dir.join("tokenizer.json").exists() {
-                log::info!("[GLiNERPoly] Found local model in {}", dir.display());
-                return Self::from_dir(dir);
-            }
-        }
-        // The upstream default publishes PyTorch weights only. Preserve pre-exported
-        // Hub caches and custom Hub models without probing six absent files on a cold run.
-        if model_name == crate::models::GLINER_POLY {
-            use crate::backends::hf_loader::{FP32_ONNX_PATHS, QUANTIZED_ONNX_PATHS};
-            let repo = crate::backends::hf_loader::model_cache_dir(
-                &crate::backends::hf_loader::hub_cache_dir(),
-                model_name,
-            );
-            if !QUANTIZED_ONNX_PATHS
-                .iter()
-                .chain(FP32_ONNX_PATHS)
-                .any(|name| crate::backends::hf_loader::cached_main_file(&repo, name).is_some())
-            {
-                return Err(Error::Retrieval(
-                    "GLiNER Poly requires a prepared ONNX export. Run uv run scripts/export_gliner_poly_onnx.py --strategy manual and set GLINER_POLY_MODEL_PATH to its output directory.".into()
-                ));
-            }
-        }
         Self::with_options(model_name, true, 3, 4)
     }
 
@@ -143,10 +109,10 @@ impl GLiNERPoly {
             ));
         }
         let label_encoder = if split {
-            Some(Mutex::new(create_onnx_session(
+            Some(Mutex::new(SplitLabelEncoder::new(create_onnx_session(
                 &dir.join(label_file),
                 options(),
-            )?))
+            )?)))
         } else {
             None
         };
@@ -227,10 +193,13 @@ impl GLiNERPoly {
     ) -> Result<Self> {
         use crate::backends::hf_loader;
 
-        if let Some(dir) = Export::hub_dir(&crate::backends::hf_loader::hub_cache_dir(), model_name)
-        {
+        if let Some(path) = std::env::var_os("GLINER_POLY_MODEL_PATH").filter(|p| !p.is_empty()) {
+            return Self::from_dir_with_options(path.as_ref(), optimization_level, num_threads);
+        }
+        if let Some(dir) = Self::prepared_export_dir(model_name, true) {
             return Self::from_dir_with_options(&dir, optimization_level, num_threads);
         }
+        let model_name = Export::hub_source(model_name, &hf_loader::hub_cache_dir())?;
         let api = hf_loader::model_source()?;
         let repo = crate::backends::hf_loader::hub_model(&api, model_name);
 
@@ -258,15 +227,17 @@ impl GLiNERPoly {
                 &repo,
                 &["label_encoder.onnx", "onnx/label_encoder.onnx"],
             )?;
-            Some(Mutex::new(hf_loader::create_onnx_session(
-                &path,
-                hf_loader::OnnxSessionConfig {
-                    optimization_level,
-                    num_threads,
-                    use_cpu_provider: true,
-                    ..Default::default()
-                },
-            )?))
+            Some(Mutex::new(SplitLabelEncoder::new(
+                hf_loader::create_onnx_session(
+                    &path,
+                    hf_loader::OnnxSessionConfig {
+                        optimization_level,
+                        num_threads,
+                        use_cpu_provider: true,
+                        ..Default::default()
+                    },
+                )?,
+            )))
         } else {
             None
         };
@@ -353,11 +324,6 @@ impl GLiNERPoly {
         let (span_idx, span_mask) = Self::make_span_tensors(num_text_words);
         let num_spans = num_text_words * MAX_SPAN_WIDTH;
 
-        // Tokenize entity type labels for the label encoder.
-        let (labels_input_ids, labels_attention_mask) = self.encode_labels(entity_types)?;
-        let num_labels = entity_types.len();
-        let label_seq_len = labels_input_ids.len() / num_labels;
-
         // Build ONNX tensors.
         use ndarray::{Array2, Array3};
 
@@ -375,12 +341,6 @@ impl GLiNERPoly {
             .map_err(|e| Error::Parse(format!("Array: {}", e)))?;
         let span_mask_arr = Array2::from_shape_vec((1, num_spans), span_mask)
             .map_err(|e| Error::Parse(format!("Array: {}", e)))?;
-        let labels_ids_arr = Array2::from_shape_vec((num_labels, label_seq_len), labels_input_ids)
-            .map_err(|e| Error::Parse(format!("Array: {}", e)))?;
-        let labels_mask_arr =
-            Array2::from_shape_vec((num_labels, label_seq_len), labels_attention_mask)
-                .map_err(|e| Error::Parse(format!("Array: {}", e)))?;
-
         let input_ids_t = crate::backends::ort_compat::tensor_from_ndarray(input_ids_arr)
             .map_err(|e| Error::Parse(format!("Tensor: {}", e)))?;
         let attention_mask_t = crate::backends::ort_compat::tensor_from_ndarray(attention_mask_arr)
@@ -393,14 +353,6 @@ impl GLiNERPoly {
             .map_err(|e| Error::Parse(format!("Tensor: {}", e)))?;
         let span_mask_t = crate::backends::ort_compat::tensor_from_ndarray(span_mask_arr)
             .map_err(|e| Error::Parse(format!("Tensor: {}", e)))?;
-        let labels_ids_t = crate::backends::ort_compat::tensor_from_ndarray(labels_ids_arr)
-            .map_err(|e| Error::Parse(format!("Tensor: {}", e)))?;
-        let labels_mask_t = crate::backends::ort_compat::tensor_from_ndarray(labels_mask_arr)
-            .map_err(|e| Error::Parse(format!("Tensor: {}", e)))?;
-
-        // Run inference.
-        let mut session = self.session.lock().unwrap_or_else(|e| e.into_inner());
-
         let mut inputs = ort::inputs![
             "input_ids" => input_ids_t.into_dyn(),
             "attention_mask" => attention_mask_t.into_dyn(),
@@ -409,23 +361,16 @@ impl GLiNERPoly {
             "span_idx" => span_idx_t.into_dyn(),
             "span_mask" => span_mask_t.into_dyn(),
         ];
+        let embeddings;
         if let Some(encoder) = &self.label_encoder {
-            let mut encoder = encoder.lock().unwrap_or_else(|e| e.into_inner());
-            let embeddings = encoder
-                .run(ort::inputs![
-                    "labels_input_ids" => labels_ids_t,
-                    "labels_attention_mask" => labels_mask_t,
-                ])
-                .map_err(|e| Error::Inference(format!("GLiNER label encoder: {e}")))?
-                .remove("labels_embeddings")
-                .ok_or_else(|| {
-                    Error::Inference("Label encoder has no labels_embeddings output".into())
-                })?;
-            inputs.push(("labels_embeddings".into(), embeddings.into()));
+            embeddings = self.label_embeddings(encoder, entity_types)?;
+            inputs.push(("labels_embeddings".into(), embeddings.as_ref().into()));
         } else {
+            let (labels_ids_t, labels_mask_t) = self.label_tensors(entity_types)?;
             inputs.push(("labels_input_ids".into(), labels_ids_t.into()));
             inputs.push(("labels_attention_mask".into(), labels_mask_t.into()));
         }
+        let mut session = self.session.lock().unwrap_or_else(|e| e.into_inner());
         // ONNX export may prune unused inputs from the traced text graph.
         inputs.retain(|(name, _)| {
             session
@@ -443,6 +388,65 @@ impl GLiNERPoly {
         drop(session);
 
         Ok(entities)
+    }
+
+    fn label_tensors(
+        &self,
+        labels: &[&str],
+    ) -> Result<(ort::value::Tensor<i64>, ort::value::Tensor<i64>)> {
+        let (ids, mask) = self.encode_labels(labels)?;
+        let shape = [labels.len(), ids.len() / labels.len()];
+        let tensor = |data: Vec<i64>| {
+            ort::value::Tensor::from_array((shape, data))
+                .map_err(|e| Error::Parse(format!("Label tensor: {e}")))
+        };
+        Ok((tensor(ids)?, tensor(mask)?))
+    }
+
+    fn label_embeddings(
+        &self,
+        encoder: &Mutex<SplitLabelEncoder>,
+        labels: &[&str],
+    ) -> Result<std::sync::Arc<ort::value::DynValue>> {
+        use std::sync::Arc;
+        let mut encoder = encoder.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((cached_labels, embeddings)) = &encoder.latest {
+            if cached_labels.as_slice() == labels {
+                return Ok(Arc::clone(embeddings));
+            }
+        }
+        let (ids, mask) = self.label_tensors(labels)?;
+        let value = encoder
+            .session
+            .run(ort::inputs!["labels_input_ids" => ids, "labels_attention_mask" => mask])
+            .map_err(|e| Error::Inference(format!("GLiNER label encoder: {e}")))?
+            .remove("labels_embeddings")
+            .ok_or_else(|| {
+                Error::Inference("Label encoder has no labels_embeddings output".into())
+            })?;
+        let embeddings = Arc::new(value);
+
+        // Large custom schemas still run, without retaining their key or tensor.
+        const MAX_CACHE_BYTES: usize = 4 * 1024 * 1024;
+        let cacheable = match embeddings.dtype() {
+            ort::value::ValueType::Tensor { ty, shape, .. } => {
+                let bytes = ty.byte_size(shape.num_elements());
+                let key_bytes = labels.iter().fold(0usize, |total, label| {
+                    total
+                        .saturating_add(size_of::<String>())
+                        .saturating_add(label.len())
+                });
+                bytes > 0 && bytes.saturating_add(key_bytes) <= MAX_CACHE_BYTES
+            }
+            _ => false,
+        };
+        encoder.latest = cacheable.then(|| {
+            (
+                labels.iter().map(|label| (*label).to_owned()).collect(),
+                Arc::clone(&embeddings),
+            )
+        });
+        Ok(embeddings)
     }
 
     /// Generate span tensors following the GLiNER span layout.

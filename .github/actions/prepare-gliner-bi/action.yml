@@ -1,0 +1,93 @@
+name: Prepare pinned GLiNER Bi source
+description: Download or restore the publisher checkpoint and its label tokenizer, then verify every source file.
+inputs:
+  variant:
+    description: Reviewed publisher size (small, base, large)
+    required: true
+  verify_cold_restore:
+    description: On a cold save, read the exact key back before reporting a cache restore
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Select the variant manifest
+      id: pins
+      shell: bash
+      env:
+        VARIANT: ${{ inputs.variant }}
+      run: echo "manifest=$(python scripts/qa/gliner_bi_large/replay.py --variant "$VARIANT" manifest)" >> "$GITHUB_OUTPUT"
+    - name: Restore the pinned source and label tokenizer
+      id: initial
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/gliner-bi-${{ inputs.variant }}-source
+        key: gliner-bi-${{ inputs.variant }}-source-v1-${{ hashFiles(steps.pins.outputs.manifest) }}
+    - name: Download and verify the pinned releases on a cold run
+      if: steps.initial.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VARIANT: ${{ inputs.variant }}
+        HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      run: |
+        if ! python -c 'import huggingface_hub, filelock' 2>/dev/null; then
+          python -m pip install 'huggingface_hub==0.36.2'
+        fi
+        python scripts/qa/gliner_bi_large/replay.py --variant "$VARIANT" prepare "$RUNNER_TEMP/gliner-bi-$VARIANT-source" --fetch
+    - name: Save the verified source under its manifest key
+      if: steps.initial.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/gliner-bi-${{ inputs.variant }}-source
+        key: ${{ steps.initial.outputs.cache-primary-key }}
+    - name: Remove the job's freshly downloaded copy before the readback
+      if: steps.initial.outputs.cache-hit != 'true' && inputs.verify_cold_restore == 'true'
+      shell: bash
+      env:
+        SOURCE: ${{ runner.temp }}/gliner-bi-${{ inputs.variant }}-source
+      run: python -c 'import os, shutil; shutil.rmtree(os.environ["SOURCE"])'
+    - name: Read the saved source from the exact key
+      id: readback
+      if: steps.initial.outputs.cache-hit != 'true' && inputs.verify_cold_restore == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/gliner-bi-${{ inputs.variant }}-source
+        key: ${{ steps.initial.outputs.cache-primary-key }}
+        fail-on-cache-miss: true
+    - name: Verify prepared bytes offline and report their origin
+      shell: bash
+      env:
+        HF_HUB_OFFLINE: '1'
+        ANNO_NO_DOWNLOADS: '1'
+        VARIANT: ${{ inputs.variant }}
+        MANIFEST: ${{ steps.pins.outputs.manifest }}
+        CACHE_KEY: ${{ steps.initial.outputs.cache-primary-key }}
+        INITIAL_HIT: ${{ steps.initial.outputs.cache-hit }}
+        READBACK_HIT: ${{ steps.readback.outputs.cache-hit }}
+        REQUIRE_RESTORE: ${{ inputs.verify_cold_restore }}
+      run: |
+        python scripts/qa/gliner_bi_large/replay.py --variant "$VARIANT" prepare "$RUNNER_TEMP/gliner-bi-$VARIANT-source"
+        python - <<'PY'
+        import hashlib
+        import json
+        import os
+        from pathlib import Path
+
+        hit = os.environ["INITIAL_HIT"] == "true"
+        readback = os.environ["READBACK_HIT"] == "true"
+        if os.environ["REQUIRE_RESTORE"] == "true" and not (hit or readback):
+            raise SystemExit("The source did not come from an exact cache restore")
+        origin = "restored" if hit else "downloaded then restored" if readback else "downloaded"
+        receipt = {"variant": os.environ["VARIANT"], "origin": origin, "initial_cache_hit": hit,
+                   "readback_cache_hit": readback, "key": os.environ["CACHE_KEY"],
+                   "source_manifest_sha256": hashlib.sha256(Path(os.environ["MANIFEST"]).read_bytes()).hexdigest()}
+        (Path(os.environ["RUNNER_TEMP"]) / "gliner-bi-cache.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+            print(f"GLiNER Bi {receipt['variant']} source: **{origin}**. All pinned bytes verified offline.", file=summary)
+        PY
+    - name: Upload the source restore receipt
+      if: inputs.verify_cold_restore == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: gliner-bi-${{ inputs.variant }}-cache-receipt
+        path: ${{ runner.temp }}/gliner-bi-cache.json
+        if-no-files-found: error

@@ -1,6 +1,8 @@
 # When should the stacked backend run NuNER?
 
-The default stack tries BERT and NuNER independently. When NuNER loads, Anno can skip it on a sentence based on length and casing. If BERT failed to load, this can leave regex and heuristics as the only layers that processed that sentence. We tested whether paying for the skipped inference improves the entities a caller actually receives. [Stack construction and per-sentence scheduling](../../crates/anno/src/backends/stacked/mod.rs)
+The explicit `stacked` backend tries BERT and NuNER independently. Plain `anno extract` selects a single trained model. [Current model selection](../BACKENDS.md#defaults-by-task)
+
+Within Stacked, when NuNER loads, Anno can skip it on a sentence based on length and casing. If BERT failed to load, this can leave regex and heuristics as the only layers that processed that sentence. We tested whether paying for the skipped inference improves the entities a caller actually receives. [Stack construction and per-sentence scheduling](../../crates/anno/src/backends/stacked/mod.rs)
 
 ![Changes in exact and unmatched predictions per 100 skipped WNUT sentences, with net mapped suggestions in each split and the warm median stack latency.](../figures/nuner-routing-tradeoff.png)
 
@@ -21,7 +23,7 @@ A separate test held the stock routing gate fixed and added the prompt `miscella
 
 ## Does the fallback help on encyclopedia text?
 
-On WikiGold, the stock gate skipped NuNER on 313 of 1,696 sentences. With BERT unavailable, both arms used the production default constructor with the pinned NuNER graph in an isolated, offline model cache. The guarded candidate recovered 220 exact mentions and lost 16 across the 731 annotated mentions on those sentences. Exact recall on the skipped subset rose from 31.6% (231/731) to 59.5% (435/731). In-schema unmatched predictions fell from 307 to 274, with 115 added and 148 removed. Both arms emitted 102 predictions outside the annotation inventory. Unlike the WNUT result, recovering more mentions here also reduced the total number of unmatched predictions. Human review time was not measured. [WikiGold publication](https://aclanthology.org/W09-3302/) · [Aggregate receipt](nuner-fallback-wikigold.json)
+On WikiGold, the stock gate skipped NuNER on 313 of 1,696 sentences. With BERT unavailable, both arms used `StackedNER::default()` with the pinned NuNER graph in an isolated, offline model cache. The guarded candidate recovered 220 exact mentions and lost 16 across the 731 annotated mentions on those sentences. Exact recall on the skipped subset rose from 31.6% (231/731) to 59.5% (435/731). In-schema unmatched predictions fell from 307 to 274, with 115 added and 148 removed. Both arms emitted 102 predictions outside the annotation inventory. Unlike the WNUT result, recovering more mentions here also reduced the total number of unmatched predictions. Human review time was not measured. [WikiGold publication](https://aclanthology.org/W09-3302/) · [Aggregate receipt](nuner-fallback-wikigold.json)
 
 All 16 already-routed controls, selected by sentence digest, retained their ordered predictions. Warm p95 on the 313 skipped inputs rose from 1.56 ms to 1.72 s. This Linux development build used two CPUs on a shared host. Rust callers can select this behavior using `StackedNER::default().with_nuner_fallback()` or `builder.build().with_nuner_fallback()`. The setting applies per input. A successful BERT inference returning zero entities counts as a success. Strict extraction continues to report a failed BERT inference even when NuNER recovers entities. These timings do not establish a production latency budget, and deliberately withholding BERT does not measure how often a deployment lacks it.
 

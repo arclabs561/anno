@@ -24,7 +24,7 @@ pub struct PipelineArgs {
     pub dir: Option<String>,
 
     /// Model backend to use
-    #[arg(short, long, default_value = "stacked")]
+    #[arg(short, long, default_value = "auto")]
     pub model: ModelBackend,
 
     /// Run coreference resolution
@@ -190,7 +190,7 @@ pub fn run(args: PipelineArgs) -> Result<(), String> {
         .transpose()?;
 
     // Process each document
-    let model = args.model.create_model()?;
+    let (_, model) = super::extract::load_general_model(args.model)?;
     let mut documents: Vec<GroundedDocument> = Vec::new();
 
     let pb = if args.progress && !args.quiet {

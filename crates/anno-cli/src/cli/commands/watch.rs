@@ -27,7 +27,7 @@ pub struct WatchArgs {
     pub extensions: Vec<String>,
 
     /// Model backend to use
-    #[arg(short, long, default_value = "stacked")]
+    #[arg(short, long, default_value = "auto")]
     pub model: ModelBackend,
 
     /// Output format for results
@@ -84,7 +84,7 @@ pub fn run(args: WatchArgs) -> Result<(), String> {
     }
 
     // Create model
-    let model = args.model.create_model()?;
+    let (_, model) = super::extract::load_general_model(args.model)?;
 
     // Track file states
     let mut file_states: HashMap<PathBuf, FileState> = HashMap::new();

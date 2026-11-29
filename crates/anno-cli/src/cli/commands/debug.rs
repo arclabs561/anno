@@ -160,7 +160,7 @@ pub fn run(args: DebugArgs) -> Result<(), String> {
         }
     }
 
-    let model = args.model.unwrap_or_default().create_model()?;
+    let (_, model) = super::extract::load_general_model(args.model.unwrap_or(ModelBackend::Auto))?;
     let coref = args.coref.unwrap_or_default();
     let link_kb = args.link_kb.unwrap_or_default();
 

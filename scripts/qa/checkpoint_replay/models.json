@@ -320,5 +320,80 @@
         ]
       }
     ]
+  },
+  "masquener": {
+    "repo": "JPMSA1212/distilbert-ner-masquener",
+    "revision": "e04859d750a458787b5ddcf9e5668928cf25a8fb",
+    "backend": "bert-onnx",
+    "runtime_model": "bert-onnx",
+    "env": "BERT_ONNX_MODEL_PATH",
+    "files": {
+      "config.json": {
+        "remote": "config.json",
+        "sha256": "28aabbe582502f67585928bea22e95518c3fa73838791a9199de3f5da837ef2c"
+      },
+      "model_quantized.onnx": {
+        "remote": "onnx/model_quantized.onnx",
+        "sha256": "0590ad8bfe8035c0a9edf8300014b7b22c858b2ac0b1239ac53c57c3bbae7ec1"
+      },
+      "tokenizer.json": {
+        "remote": "tokenizer.json",
+        "sha256": "bf1b59b7b11c95f194f51708d918eea378e09d05f84c0e1656dc5180e8117088"
+      }
+    },
+    "cases": [
+      {
+        "text": "Monsieur YAO Exemple, domicilié à Koumassi, est convoqué à Sinfra.",
+        "labels": [],
+        "entities": [
+          [
+            9,
+            20,
+            "PER"
+          ],
+          [
+            34,
+            42,
+            "LOC"
+          ],
+          [
+            59,
+            65,
+            "LOC"
+          ]
+        ]
+      },
+      {
+        "text": "À Abidjan, Adjoua Koné a quitté Abidjan pour Bouaké.",
+        "labels": [],
+        "entities": [
+          [
+            2,
+            9,
+            "LOC"
+          ],
+          [
+            11,
+            22,
+            "PER"
+          ],
+          [
+            32,
+            39,
+            "LOC"
+          ],
+          [
+            45,
+            51,
+            "ORG"
+          ]
+        ]
+      },
+      {
+        "text": "Le dossier est prêt.",
+        "labels": [],
+        "entities": []
+      }
+    ]
   }
 }

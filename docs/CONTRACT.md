@@ -180,18 +180,23 @@ country-specific bank and account rules.
 
 ## CLI default
 
-With `--model stacked`, the CLI tries available model backends before falling
-back to patterns and heuristics.
+With no profile override, ordinary `anno extract` and `anno batch` select a
+trained model. A prepared BERT ONNX checkpoint has first priority, followed by
+prepared NuNER and GLiNER. Other prepared, compatible backends precede a
+download. If none can load, the command returns setup guidance. Custom entity
+labels and relations have their own eligibility rules. [Selection by task](BACKENDS.md#defaults-by-task)
 
-- By default, model downloads are allowed (so first run may be slower).
-- To force cached-only / offline behavior: set `ANNO_NO_DOWNLOADS=1` (or `HF_HUB_OFFLINE=1`).
-- To prefetch explicitly: use the **full CLI** (`anno-cli`): `anno models download gliner gliner_multitask bert-onnx` (then `stacked` will pick it up).
+To prepare BERT for an offline run, use `anno models download bert-onnx` with
+the download-enabled CLI. Set `ANNO_NO_DOWNLOADS=1` or `HF_HUB_OFFLINE=1` when
+running from the cache. For syntax-based fields, select `--model pattern`.
+Selecting `--model stacked` explicitly enables its combination of rule layers
+and available neural layers.
 
 ## CLI JSON provenance
 
-`anno extract --format json` and `--format jsonl` retain the requested CLI backend in
-top-level `provenance.model`. The instantiated backend reports its own name in
-`provenance.runtime_model`. For example, an offline stacked run may report
+`anno extract --format json` and `--format jsonl` record the selected CLI backend in
+top-level `provenance.model`, including the choice made by automatic routing. The instantiated backend reports its own name in
+`provenance.runtime_model`. For example, an explicit offline `--model stacked` run may report
 `stacked(regex+heuristic)`. Each emitted entity that carries library provenance also has a
 nested `provenance` object with its actual `source`, extraction `method`, and available
 pattern, raw-confidence, model-version, and timestamp metadata. A relation row

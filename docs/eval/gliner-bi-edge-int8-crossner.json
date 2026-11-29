@@ -1,0 +1,79 @@
+{
+  "precision": "int8",
+  "dataset": "CrossNER",
+  "dataset_revision": "2e7ba2a7798c961e3f29fbc51252c5a8d40224bf",
+  "threshold": 0.5,
+  "binary_sha256": "25ec8ef1c4bef126ed7ff68dabada3cb8e54df32045250deeefd316a1541482a",
+  "export_sha256": {
+    "gliner_config.json": "31f25b35c6a34046eebb32fe7033f738e167af3a3ee074674500a89192d543e3",
+    "anno_poly_export.json": "45cf3985fa9f6094ae5478da71a096c0037d51dd2455c9707aaa20a2c2812046",
+    "model_quantized.onnx": "77fe1d85536d2fde79ccb75728590992a663964dd78d82d666eb9ee698e8207d",
+    "label_encoder_quantized.onnx": "0387bd012d01224750a52fbef9161ca44d73c7cde433b77bc341c3d3d1d963b9",
+    "tokenizer.json": "fd1992b35bd2cd39f1ee20bf41eebd8b99f915caad9e1a63b76a9f2b06ba6af7",
+    "label_tokenizer.json": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448"
+  },
+  "panels": {
+    "music": {
+      "examples": 20,
+      "labels": [
+        "album",
+        "award",
+        "band",
+        "country",
+        "event",
+        "location",
+        "miscellaneous",
+        "musical artist",
+        "musical instrument",
+        "music genre",
+        "organization",
+        "person",
+        "song"
+      ],
+      "source_sha256": "c66e345f959ac65593f76c6b1bd8c6d75f2a6f0bc197389b2e6700d101fd094c",
+      "ordered_gold_sha256": "668440bd958c8a81e3c4d33cd3ba60487781ac8b339898314c2128b785a8f8b4",
+      "gold": 141,
+      "predicted": 170,
+      "tp": 72,
+      "fp": 98,
+      "fn": 69,
+      "precision": 0.4235294117647059,
+      "recall": 0.5106382978723404,
+      "f1": 0.4630225080385852
+    },
+    "politics": {
+      "examples": 20,
+      "labels": [
+        "country",
+        "election",
+        "event",
+        "location",
+        "miscellaneous",
+        "organization",
+        "person",
+        "political party",
+        "politician"
+      ],
+      "source_sha256": "05cadc5e129d394f7f92b4a052cf4b6ea4c60878d32a833e500cf046c297455f",
+      "ordered_gold_sha256": "66e02bc800e5eac86de39bc959d4ab4d375630e02bbe76f07c2bad03ea839d41",
+      "gold": 137,
+      "predicted": 157,
+      "tp": 74,
+      "fp": 83,
+      "fn": 63,
+      "precision": 0.4713375796178344,
+      "recall": 0.5401459854014599,
+      "f1": 0.5034013605442177
+    }
+  },
+  "combined": {
+    "gold": 278,
+    "predicted": 327,
+    "tp": 146,
+    "fp": 181,
+    "fn": 132,
+    "precision": 0.44648318042813456,
+    "recall": 0.5251798561151079,
+    "f1": 0.4826446280991736
+  }
+}

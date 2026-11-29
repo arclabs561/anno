@@ -2,40 +2,80 @@
 use super::super::parser::ModelBackend;
 use serde::Serialize;
 
-pub(super) fn extract_candidates(custom_schema: bool, relations: bool) -> Vec<ModelBackend> {
+pub(super) fn extract_candidates(_custom_schema: bool, relations: bool) -> Vec<ModelBackend> {
     use ModelBackend::*;
-    let mut candidates = Vec::new();
     if relations {
-        candidates.push(Glinerel72m);
-        #[cfg(feature = "onnx-local")]
-        candidates.push(GlinerRelex);
+        return vec![
+            Glinerel72m,
+            #[cfg(feature = "onnx-local")]
+            GlinerRelex,
+        ];
     }
-    if custom_schema {
-        candidates.push(OtterCross);
-        if !relations {
-            candidates.push(Glinerel72m);
+    let mut candidates = Vec::new();
+    #[cfg(feature = "onnx-local")]
+    if !_custom_schema {
+        candidates.push(BertOnnx);
+        // NuNER is a useful general fallback when its weights are already present.
+        if preflight(Nuner, false, false).local_assets == "present" {
+            candidates.push(Nuner);
         }
-        candidates.push(OtterBi);
-        #[cfg(feature = "gliner2-fastino")]
-        if !relations {
-            candidates.push(Gliner25);
-        }
-        #[cfg(feature = "onnx-local")]
         candidates.push(Gliner);
-        #[cfg(feature = "candle")]
-        candidates.push(GlinerCandle);
-    } else {
-        candidates.push(Stacked);
     }
+    #[cfg(feature = "candle")]
+    if !_custom_schema {
+        candidates.push(CandleNer);
+    }
+    candidates.extend([OtterCross, OtterBi, Glinerel72m]);
+    #[cfg(feature = "gliner2-fastino")]
+    candidates.push(Gliner25);
+    #[cfg(feature = "onnx-local")]
+    {
+        if _custom_schema {
+            candidates.push(Gliner);
+        }
+        candidates.push(GlinerPoly);
+    }
+    #[cfg(feature = "candle")]
+    candidates.push(GlinerCandle);
+    // Keep the preference order within each group, and use prepared assets before a download.
+    candidates
+        .sort_by_cached_key(|model| preflight(*model, false, false).local_assets != "present");
     candidates
 }
 
-pub(super) fn automatic_contact_rules(model: Option<ModelBackend>, categories: &[String]) -> bool {
-    model.is_none()
-        && !categories.is_empty()
-        && categories
-            .iter()
-            .all(|category| category.eq_ignore_ascii_case("CONTACT"))
+pub(super) fn general_model_setup() -> &'static str {
+    if cfg!(feature = "onnx") {
+        "Run 'anno models download bert-onnx' before going offline."
+    } else if cfg!(feature = "candle") {
+        "Run 'anno models download candle-ner' before going offline to prepare dslim/bert-base-NER."
+    } else if cfg!(feature = "onnx-local") {
+        "Populate the ONNX cache with 'hf download protectai/bert-base-NER-onnx' before going offline."
+    } else {
+        "Prepare a worker checkpoint from 'anno models checkpoints', or build with 'onnx' or 'candle' for native inference."
+    }
+}
+
+pub(super) enum PrivacyRoute {
+    Contacts,
+    Structured,
+    Entities(Option<ModelBackend>),
+}
+
+pub(super) fn privacy_route(model: Option<ModelBackend>, categories: &[String]) -> PrivacyRoute {
+    if let Some(explicit) = specific_backend(model) {
+        PrivacyRoute::Entities(Some(explicit))
+    } else if categories.is_empty() || categories.iter().any(|s| s.eq_ignore_ascii_case("PERSON")) {
+        PrivacyRoute::Entities(None)
+    } else if categories.iter().all(|s| s.eq_ignore_ascii_case("CONTACT")) {
+        PrivacyRoute::Contacts
+    } else {
+        PrivacyRoute::Structured
+    }
+}
+
+/// A caller can request automatic routing explicitly or leave the selector unset.
+pub(super) fn specific_backend(model: Option<ModelBackend>) -> Option<ModelBackend> {
+    model.filter(|backend| !matches!(backend, ModelBackend::Auto))
 }
 
 #[derive(Serialize)]
@@ -189,6 +229,11 @@ fn check_assets(
             "The default GLiNER Poly checkpoint requires a prepared export.",
         ),
         #[cfg(feature = "candle")]
+        CandleNer => hub(
+            anno::CandleNER::cached_assets_available(anno::models::CANDLE),
+            anno::CandleNER::hub_assets_available(anno::models::CANDLE),
+        ),
+        #[cfg(feature = "candle")]
         GlinerCandle => {
             use anno::backends::gliner_candle::GLiNERCandle;
             let id = anno::DEFAULT_GLINER_CANDLE_MODEL;
@@ -214,7 +259,12 @@ fn check_assets(
                 BackendFactory::optional_model_files_available(model.name()) == Some(true);
             local(present, "This backend requires a local ONNX export.")
         }
-        Auto | Stacked => (
+        Auto => (
+            false,
+            "routing_selector",
+            "Automatic routing checks assets for each concrete candidate.",
+        ),
+        Stacked => (
             true,
             "built_in_fallback",
             concat!(

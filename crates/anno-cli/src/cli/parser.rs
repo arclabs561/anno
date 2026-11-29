@@ -270,12 +270,12 @@ pub enum ModelBackend {
     Heuristic,
     /// Minimal heuristic (low complexity experiment)
     Minimal,
-    /// Automatic backend selection (currently stacked)
-    Auto,
-    /// Default stack combines pattern and heuristic layers with available ONNX models
+    /// Follow the command's automatic model selection
     #[default]
+    Auto,
+    /// Combine pattern and heuristic layers with available ONNX models
     Stacked,
-    /// CRF sequence labeling (classical ML)
+    /// Trained CRF sequence labeling. Set ANNO_CRF_MODEL_PATH to use a local JSON checkpoint.
     Crf,
     /// Hidden Markov Model (classical statistical)
     Hmm,
@@ -304,7 +304,7 @@ pub enum ModelBackend {
     /// Kniv English named entities and within-window facts
     #[value(name = "kniv")]
     Kniv,
-    /// GLiNEREL multilingual entity and relation extraction
+    /// GLiNEREL-72m prompted entity and directed relation extraction via a CPU Python worker
     #[value(name = "glinerel-72m")]
     Glinerel72m,
     /// AdaptNER Arabic nested entities (Wojood label inventory)
@@ -332,7 +332,7 @@ pub enum ModelBackend {
     /// W2NER for nested entities
     #[cfg(feature = "onnx-local")]
     W2ner,
-    /// BERT ONNX for CoNLL-style NER
+    /// ONNX token classification with checkpoint-defined labels. Set BERT_ONNX_MODEL_PATH to a prepared directory.
     #[cfg(feature = "onnx-local")]
     #[value(alias = "bert")]
     BertOnnx,
@@ -352,7 +352,7 @@ pub enum ModelBackend {
     #[cfg(feature = "onnx-local")]
     #[value(alias = "gliner-relex", alias = "relex")]
     GlinerRelex,
-    /// GLiNER Poly-Encoder
+    /// GLiNER Bi with prompted entity labels. Set GLINER_POLY_MODEL_PATH to a prepared ONNX export (default source: Large v2).
     #[cfg(feature = "onnx-local")]
     #[value(alias = "gliner-poly")]
     GlinerPoly,
@@ -445,7 +445,7 @@ impl ModelBackend {
                 Self::Pattern => "pattern",
                 Self::Heuristic => "heuristic",
                 Self::Minimal => "heuristic",
-                Self::Auto => "stacked",
+                Self::Auto => return anno::auto().map_err(|e| e.to_string()),
                 Self::Stacked => "stacked",
                 Self::Crf => "crf",
                 Self::Hmm => "hmm",
@@ -501,7 +501,7 @@ impl ModelBackend {
                 Self::Pattern => Ok(Box::new(RegexNER::new())),
                 Self::Heuristic => Ok(Box::new(HeuristicNER::new())),
                 Self::Minimal => Ok(Box::new(HeuristicNER::new())),
-                Self::Auto => Ok(Box::new(StackedNER::default())),
+                Self::Auto => anno::auto().map_err(|e| e.to_string()),
                 Self::Stacked => Ok(Box::new(StackedNER::default())),
                 Self::Crf => anno::backends::crf::CrfNER::from_env()
                     .map(|model| Box::new(model) as Box<dyn anno::Model>)
@@ -634,12 +634,8 @@ impl ModelBackend {
                 Self::CandleNer => anno::backends::candle::CandleNER::from_pretrained(anno::DEFAULT_CANDLE_MODEL)
                     .map(|m| Box::new(m) as Box<dyn anno::Model>)
                     .map_err(|e| format!(
-                        "CandleNER model unavailable: {}\n\n\
-                         The model may lack tokenizer.json or safetensors files.\n\n\
-                         Alternatives:\n\
-                         - Use --model bert-onnx (ONNX version, more compatible)\n\
-                         - Use --model heuristic for pattern-based extraction",
-                        e
+                        "CandleNER model unavailable: {e}\n  Tip: Run 'anno models download candle-ner' before going offline to prepare {}.",
+                        anno::models::CANDLE
                     )),
                 // Note: `Burn` is rejected above.
             }
@@ -828,8 +824,8 @@ mod tests {
     }
 
     #[test]
-    fn test_model_backend_default_is_stacked() {
-        assert!(matches!(ModelBackend::default(), ModelBackend::Stacked));
+    fn test_model_backend_default_uses_automatic_selection() {
+        assert!(matches!(ModelBackend::default(), ModelBackend::Auto));
     }
 
     /// Verify stacked default uses ML backends when available, not just naive pattern/heuristic.

@@ -87,6 +87,14 @@ fn prepare_backend(backend: super::super::parser::ModelBackend) -> Result<String
     use super::super::parser::ModelBackend::*;
 
     match backend {
+        Auto => {
+            let (selected, model) = super::extract::load_general_model(Auto)?;
+            return Ok(format!(
+                "selected {} and loaded {}",
+                selected.name(),
+                model.runtime_name()
+            ));
+        }
         Pattern | Heuristic | Minimal | Hmm | HeuristicCrf => {
             return Ok("no checkpoint download required".into());
         }
@@ -111,7 +119,7 @@ fn prepare_backend(backend: super::super::parser::ModelBackend) -> Result<String
         Adaptner | Biomedical => Ok(format!("local export loaded by {runtime}")),
         #[cfg(feature = "gliner2-fastino")]
         Gliner25 => Ok(format!("local export loaded by {runtime}")),
-        Stacked | Auto | Ensemble => Ok(format!("{runtime} initialized (select a component backend to require its weights)")),
+        Stacked | Ensemble => Ok(format!("{runtime} initialized (select a component backend to require its weights)")),
         _ => Ok(format!("checkpoint loaded by {runtime}")),
     }
 }

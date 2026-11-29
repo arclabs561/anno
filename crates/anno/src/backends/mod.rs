@@ -9,7 +9,7 @@
 //! │ Layer 3: ML Backends (feature-gated)                │
 //! │                                                     │
 //! │  Zero-Shot NER (any entity type):                   │
-//! │   - GLiNER: Bi-encoder span classification          │
+//! │   - GLiNER: Prompted span classification            │
 //! │   - NuNER: Token classification (arbitrary length)  │
 //! │                                                     │
 //! │  Complex Structures (nested/discontinuous):         │
@@ -38,6 +38,7 @@
 //! | `HmmNER` | - | No | No | HMM statistical baseline |
 //! | `LexiconNER` | - | No | No | Dictionary lookup |
 //! | `GLiNEROnnx` | `onnx` | Yes | No | Span-based zero-shot |
+//! | `GLiNERPoly` | `onnx` | Yes | No | GLiNER Bi split or fused ONNX export |
 //! | `GLiNERMultitaskOnnx` | `onnx` | Yes | Yes | Multi-task (NER + RE) |
 //! | `NuNER` | `onnx` | Yes | No | Token-based zero-shot |
 //! | `W2NER` | `onnx` | No | No | Grid-based, nested entities |
@@ -50,7 +51,8 @@
 //!
 //! # When to Use What
 //!
-//! - **Default choice**: `StackedNER::default()` - cascading: ML first (if available), then heuristic + pattern
+//! - **Learned NER**: [`crate::auto`] selects a learned model from the compiled backends.
+//! - **Layered extraction**: `StackedNER::default()` combines available ONNX models with pattern and heuristic layers.
 //! - **Hybrid approach**: `StackedNER` with ML backends - combine ML accuracy with pattern speed
 //! - **Custom types**: `GLiNER` or `NuNER` - zero-shot, any entity type
 //! - **Nested entities**: `W2NER` - handles overlapping spans
@@ -76,7 +78,7 @@
 //!
 //! # Quick Start
 //!
-//! Zero-dependency default (Pattern + Heuristic):
+//! Extract with the default stack. Its layers depend on the compiled features and available model files:
 //!
 //! ```rust
 //! use anno::{Model, StackedNER};

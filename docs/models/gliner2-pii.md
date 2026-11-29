@@ -81,8 +81,13 @@ including a rule-detected prefix or suffix that a model missed.
 anno privacy --types CONTACT --action redact --text 'Email kim@example.org.'
 ```
 
-An explicit `--model` selects that backend. Requests for all PII types or
-a mixture of types use the general stacked model by default.
+The omitted selector and explicit `--model auto` both use this local CONTACT
+route. A named `--model` selects that backend alongside the structured scanner.
+All-category requests and lists containing `PERSON` use general trained NER
+plus the local structured detectors. Other structured-only lists use local
+patterns. DOB marks a detected date containing a year from 1900 through 2019,
+which can also mark an ordinary date. Inspect the planned model with
+`anno models explain privacy --types PERSON,CONTACT`.
 
 In the initial CONTACT replay on 50 synthetic REDACT documents across 25 locales,
 the previous default and the local fallback each matched 44 of 55 disclosed

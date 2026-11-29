@@ -41,8 +41,8 @@ pub struct CrossDocArgs {
     #[arg(value_name = "DIR", conflicts_with_all = ["import", "stdin"])]
     pub directory: Option<String>,
 
-    /// Model backend to use for entity extraction
-    #[arg(short, long, default_value = "stacked")]
+    /// Entity extraction backend for raw text directories. Imported annotations need no model.
+    #[arg(short, long, default_value = "auto")]
     pub model: ModelBackend,
 
     /// Similarity threshold for clustering (0.0-1.0)
@@ -541,7 +541,7 @@ pub fn run(args: CrossDocArgs) -> Result<(), String> {
             doc_ids.push(id);
         }
 
-        let model = args.model.create_model()?;
+        let (_, model) = super::extract::load_general_model(args.model)?;
         if args.verbose {
             eprintln!("Found {} files", files.len());
             eprintln!("Extracting entities...");

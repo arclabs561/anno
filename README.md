@@ -55,15 +55,16 @@ returns *Countess of Lovelace* and *Lovelace* as separate mentions.
 
 ## Find mentions in Rust
 
-In a Rust project, run `cargo add anno@0.15 --no-default-features` for the
-offline extractor. Put this in `src/main.rs` and run `cargo run`:
+To use the current checkout in a Rust project, run
+`cargo add anno --path /path/to/anno/crates/anno --features onnx`.
+Prefetch the general BERT checkpoint with `anno models download bert-onnx`
+to run offline. Put this in `src/main.rs` and run `cargo run`:
 
-```rust
-use anno::extract;
-
+```rust,no_run
 fn main() -> anno::Result<()> {
+    let model = anno::auto()?;
     let text = "Lynn Conway worked at IBM.";
-    for m in extract(text)? {
+    for m in model.extract_entities(text, None)? {
         let span = m.start()..m.end();
         println!("{} [{}] {span:?}", m.text, m.entity_type);
     }
@@ -81,6 +82,25 @@ The range ends just before the period. Anno counts Unicode scalar values.
 [Using these ranges in Rust](docs/CONTRACT.md#source-text-and-offsets)
 
 ## Choose what to extract
+
+In the current checkout, `anno extract` and `anno batch` prefer a prepared
+neural checkpoint. Ordinary text uses BERT ONNX first when its weights are
+available. A Candle-enabled build can use cached English BERT safetensors before
+downloading an ONNX model. Prepared Otter Cross is first for custom entity
+labels. If no trained candidate can load, the command reports how to prepare
+one. Choose `--model pattern` for
+structured strings such as email addresses, or `--model crf` for the trained
+classical baseline.
+
+```sh
+anno models explain extract
+anno models explain extract --extract-types musician,instrument
+anno models checkpoints
+```
+
+The first two commands inspect the current build, profile and local files. The
+catalog lists model sources and preparation instructions and can be queried
+offline. [Defaults by task](docs/BACKENDS.md#defaults-by-task) · [Measured NER comparisons](docs/eval/ner-defaults-panel.md)
 
 Give GLiNER2.5 the labels
 `person`, `organization`, and `location`. In Anno’s pinned checkpoint replay,
@@ -127,9 +147,24 @@ spans to Anno’s `analyze_words`. [Read the caller](https://github.com/arlyon/a
 
 ## Compare two notices in Python
 
-Two notices give different deadlines to apply for a winter boat space.
-Which sentence changed? Install the bindings with
-`python -m pip install anno-py`. From the repository root, run:
+To extract names in Python, build the current checkout in a virtual environment
+with Rust installed. The standard source build runs English BERT on CPU with
+Candle. The first extraction downloads about 433 MB of weights and reuses
+the local cache on later runs.
+
+Install with `python -m pip install ./crates/anno-py` from the repository root.
+
+```python
+from anno_py import Extractor
+
+mentions = Extractor().extract("Marie Curie worked in Paris.")
+print([(e.text, e.label) for e in mentions])
+# [('Marie Curie', 'PER'), ('Paris', 'LOC')]
+```
+
+To compare deadlines in two winter berth notices, the example uses the
+weight-free date extractor. It also runs with the published
+`anno-py==0.1.0` wheel. From the repository root, run:
 
 ```sh
 cd crates/anno-py/examples

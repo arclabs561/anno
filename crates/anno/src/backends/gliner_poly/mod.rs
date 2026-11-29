@@ -1,9 +1,7 @@
 //! GLiNER poly-encoder backend for zero-shot NER with inter-label interactions.
 //!
-//! The poly-encoder architecture uses a shared text+entity encoder with attention-based
-//! fusion, rather than the separate bi-encoder heads used by standard GLiNER. This allows
-//! entity type labels to attend to each other and to the text context jointly, which can
-//! improve extraction quality when labels are semantically related.
+//! GLiNER Bi uses separate encoders for source text and entity labels. The
+//! main graph combines their representations to score candidate text spans.
 //!
 //! ## ONNX Model Format
 //!
@@ -17,14 +15,16 @@
 //! - `span_mask`: `[batch, num_spans]` (bool) -- which spans are valid
 //!
 //! The split export sends label IDs and masks to `label_encoder.onnx`, then passes
-//! its `labels_embeddings` output to `model.onnx`. Fused graphs accept these inputs directly.
+//! its `labels_embeddings` output to `model.onnx`. The loaded model reuses the
+//! latest ordered label schema across documents when its key and tensor fit in 4 MiB.
+//! Fused graphs accept label IDs directly.
 //!
 //! - `labels_input_ids`: `[num_labels, label_seq_len]` (i64) -- tokenized entity labels
 //! - `labels_attention_mask`: `[num_labels, label_seq_len]` (i64)
 //!
 //! Output:
 //!
-//! - `logits`: `[batch, seq_len, num_spans, num_classes]` (f32) -- span logits
+//! - `logits`: `[batch, num_words, max_width, num_classes]` (f32) -- span logits
 //!
 //! ## Usage
 //!
@@ -32,7 +32,7 @@
 //! use anno::backends::gliner_poly::GLiNERPoly;
 //! use anno::backends::inference::ZeroShotNER;
 //!
-//! let model = GLiNERPoly::new("knowledgator/gliner-bi-large-v1.0")?;
+//! let model = GLiNERPoly::new(anno::models::GLINER_POLY)?;
 //! let entities = model.extract_with_types(
 //!     "John works at Apple in Cupertino",
 //!     &["person", "organization", "location"],
@@ -89,24 +89,35 @@ use std::sync::Mutex;
 
 /// Poly-Encoder GLiNER backend for zero-shot NER with inter-label interactions.
 ///
-/// Unlike the bi-encoder GLiNER (`GLiNEROnnx`), the poly-encoder fuses text and
-/// entity type representations through cross-attention before scoring spans. This
-/// allows label-to-label and label-to-text interactions during encoding.
-///
-/// Requires the `onnx` feature and a compatible ONNX export.
+/// The native runtime accepts prepared split and fused ONNX graphs.
 #[cfg(feature = "onnx-local")]
 pub struct GLiNERPoly {
     session: Mutex<ort::session::Session>,
     /// The repository exporter emits a separate model producing label embeddings.
-    label_encoder: Option<Mutex<ort::session::Session>>,
+    label_encoder: Option<Mutex<SplitLabelEncoder>>,
     source_only_text: bool,
-    /// Text tokenizer (DeBERTa-v3 vocab, ~128k tokens).
+    /// Tokenizer paired with the text encoder.
     tokenizer: std::sync::Arc<tokenizers::Tokenizer>,
-    /// Label tokenizer (BGE vocab, 30522 tokens) -- separate because the bi-encoder
-    /// uses different encoders for text and entity labels.
+    /// Tokenizer paired with the label encoder.
     label_tokenizer: std::sync::Arc<tokenizers::Tokenizer>,
     model_name: String,
     is_quantized: bool,
+}
+
+#[cfg(feature = "onnx-local")]
+struct SplitLabelEncoder {
+    session: ort::session::Session,
+    latest: Option<(Vec<String>, std::sync::Arc<ort::value::DynValue>)>,
+}
+
+#[cfg(feature = "onnx-local")]
+impl SplitLabelEncoder {
+    fn new(session: ort::session::Session) -> Self {
+        Self {
+            session,
+            latest: None,
+        }
+    }
 }
 
 #[cfg(feature = "onnx-local")]
@@ -344,6 +355,70 @@ mod tests {
 
     #[cfg(feature = "onnx-local")]
     #[test]
+    #[ignore = "requires the prepared gliner-bi-edge-v2.0 FP32 export"]
+    fn time_edge_split_label_reuse() {
+        use std::{path::Path, time::Instant};
+        let path = std::env::var_os("GLINER_POLY_MODEL_PATH").expect("set GLINER_POLY_MODEL_PATH");
+        let model = GLiNERPoly::from_dir_with_options(Path::new(&path), 3, 1).unwrap();
+        let labels = [
+            "person",
+            "organization",
+            "location",
+            "date",
+            "product",
+            "work of art",
+            "disease",
+            "event",
+        ];
+        let mut reversed = labels;
+        reversed.reverse();
+        let extract = |schema: &[&str]| {
+            model
+                .extract("Marie Curie worked in Paris.", schema, 0.35)
+                .unwrap()
+        };
+        for schema in [&labels[..], &reversed, &["location", "product"]] {
+            let scores = |entities: Vec<Entity>| {
+                entities
+                    .into_iter()
+                    .map(|e| {
+                        (
+                            e.start(),
+                            e.end(),
+                            e.entity_type,
+                            e.confidence.value().to_bits(),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let fresh = scores(extract(schema));
+            assert!(!fresh.is_empty());
+            assert_eq!(fresh, scores(extract(schema)));
+        }
+        for alternate in [false, true, false, true] {
+            let mut times = Vec::new();
+            for i in 0..31 {
+                let schema = if alternate && i % 2 == 1 {
+                    &reversed
+                } else {
+                    &labels
+                };
+                let start = Instant::now();
+                std::hint::black_box(extract(schema));
+                if i > 0 {
+                    times.push(start.elapsed().as_secs_f64() * 1000.0);
+                }
+            }
+            times.sort_by(f64::total_cmp);
+            println!(
+                "alternate={alternate} p50={:.3} ms",
+                (times[14] + times[15]) / 2.0
+            );
+        }
+    }
+
+    #[cfg(feature = "onnx-local")]
+    #[test]
     fn split_export_routes_label_embeddings_and_preserves_source_offsets() {
         let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/bughunt7_data");
         let dir = tempfile::tempdir().unwrap();
@@ -372,15 +447,60 @@ mod tests {
         assert_eq!(attention, [1, 1, 1]);
         assert_eq!(words, [1, 2, 3]);
         let text = "À John   Smith!";
-        for labels in [["location", "person"], ["person", "location"]] {
+        let cached_value = |model: &GLiNERPoly| {
+            let encoder = model.label_encoder.as_ref().unwrap().lock().unwrap();
+            std::sync::Arc::clone(&encoder.latest.as_ref().unwrap().1)
+        };
+        let mut previous = None;
+        for (labels, expect_hit) in [
+            (["location", "person"], false),
+            (["location", "person"], true),
+            (["person", "location"], false),
+            (["person", "location"], true),
+            (["John", "location"], false),
+            (["location", "person"], false),
+        ] {
             let entities = model.extract(text, &labels, 0.5).unwrap();
             assert_eq!(entities.len(), 1);
             let entity = &entities[0];
-            assert_eq!(entity.entity_type, EntityType::Person);
             assert_eq!((entity.start(), entity.end()), (2, 14));
             assert_eq!(entity.text, "John   Smith");
+
+            let current = cached_value(&model);
+            assert_eq!(
+                previous
+                    .as_ref()
+                    .is_some_and(|value| std::sync::Arc::ptr_eq(value, &current)),
+                expect_hit
+            );
+            previous = Some(current);
+
+            // A freshly loaded instance always encodes the schema; compare the
+            // selected label and exact score after a hit, change, or permutation.
+            let fresh = GLiNERPoly::from_dir(dir.path()).unwrap();
+            let expected = fresh.extract(text, &labels, 0.5).unwrap();
+            assert_eq!(entity.entity_type, expected[0].entity_type);
+            assert_eq!(entity.confidence, expected[0].confidence);
+            assert!(!std::sync::Arc::ptr_eq(
+                &cached_value(&model),
+                &cached_value(&fresh)
+            ));
+            if labels.contains(&"person") {
+                assert_eq!(entity.entity_type, EntityType::Person);
+            }
         }
         assert!(model.extract(text, &["location"], 0.5).unwrap().is_empty());
+        let large_label = "x".repeat(4 * 1024 * 1024);
+        let entities = model.extract(text, &[&large_label, "person"], 0.5).unwrap();
+        assert_eq!(entities[0].entity_type, EntityType::Person);
+        assert!(model
+            .label_encoder
+            .as_ref()
+            .unwrap()
+            .lock()
+            .unwrap()
+            .latest
+            .is_none());
         std::fs::remove_file(dir.path().join("label_encoder.onnx")).unwrap();
         assert!(!export::Export::ready(dir.path()));
         assert!(GLiNERPoly::from_dir(dir.path()).is_err());
@@ -390,16 +510,9 @@ mod tests {
     #[cfg(feature = "onnx-local")]
     fn test_gliner_poly_name_onnx() {
         // Verify that GLiNERPoly::new fails gracefully with a bad model name.
-        // Skip if a local cache exists, because new() finds the cached model
-        // before ever consulting the model_name argument.
-        for cache in &local_model_cache_candidates() {
-            if cache.join("model.onnx").exists() && cache.join("tokenizer.json").exists() {
-                eprintln!(
-                    "skipping: local gliner-poly cache exists at {}",
-                    cache.display()
-                );
-                return;
-            }
+        // Explicit environment overrides apply even to named requests.
+        if std::env::var_os("GLINER_POLY_MODEL_PATH").is_some_and(|path| !path.is_empty()) {
+            return;
         }
         let err = GLiNERPoly::new("nonexistent/model-that-does-not-exist").unwrap_err();
         assert!(

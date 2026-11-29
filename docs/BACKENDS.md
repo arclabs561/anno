@@ -25,16 +25,34 @@ When preparing a checkpoint inside this checkout, use the ignored top-level `mod
 
 ### Defaults by task
 
-| Request | Selection when you omit `--model` |
+| Request | Automatic selection |
 |---|---|
-| `anno extract` with ordinary text or an output filter such as `--types PER` | Uses the Stacked backend. Compiled features and available weights determine which layers run. |
-| `anno extract --extract-types 'musician,instrument'` | Tries prepared Otter Cross, configured GLiNEREL, then prepared Otter Bi. With `gliner2-fastino`, a prepared local GLiNER2.5 checkpoint is the next candidate. Then it tries native GLiNER when the build and download settings allow it. If none can run, the command explains how to prepare a schema-capable model. |
-| `anno extract --extract-relations` | Prefers configured GLiNEREL or a prepared joint GLiNER-RelEx export. Otherwise uses the normal extraction and relation fallback. JSON output identifies the selected model and relation producer. |
+| `anno extract`, `anno batch`, or ordinary extraction with an output filter such as `--types PER` | Tries prepared BERT ONNX, NuNER, native GLiNER, Candle BERT, Otter Cross, Otter Bi, GLiNEREL, GLiNER2.5, GLiNER Bi and GLiNER Candle, in order. A prepared specialist can serve ordinary extraction on its own. With downloads enabled, BERT ONNX precedes native GLiNER and Candle BERT. A Candle-only build can prepare the fixed English inventory with `anno models download candle-ner`. |
+| `anno extract --extract-types 'musician,instrument'` | Tries prepared Otter Cross, Otter Bi, GLiNEREL, GLiNER2.5 (with `gliner2-fastino`), native GLiNER, GLiNER Bi and GLiNER Candle in order. Local candidates take precedence over downloads. |
+| `anno extract --extract-relations`, with or without custom entity labels | Requires configured GLiNEREL or a prepared joint GLiNER-RelEx export. If neither loads, the command reports how to prepare a relation model. |
+| `anno privacy` or any `--types` list containing `PERSON` | Uses the trained NER selection for ordinary text plus the structured PII scanner and pattern backend. Without a usable trained checkpoint, the command reports a setup error before writing output. |
+| `anno privacy --types DOB,ADDRESS,CONTACT,ID_NUMBER` or a subset other than CONTACT alone | Uses local patterns for potential birth dates, street addresses, contacts and identifier formats. Filtering follows the requested categories. |
 | `anno privacy --types CONTACT` | Uses a prepared GLiNER2-PII with local contact rules. A build or installation without that checkpoint uses the local rules. This route does no model downloads. [Contact masking results](models/gliner2-pii.md) |
 
-On 80 custom-schema test sentences, Otter Cross led the four prepared backends at 69.97% exact typed-span F1. GLiNEREL used the least memory and had the lowest warm latency. On 128 English news sentences with three conventional labels, selecting `--model bert-onnx` gave 88.10% F1 versus 80.47% for the fully prepared default stack. [Paired results, source coverage and timing](eval/ner-defaults-panel.md)
+On 80 custom-schema sentences from CrossNER music and politics and English and Russian MultiNERD, Otter Cross led the four tested backends at 69.97% exact typed-span F1. GLiNEREL used the least memory and had the lowest warm latency. In the 2026-11-29 replay on 128 English CoNLL news sentences, BERT scored 87.09% F1 versus 81.41% for the fully prepared Stacked backend. That comparison counted only person, organization and location mentions. [Paired results, source coverage and timing](eval/ner-defaults-panel.md)
 
-Passing `--model` selects that backend explicitly. An extraction model specified by the active profile also takes precedence over automatic selection.
+An active profile can supply the model when the CLI selector is omitted.
+Passing `--model auto` explicitly requests task-aware selection. Within each
+row, the CLI tries eligible local candidates before download-capable candidates,
+skipping backends absent from the build. Otter and GLiNEREL require configured
+worker assets. GLiNER2.5 needs `gliner2-fastino` and a prepared checkpoint. A named
+backend such as `--model bert-onnx` selects that implementation directly.
+`ANNO_NO_DOWNLOADS=1` restricts selection to locally available assets. If
+automatic extraction cannot load a trained model, it reports setup guidance.
+The standard BERT checkpoint has a fixed CoNLL label inventory (PER, ORG, LOC
+and MISC). `--types` filters emitted labels. Use `--extract-types` for a new
+label such as `musical instrument`. For rules, run
+`anno extract --model pattern --text 'Contact reader@example.org'` or
+`anno extract --model heuristic --text 'Marie Curie visited Paris.'`. The
+`stacked` and fitted `crf` backends are also explicit choices.
+[CLI routing](../crates/anno-cli/src/cli/commands/model_routing.rs)
+
+The same learned-model selection applies to `batch`, `pipeline`, `watch`, `explain`, `debug`, `dataset context`, `singleton`, and raw-text `cross-doc` and `export`. For example, `anno explain --text 'Marie Curie worked in Paris.'` reruns ordinary extraction to report each mention’s provenance. If the original extraction used a specific model, pass that model to `explain` too. Cross-document imports and exports of saved annotation documents reuse their annotations and work offline without model files. The singleton command clusters the extracted mentions with its local heuristic coreference resolver.
 
 ### Model entry points
 
@@ -58,7 +76,7 @@ To review label definitions offline, use the authors' DiZiNER disagreement analy
 
 | You have | You need | Route to try | What controls the result |
 |---|---|---|---|
-| Text containing emails, dates, URLs or amounts | Typed occurrences, without model weights | `anno extract --model pattern` | Each field has a supported set of formats. Check exact typed spans against examples from the application. [Patterns and heuristics](#patterns-heuristics-and-composed-defaults) |
+| Text containing emails, dates, URLs or amounts | Typed occurrences, without model weights | `anno extract --model pattern` | Each field has a supported set of formats. Check exact typed spans against examples from the application. [Patterns and heuristics](#patterns-heuristics-and-composed-models) |
 | Text and a fixed tag inventory matching a trained model | Conventional named entities | `anno extract --model bert-onnx` with a pinned checkpoint | The checkpoint’s BIO mapping defines the available labels. [Checkpoint selection](#selecting-ner-checkpoints) |
 | Text and entity labels supplied at runtime | Typed mention spans | `anno extract --model gliner --extract-types person,organization` or `--model nuner` | GLiNER v1 scores prompted spans. NuNER Zero and Zero-4k score words and merge adjacent same-label words. NuNER Zero-span scores trained multiword candidates directly. Verify the actual checkpoint and language on your data. [Span export details](#span-width-exports-max_width) · [Native checkpoint replays](../scripts/qa/checkpoint_replay/README.md) |
 | Text and custom labels in the GLiNER2.5 schema budget | A flat set of labeled spans | `anno extract --model gliner25` with `GLINER25_MODEL_DIR` | The native boundary export uses a shared 512-token prompt/text window and rejects oversized input. The separate `anno joint` entry point accepts a relation schema. [GLiNER2.5](#fastino-gliner25) |
@@ -67,19 +85,21 @@ To review label definitions offline, use the authors' DiZiNER disagreement analy
 | Text and a typed relation schema with graph constraints | Mention IDs and a constrained document graph | `anno joint --checkpoint CHECKPOINT --schema schema.json --text 'Ada founded Acme.'` | The upstream Python JointIE provider scores overlapping windows, then decodes one graph. Only co-window candidates have direct model scores. Output exposes scored windows, feasibility and derived edges. [Schema, example and runtime](#fastino-gliner25) |
 | UTF-8 text or your document’s sentences in token order | Mention detections, coreference clusters and directed **concept** edges | JEREX Python prediction, then the Rust `import_jerex` example | Pass `--input-format text` for character offsets. The checkpoint supplies the label set. The importer retains endpoint memberships. [Text input and offsets](QA.md) · [Checkpoint and import commands](eval/joint-stage-baseline.md) |
 
-The GLiNER name covers several interfaces. When labels repeat across many documents, `gliner-poly` can use a split text encoder, label encoder and fusion head. When the desired output is a document category or structured fields, the Fastino GLiNER2 Rust backend exposes `classify` and `extract_structure`. Those return different output types from the GLiNER2.5 boundary NER and JointIE routes above. [Split encoder setup](#selecting-ner-checkpoints) · [Fastino API](../crates/anno/src/backends/gliner2_fastino/mod.rs)
+The GLiNER name covers several interfaces. When labels repeat across many documents, `gliner-poly` can use a split text encoder, label encoder and fusion head. When the desired output is a document category or structured fields, the Fastino GLiNER2 Rust backend exposes `classify` and `extract_structure`. Those return different output types from the GLiNER2.5 boundary NER and JointIE routes above. [Split encoder setup](#gliner-bi-checkpoints) · [Fastino API](../crates/anno/src/backends/gliner2_fastino/mod.rs)
 
 For NuNER Zero-4k, FP32 and QUInt8 both scored 50.7% exact span-and-label F1 on 24 hash-selected English MultiNERD test sentences at threshold 0.5. Across all 38 inputs, including separate Unicode and constructed long-text cases, the two graphs returned different spans on ten. The checkpoint card lists English, and one long-input case uses Russian. The smaller graph is an experimental option for callers who can check their own labels and threshold. FP32 remains the reference. [Labeled comparison and artifact sizes](eval/nuner-4k-labeled.md)
 
 For overlapping or nested mentions, inspect W2NER’s word-grid output and the simplifications in its local export. For a hosted model, UniversalNER uses a configured chat-completions endpoint. API availability, model ID and offset recovery then become part of the run. [W2NER export](#architecture-specific-gotchas) · [LLM setup](#neural-llm-feature-llm)
 
-The extraction default `stacked` combines rules and available models. Its ONNX configuration attempts BERT and NuNER, then tries GLiNER if neither loads. Its rule layers can still extract entities without a neural model. For a deterministic rule-only run, select `pattern` explicitly. `ANNO_NO_DOWNLOADS=1` permits cached weights. Evaluation IDs can differ from CLI names, for example `bert_onnx` and `gliner_onnx` in evaluations versus `--model bert-onnx` and `--model gliner` in extraction. [Evaluation panels](../scripts/qa/core-panel.json) · [CLI model selectors](../crates/anno-cli/src/cli/parser.rs)
+The explicit `stacked` backend combines patterns, heuristics and available
+neural layers. Evaluation IDs can differ from CLI names, for example
+`bert_onnx` and `gliner_onnx` in evaluations correspond to `--model bert-onnx`
+and `--model gliner`. [Evaluation panels](../scripts/qa/core-panel.json) · [CLI model selectors](../crates/anno-cli/src/cli/parser.rs)
 
-Rust `anno::extract` also constructs the default stack. The Python
-`anno_py.extract` convenience function and `Extractor()` explicitly construct
-pattern and heuristic layers, including in ONNX builds. Python callers select
-`Extractor(backend="bert")` or `Extractor(backend="gliner")` to run a neural
-NER backend in an ONNX-enabled wheel. [Python bindings](../crates/anno-py/README.md)
+Rust `anno::extract` and Python `anno_py.extract` and `anno_py.Extractor()` use
+trained models for ordinary NER. If none can load, the error explains how to
+prepare a model. Python callers who want rule-based extraction can choose
+`anno_py.Extractor(backend="offline")`. [Rust API](../crates/anno/src/lib.rs) · [Python API](../crates/anno-py/README.md)
 
 ### Build the Rust library for local ONNX weights
 
@@ -142,7 +162,7 @@ For a reproducible comparison, use the tracked QA procedure with fixed example b
 | `w2ner` | Word-word grids (nested) | No | beta | `ljynlp/w2ner-bert-base` |
 | `tplinker` | Handshaking tagging (joint entity+relation) | No | beta | Local three-head checkpoint; runtime uses a heuristic when no ONNX graph is present |
 | `glirel` | DeBERTa encoder + scoring head (relations) | Yes | beta | `jackboyla/glirel-large-v0` |
-| `gliner_poly` | Poly-encoder with label attention fusion | Yes | WIP | `knowledgator/gliner-bi-large-v1.0` (also: `gliner-bi-small-v1.0`, `modern-gliner-bi-large-v1.0`, `modern-gliner-bi-base-v1.0`; the `gliner-poly-*-v1.0` repos are model cards only with no weights) |
+| `gliner_poly` | Separate text and label encoders with span scoring | Yes | beta | `knowledgator/gliner-bi-large-v2.0`. [Four verified v2 sizes and export instructions](#gliner-bi-checkpoints) |
 | `gliner_pii` | GLiNER PII Edge (60+ PII categories) | Yes | beta | `knowledgator/gliner-pii-edge-v1.0` |
 | `gliner_relex` | Span NER and directed pair scoring from a local joint export | Yes | beta | `knowledgator/gliner-relex-large-v1.0` |
 | `deberta_v3` | DeBERTa-v3 NER (local export) | No | beta | Export `ficsort/deberta-v3-base-conll2003-ner` |
@@ -264,70 +284,118 @@ uv run scripts/nuner_4k_import.py letter.txt person location > mentions.jsonl
 anno dataset import --format jsonl --input mentions.jsonl --source-text letter.txt --output imported.jsonl
 ```
 
-For a compact two-encoder alternative, run the following with the `onnx` feature:
+#### GLiNER Bi checkpoints
+
+Use a CLI built with `onnx-local` or `onnx` and select `gliner-poly` explicitly
+for zero-shot span extraction. Its four v2
+checkpoints pair an Ettin text encoder with a separate label encoder. Large v2
+is the default source for this backend and its exporter. Each source needs a
+prepared ONNX export. The table links the exact model and tokenizer revisions.
+
+| Size | GLiNER Bi model | Label tokenizer | CrossNER FP32 micro F1 | CrossNER INT8 micro F1 |
+|---|---|---|---:|---:|
+| Edge | [gliner-bi-edge-v2.0](https://huggingface.co/knowledgator/gliner-bi-edge-v2.0/tree/3a401e4902d93df04971c795fb1f42f37801aced) | [sentence-transformers/all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41) | 51.71% | 48.26% |
+| Small | [gliner-bi-small-v2.0](https://huggingface.co/knowledgator/gliner-bi-small-v2.0/tree/3d74c1bf459b8b1c0be1ecbddd679416ce005418) | [sentence-transformers/all-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L12-v2/tree/a50ef00143b4d5391434df20ae11632588ac25be) | 53.87% | 52.50% |
+| Base | [gliner-bi-base-v2.0](https://huggingface.co/knowledgator/gliner-bi-base-v2.0/tree/3fdae58db008a8b4e0a803a920ce9bf6566aceed) | [BAAI/bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5/tree/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a) | 54.42% | 53.38% |
+| Large | [gliner-bi-large-v2.0](https://huggingface.co/knowledgator/gliner-bi-large-v2.0/tree/71eec1d5fe57684cd6669ad8a1e1e3e7401a9a55) | [BAAI/bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5/tree/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a) | 56.61% | 56.04% |
+
+All eight exports used a width-12 grid at threshold 0.5 on the same 20 English
+music and 20 politics sentences, with 278 annotated mentions. Each domain used
+its full fixed label set. Exact span and type determined each match. Large FP32
+recovered 167 mentions in 312 predictions. Large INT8 recovered 153 in 268.
+[CrossNER counts and fingerprints](eval/gliner-bi-crossner.json) · [Enrollment and replay](eval/ner-defaults-panel.md)
+
+To prepare Edge, stage its publisher files and label tokenizer together.
 
 ```sh
+variant=edge
 hf download knowledgator/gliner-bi-edge-v2.0 \
     --revision 3a401e4902d93df04971c795fb1f42f37801aced --local-dir /tmp/gliner-bi-edge-source
 hf download sentence-transformers/all-MiniLM-L6-v2 \
     --revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 \
     --local-dir /tmp/gliner-bi-edge-source/labels_tokenizer \
     --include config.json tokenizer.json tokenizer_config.json special_tokens_map.json vocab.txt
-HF_HUB_OFFLINE=1 uv run --with 'gliner==0.2.30' scripts/export_gliner_poly_onnx.py \
-    --model /tmp/gliner-bi-edge-source \
-    --strategy manual --output /tmp/gliner-bi-edge
-GLINER_POLY_MODEL_PATH=/tmp/gliner-bi-edge anno extract --model gliner-poly \
-    --extract-types person,location 'Marie Curie worked in Paris.'
 ```
 
-GLiNER 0.2.30 loads the nested `labels_tokenizer/` directory from the local
-checkpoint. The source directory can be moved intact before conversion.
-The verified edge export returned `Marie Curie` (PER, 0–11) and `Paris`
-(LOC, 22–27). Both offsets are half-open character ranges.
+For Small, Base or Large, set `variant` to `small`, `base` or `large` and use
+the manifest-based preparation command. It verifies every staged file against
+the model and label tokenizer hashes.
 
-Run `bash scripts/qa/bench_gliner_edge.sh NEW_OUTPUT_DIRECTORY` from the checkout to
-score the pinned pretrained Edge v2.0 checkpoint on a 100-sentence WikiGold panel (seed 42). The runner prepares
-a fresh export and writes the native benchmark report, JSON metrics and source revisions.
-At threshold 0.5, 143 of 191 predicted entities matched the span and type of one of
-224 reference entities (74.9% precision, 63.8% recall, 68.9% micro F1).
-[Measured checkpoint and corpus](eval/gliner-edge-wikigold.json)
+```sh
+variant=small
+uv run --python 3.12 --with huggingface_hub scripts/qa/gliner_bi_large/replay.py \
+    --variant "$variant" prepare "/tmp/gliner-bi-$variant-source" --fetch
+```
+
+With either source prepared, export the split FP32 graphs and extract the two
+requested labels. The manual exporter writes `model.onnx` for text scoring and
+`label_encoder.onnx` for label embeddings. Add `--quantize` during export to
+select INT8 in its inventory. Separate output directories keep both precisions
+available at once.
+
+```sh
+export GLINER_POLY_MODEL_PATH="/tmp/gliner-bi-$variant"
+HF_HUB_OFFLINE=1 uv run --with 'gliner==0.2.30' --with 'transformers==5.22.2' \
+    scripts/export_gliner_poly_onnx.py --model "/tmp/gliner-bi-$variant-source" \
+    --output "$GLINER_POLY_MODEL_PATH" --strategy manual --max-width 12
+ANNO_NO_DOWNLOADS=1 anno extract --model gliner-poly --extract-types person,location \
+    --text 'Marie Curie worked in Paris.'
+```
+
+The verified Edge FP32 export returned `Marie Curie` (PER, 0–11) and `Paris`
+(LOC, 22–27). Both offsets are half-open character ranges. In Rust, load a
+prepared directory with `GLiNERPoly::from_dir` and call `extract` on the same
+model for each document. The native backend is enabled by `onnx-local` or
+`onnx`. Python's ONNX-enabled `anno_py.Extractor` accepts `backend="gliner-poly"`,
+a prepared directory as `model`, and the requested `labels` and `threshold`.
+[Rust API](../crates/anno/src/backends/gliner_poly/inference.rs) · [Python API](../crates/anno-py/README.md)
+
+A loaded split model reuses its latest ordered label schema across calls. It
+retains up to 4 MiB for the labels and embeddings. On a shared AMD EPYC 9V45
+CPU with one ONNX Runtime intra-op thread, the FP32 Edge export above took
+5.8–6.1 ms median to extract the same sentence with eight unchanged labels.
+Alternating the eight labels between forward and reverse order required a
+fresh label-encoder pass and took 1.37–1.95 s median. This export pads each
+label to 512 tokens. The replay measures two blocks of 30 warm calls per
+condition in one process and checks that cached and recomputed scores agree.
+
+```sh
+GLINER_POLY_MODEL_PATH=/tmp/gliner-bi-edge cargo test --locked -p anno \
+    --no-default-features --features onnx-local --lib time_edge_split_label_reuse \
+    -- --ignored --nocapture
+```
+
+A separate Edge FP32 run on WikiGold sampled 100 sentences with seed 42.
+At threshold 0.5, 143 of 191 predictions matched one of 224 reference
+entities by span and type (74.9% precision, 63.8% recall, 68.9% micro F1).
+To replay with the native evaluator, run
+`bash scripts/qa/bench_gliner_edge.sh NEW_OUTPUT_DIRECTORY` from the checkout.
+The runner pins the model revision and corpus bytes. The historical receipt
+does not identify a separate label-tokenizer revision. [WikiGold receipt](eval/gliner-edge-wikigold.json)
 
 #### Span-width exports (`max_width`)
 
-`gliner`, `gliner_poly`, and `gliner_multitask` score a fixed grid of word
-spans per position. The grid width is an **export property**, not a runtime
-knob: the decoder reads it from the output tensor (`[1, words, max_width,
-classes]`, or derives it from `[1, words * max_width, classes]`). An export
-built with `max_width = 1` scores only single-word spans. Returning a multiword
-mention from such scores requires a merging rule, as in NuNER Zero.
+For span-scoring exports, `max_width` is the maximum number of source words
+in one candidate. The Bi decoder reads the span grid as
+`[1, words, max_width, classes]`. The shared-encoder GLiNER decoder also
+accepts flattened span grids. A width-one span head scores individual words.
+Returning a multiword mention from those predictions requires a merging rule,
+as in NuNER Zero.
 
-For parity with a checkpoint trained at width 12, keep all 12 candidates per word position in the export. The default
+For a checkpoint trained at width 12, keep that width in the export. The default
 `onnx-community/gliner_small-v2.1` export satisfies this (its
 `gliner_config.json` records `max_width: 12`). Check any other model
-directory before benchmarking:
+width-12 export before benchmarking:
 
 ```sh
-python3 - <<'PY'
+python3 - "$GLINER_POLY_MODEL_PATH/gliner_config.json" <<'PY'
 import json, pathlib, sys
-cfg = json.loads(pathlib.Path("<model-dir>/gliner_config.json").read_text())
-width = cfg.get("max_width")
-sys.exit(0 if isinstance(width, int) and width >= 12 else f"max_width={width} < 12")
+width = json.loads(pathlib.Path(sys.argv[1]).read_text()).get("max_width")
+sys.exit(0 if width == 12 else f"expected max_width=12, got {width}")
 PY
 ```
 
-To regenerate a local poly/bi-encoder export at the required width:
-
-```sh
-hf download knowledgator/gliner-bi-large-v2.0 \
-    --revision 71eec1d5fe57684cd6669ad8a1e1e3e7401a9a55 --local-dir /tmp/gliner-bi-large-source
-hf download BAAI/bge-base-en-v1.5 \
-    --revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a \
-    --local-dir /tmp/gliner-bi-large-source/labels_tokenizer \
-    --include config.json tokenizer.json tokenizer_config.json special_tokens_map.json vocab.txt
-HF_HUB_OFFLINE=1 uv run --with 'gliner==0.2.30' scripts/export_gliner_poly_onnx.py \
-    --model /tmp/gliner-bi-large-source --output ~/.cache/anno/models/gliner-poly \
-    --strategy manual --max-width 12
-```
+The [GLiNER Bi recipe](#gliner-bi-checkpoints) exports each size with `--max-width 12`.
 
 The hosted FP32 replay regenerated both Large graphs offline. It found “Marie Curie” and “Paris” with person and location labels, then returned only “Paris” with the location label. [Hosted result](https://github.com/arclabs561/anno/actions/runs/46211778111/job/141186882490)
 
@@ -604,7 +672,7 @@ A linear-chain conditional random field (CRF) combines token scores from feature
 | `heuristic_crf` | Fixed feature and transition scores | deprecated | CLI `--model heuristic-crf` reproduces the legacy scorer |
 | `ensemble` | Weighted voting across backends | beta | Combines multiple backend outputs |
 
-Use `crf` and `hmm` for teaching and reproducible baselines. Anno’s model-development work prioritizes neural NER through native inference. The default stack composes its own available backends. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
+Use `crf` and `hmm` for teaching and reproducible baselines. Anno’s model-development work prioritizes neural NER through native inference. The explicit `stacked` backend composes its own available layers. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
 
 **Status**:
 
@@ -672,17 +740,17 @@ Pointers (for “what good looks like” in classical NER):
 - The McCallum CRF tutorial discusses the relationship between **HMMs** and **CRFs** in NLP. See: `https://people.cs.umass.edu/~mccallum/papers/crf-tutorial.pdf`
 - The CoNLL-2003 shared task paper summarizes baseline behavior and the variety of systems used at the time. See: `https://ar5iv.labs.arxiv.org/html/cs/0306050`
 
-### Patterns, heuristics, and composed defaults
+### Patterns, heuristics, and composed models
 
 | Backend | Method | Entity Types |
 |---------|--------|--------------|
-| `stacked` (default) | Pattern + heuristic, plus available ML layers with `onnx` | PER, ORG, LOC, DATE, MONEY, etc. |
+| `stacked` | Pattern + heuristic, plus available ML layers with `onnx` | PER, ORG, LOC, DATE, MONEY, etc. |
 | `pattern` | Regex | DATE, MONEY, EMAIL, URL, PHONE |
 | `heuristic` | Capitalization + context | PER, ORG, LOC |
 
 Use `pattern` in production for fields whose syntax determines the span, such as an email address or a URL. Check lookalikes and boundary cases against labeled examples for the field. A date in a URL path and a date beside that URL exercise different boundaries. [Regex property tests](../crates/anno/src/backends/regex/proptests.rs)
 
-The standalone `heuristic` name finder supplies a cheap teaching and offline evaluation baseline. The stack can also use it when neural inference is unavailable. Direct general-purpose person, organization and location extraction work toward trained neural backends.
+The explicit `heuristic` name finder supplies a teaching and offline evaluation baseline. The `stacked` backend can include it as a layer.
 
 ## GLiNER entity type limit
 
@@ -690,15 +758,10 @@ Cross-encoder GLiNER models (e.g. `gliner_small-v2.1`) encode entity type labels
 jointly with the input text. For large label sets, measure the chosen model and
 batch labels when that fits the workload.
 
-Use `anno extract --model gliner-poly` for the GLiNER Bi v2 edge and large
-checkpoints. Both pair an Ettin text encoder with a separate label encoder.
-The edge checkpoint uses all-MiniLM-L6-v2 for labels, and the large checkpoint
-uses BGE-base-en-v1.5. The manual ONNX exporter writes the text and span scorer
-to `model.onnx` and the label encoder to `label_encoder.onnx`. Set
-`GLINER_POLY_MODEL_PATH` to the complete export directory. The
-`gliner_candle` loader implements a single text encoder and a prompt projection.
-[Edge configuration](https://huggingface.co/knowledgator/gliner-bi-edge-v2.0/blob/3a401e4902d93df04971c795fb1f42f37801aced/gliner_config.json) ·
-[Large configuration](https://huggingface.co/knowledgator/gliner-bi-large-v2.0/blob/71eec1d5fe57684cd6669ad8a1e1e3e7401a9a55/gliner_config.json)
+For repeated custom-label extraction, the [GLiNER Bi setup](#gliner-bi-checkpoints)
+covers the split label encoder, all four v2 sizes and the measured cost of
+changing schemas. The hosted replay stages Small, Base or Large with its
+matching label tokenizer and checks FP32 and INT8. [Hosted workflow](../.github/workflows/gliner-bi-large.yml)
 
 ## Backend setup (export scripts and weights)
 
@@ -762,8 +825,8 @@ A few backends need more than a stock `optimum-cli export onnx`:
   results. It reloads each grounded export and records the checkpoint, artifact generation,
   native binary, ONNX Runtime and score differences in the receipt.
 - **GLiNER bi-encoder** (`gliner_poly`): produces **two** ONNX graphs --
-  a text encoder and a separate label encoder for the BGE
-  sentence-transformer label embeddings.
+  a text scorer and a separate label encoder. Edge and Small use MiniLM for
+  labels. Base and Large use BGE.
 - **F-coref**: bypass `fastcoref`'s spaCy-dependent high-level API and
   load via `transformers` directly; exports the DistilRoBERTa encoder
   as ONNX and the mention-ranking scorer as safetensors.
@@ -791,9 +854,10 @@ weights live under different repo names (`gliner-bi-*-v1.0`).
 
 #### GLiNER auto-export shortcut
 
-`gliner_onnx` runs `export_gliner_poly_onnx.py` automatically on first
-load if no ONNX is cached, so end users don't need to invoke the script
-manually for that one backend.
+When an ordinary `gliner_onnx` Hub request cannot find an ONNX graph and
+downloads are allowed, the loader attempts conversion from the repository's
+PyTorch weights if the exporter is available. A prepared v1 directory loads
+directly via `GLINER_MODEL_DIR`. Select a GLiNER Bi export with `GLINER_POLY_MODEL_PATH`. [Shared-encoder loader](../crates/anno/src/backends/gliner_onnx/inference.rs)
 
 ### Nuances
 
@@ -813,12 +877,13 @@ manually for that one backend.
   which is separate from the hf-hub cache (`~/.cache/huggingface/hub/`).
   Both are honored; just different conventions.
 - Quantization: most scripts accept `--quantize` to emit an int8 or
-  fp16 ONNX variant. The runtime loader prefers
-  `model_quantized.onnx` / `model_int8.onnx` when present.
+  fp16 ONNX variant. The shared-encoder loader can prefer
+  `model_quantized.onnx` or `model_int8.onnx`. A prepared GLiNER Bi export
+  follows its inventory’s precision even when both graph pairs are present.
 
 | Backend | Auto-download | Script | Default output | Path override |
 |---------|---------------|--------|----------------|---------------|
-| `gliner` / `gliner_onnx` | yes | (auto-export on first load if no ONNX cached) | hf-hub cache | `--` |
+| `gliner` / `gliner_onnx` | yes | Hub ONNX or conversion fallback | hf-hub cache | `GLINER_MODEL_DIR` |
 | `gliner_multitask` | yes | `--` | hf-hub cache | `--` |
 | `gliner2_fastino` | yes | `--` | hf-hub cache | `--` |
 | `bert_onnx` | yes | `--` | hf-hub cache | `BERT_ONNX_MODEL_PATH` (CLI) |
@@ -846,22 +911,23 @@ in its error message when the artifact is missing.
 
 Notes:
 
-- `gliner_poly` uses bi-encoder model weights (`gliner-bi-large-v1.0` family)
-  even though the backend name says "poly". The `gliner-poly-*-v1.0` HF repos
-  are model cards only with no weights. The default checkpoint requires an ONNX
-  export. Use `export_gliner_poly_onnx.py --strategy manual` for the split graph
-  format. The exporter writes `anno_poly_export.json`, which declares whether the
-  main graph uses embedded labels or token IDs and lists external weight files.
+- The opt-in `gliner_poly` backend and exporter default to
+  `knowledgator/gliner-bi-large-v2.0`. Large v1, Large v2, Base v2, Small v2 and
+  Edge v2 require a prepared ONNX export. The shared default directory can retain
+  an older installation. A named request uses its own Hub cache or a shared export
+  whose `gliner_config.json` records that model ID. An explicit
+  `GLINER_POLY_MODEL_PATH` takes precedence in discovery. In Rust,
+  `GLiNERPoly::from_dir(path)` loads that path directly. The default also accepts
+  an existing Large v1 Hub export when its Large v2 export is absent.
+  The exporter writes `anno_poly_export.json`, which identifies the graph interface,
+  selects the precision and lists external weight files.
   Automatic evaluation checks this inventory, both tokenizers and the declared files
   in `GLINER_POLY_MODEL_PATH`, the default cache, or the model's local Hugging Face
   snapshot. For an older self-contained export, run the same script with
   `--inventory-only --output DIRECTORY`. Explicit loading supports older exports
-  without an inventory. The native ONNX fixture checks label-sensitive
-  decoding and source offsets. For the pretrained Edge v2.0 result, see the [WikiGold panel](eval/gliner-edge-wikigold.json).
+  without an inventory. [Four-size CrossNER comparison and Edge WikiGold replay](#gliner-bi-checkpoints)
 - `tplinker` exports with random weights if no `--checkpoint` is provided;
   the runtime falls back to a heuristic mode when no ONNX is present.
-- `gliner_onnx` runs `export_gliner_poly_onnx.py` automatically on first
-  load if no ONNX file is in the cache (no manual step required).
 
 ## Helpers (not NER backends)
 
@@ -888,7 +954,7 @@ Some models only distribute PyTorch weights. Export scripts in `scripts/` conver
 
 | Script | Target model | Notes |
 |--------|-------------|-------|
-| `export_gliner_poly_onnx.py` | GLiNER bi-encoder (v1/v2) | Dual strategy: library export, then manual fallback. Produces `model.onnx` + `label_encoder.onnx` |
+| `export_gliner_poly_onnx.py` | GLiNER bi-encoder (v1/v2) | Manual strategy emits split text and label graphs. Fused exports accept label token IDs directly. |
 | `export_nuner_to_onnx.py` | NuNER Zero, Zero-span and Zero-4k | Uses Optimum for fixed labels and GLiNER for label-conditioned exports. The Zero-4k path verifies long-window FP32 scores. See the NuNER section for evaluator discovery and the measured INT8 comparison. |
 | `export_deberta_ner_to_onnx.py` | DeBERTa-v3 NER | Standard token classifier export |
 | `export_biomedical_ner_to_onnx.py` | d4data/biomedical-ner-all | Uses Optimum; optional INT8 quantization |
@@ -897,8 +963,6 @@ Some models only distribute PyTorch weights. Export scripts in `scripts/` conver
 | `export_glirel_onnx.py` | GLiREL | Relation extraction; falls back to PyTorch weights if ONNX export fails |
 | `export_gliner_relex_onnx.py` | GLiNER-RelEx | Exports entity logits or a trained joint graph with `--joint` |
 | `export_fcoref.py` | f-coref | Splits encoder (ONNX) from scorer heads (safetensors) |
-
-GLiNER ONNX backends (`gliner_onnx`) auto-export on first load if no ONNX file is cached. The auto-export calls `export_gliner_poly_onnx.py` via `uv run` or `python3`.
 
 ## Source of truth (generated at runtime)
 

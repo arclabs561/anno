@@ -14,7 +14,6 @@ from collections import Counter
 from pathlib import Path
 from urllib.request import urlopen
 
-import psutil
 from ner_language_length import MULTINERD_HASHES, MULTINERD_REVISION, SAUERKRAUT
 from nuner_fallback_routing import (
     BERT_CHECKPOINT,
@@ -220,6 +219,8 @@ def pinned_cache(directory, checkpoint, files, source):
 
 
 def measure(binary, arm, cases, env):
+    import psutil
+
     before = time.perf_counter()
     proc = subprocess.Popen(
         [binary, arm],

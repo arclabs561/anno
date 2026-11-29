@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -176,3 +177,24 @@ def test_local_gliner_v1_directory(monkeypatch, tmp_path):
         assert Path(result["provenance"]["checkpoint"]) == model
         cli_spans = sorted((e["type"], e["text"], e["start"], e["end"]) for e in result["entities"])
         assert cli_spans == expected
+
+
+@pytest.mark.skipif(not anno_py.__onnx_enabled__, reason="requires an ONNX wheel")
+def test_local_gliner_poly_directory(monkeypatch, tmp_path):
+    fixtures = Path(__file__).resolve().parents[2] / "anno/tests/bughunt7_data"
+    model = tmp_path / "split"
+    shutil.copytree(fixtures / "gliner_poly_split", model)
+    tokenizer = fixtures / "hf_home/hub/models--bh7--gliner-span/snapshots/fixture/tokenizer.json"
+    for name in ["tokenizer.json", "label_tokenizer.json"]:
+        shutil.copyfile(tokenizer, model / name)
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("ANNO_NO_DOWNLOADS", "1")
+    monkeypatch.setenv("GLINER_POLY_MODEL_PATH", str(tmp_path / "absent"))
+    text = "À John   Smith!"
+    extractor = anno_py.Extractor(backend="gliner-poly", model=model, labels=["location", "person"])
+    expected = [("PER", "John   Smith", 2, 14)]
+    for _ in range(2):
+        row = extractor.extract(text)
+        assert [(e.label, e.text, e.start, e.end) for e in row] == expected
+    monkeypatch.setenv("GLINER_POLY_MODEL_PATH", str(model))
+    assert anno_py.Extractor(backend="gliner-poly", labels=["location"]).extract(text) == []

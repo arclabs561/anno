@@ -22,7 +22,7 @@ pub struct ExplainArgs {
     pub span: Option<String>,
 
     /// Model backend to use for explanation
-    #[arg(short, long, default_value = "stacked")]
+    #[arg(short, long, default_value = "auto")]
     pub model: ModelBackend,
 
     /// Show other returned entities overlapping this span
@@ -61,7 +61,7 @@ pub fn run(args: ExplainArgs) -> Result<(), String> {
     };
 
     // Create model and extract entities
-    let model = args.model.create_model()?;
+    let (_, model) = super::extract::load_general_model(args.model)?;
     let entities = model
         .extract_entities(&text, None)
         .map_err(|e| format!("Extraction failed: {}", e))?;

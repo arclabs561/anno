@@ -10,13 +10,23 @@ See the [quickstart](QUICKSTART.md) for profile applicability.
 | --- | --- |
 | `anno [OPTIONS] [TEXT]... [COMMAND]` | — |
 | `anno extract [OPTIONS] [POSITIONAL]...` | `-t, --text`, `-f, --file`, `--input-source-map`, `-m, --model`, `-l, --label`, `--types`, `--extract-types`, `--extract-relations`, `--relation-types`, `--relation-threshold`, `--relation-max-span-distance`, `--threshold`, `--expected-types`, `--format`, `--context-window`, `--include-sentence`, `--export`, `--export-graph`, `--url`, `--html-source-spans`, `--clean`, `--normalize`, `--detect-lang`, `--export-format`, `--negation`, `--quantifiers`, `-v, --verbose`, `-q, --quiet` |
+| `anno relik [OPTIONS] --checkpoint <CHECKPOINT> --candidates <CANDIDATES>` | `--checkpoint`, `--candidates`, `--text`, `--python` |
+| `anno glidre [OPTIONS] --upstream <UPSTREAM> --model-dir <MODEL_DIR> --input <INPUT> --schema <SCHEMA>` | `--upstream`, `--model-dir`, `--input`, `--schema`, `--threshold`, `--device`, `--python` |
+| `anno mhel [OPTIONS] <COMMAND>` | `--python` |
+| `anno mhel retrieve [OPTIONS] --upstream <UPSTREAM> --model-dir <MODEL_DIR> <--documents <DOCUMENTS>|--dataset <DATASET>>` | `--python`, `--upstream`, `--model-dir`, `--documents`, `--dataset`, `--top-k`, `--device`, `--bounded-index` |
+| `anno mhel rerank [OPTIONS] --upstream <UPSTREAM> --model-dir <MODEL_DIR> --candidates <CANDIDATES> <--documents <DOCUMENTS>|--dataset <DATASET>>` | `--python`, `--upstream`, `--model-dir`, `--documents`, `--dataset`, `--candidates`, `--top-k`, `--threshold`, `--seed` |
+| `anno mhel import [OPTIONS] --dataset <DATASET> --predictions <PREDICTIONS>` | `--dataset`, `--python`, `--predictions` |
+| `anno corpipe [OPTIONS] --predictor <PREDICTOR> --checkpoint <CHECKPOINT> --tokenizer-model <TOKENIZER_MODEL>` | `--predictor`, `--checkpoint`, `--tokenizer-model`, `--text`, `--format`, `--python` |
 | `anno joint [OPTIONS] --checkpoint <CHECKPOINT> --schema <SCHEMA>` | `--checkpoint`, `--schema`, `--text`, `--window-words`, `--overlap-words`, `--python` |
 | `anno debug [OPTIONS] [TEXT]...` | `-t, --text`, `-f, --file`, `--url`, `--clean`, `--normalize`, `--detect-lang`, `--export-graph`, `-m, --model`, `--html`, `--export`, `--export-format`, `-o, --output`, `--coref`, `--link-kb`, `-q, --quiet`, `-v, --verbose` |
 | `anno viz [OPTIONS] <COMMAND>` | — |
-| `anno viz tradeoff [OPTIONS] [INPUT]` | `-o, --output`, `--format`, `--title` |
+| `anno viz list [OPTIONS]` | `--dataset`, `--json`, `--catalog` |
+| `anno viz render [OPTIONS] [STUDY|INPUT]` | `-o, --output`, `--format`, `--catalog` |
+| `anno viz tradeoff [OPTIONS] [INPUT]` | `-o, --output`, `--format`, `--title`, `--x-axis` |
 | `anno viz errors [OPTIONS] [INPUT]` | `-o, --output`, `--format`, `--title` |
 | `anno viz overlap [OPTIONS] [INPUT]` | `-o, --output`, `--format`, `--title` |
-| `anno eval [OPTIONS] [POSITIONAL]...` | `-t, --text`, `-f, --file`, `-m, --model`, `--predictions`, `--metric`, `-g, --gold`, `--gold-file`, `-o, --output`, `--json`, `--html`, `-v, --verbose`, `-q, --quiet` |
+| `anno viz paired [OPTIONS] [INPUT]` | `-o, --output`, `--format`, `--title`, `--against`, `--baseline-name`, `--candidate-name`, `--cohort`, `--unit`, `--role` |
+| `anno eval [OPTIONS] [POSITIONAL]...` | `-t, --text`, `-f, --file`, `-m, --model`, `--predictions`, `--metric`, `-g, --gold`, `--gold-file`, `-o, --output`, `--json`, `--pair-id`, `--html`, `-v, --verbose`, `-q, --quiet` |
 | `anno validate [OPTIONS] <FILES>...` | — |
 | `anno analyze [OPTIONS] [POSITIONAL]...` | `-t, --text`, `-f, --file` |
 | `anno corpus [OPTIONS] --store <STORE> <COMMAND>` | `--store` |
@@ -25,9 +35,10 @@ See the [quickstart](QUICKSTART.md) for profile applicability.
 | `anno corpus --store <STORE> read [OPTIONS] <DOCUMENT_ID>` | — |
 | `anno corpus --store <STORE> read-many [OPTIONS] <DOCUMENT_ID>...` | `--at-head` |
 | `anno dataset [OPTIONS] <COMMAND>` | — |
+| `anno dataset evidence [OPTIONS] [DATASET]` | `--domain`, `--task`, `--backend`, `--split`, `--status`, `--all`, `--json`, `--catalog` |
 | `anno dataset list [OPTIONS]` | `-t, --task`, `-d, --domain`, `--loadable`, `-v, --verbose` |
 | `anno dataset info [OPTIONS] --dataset <DATASET>` | `-d, --dataset` |
-| `anno dataset eval [OPTIONS]` | `-d, --dataset`, `-m, --model`, `-t, --task`, `--html`, `--output`, `--max-cases`, `--min-errors`, `--min-case-errors`, `--min-gold-mentions`, `--min-gold-relations`, `--coref-oracle-mentions` |
+| `anno dataset eval [OPTIONS]` | `-d, --dataset`, `-m, --model`, `--cached-only`, `-t, --task`, `--ner-scoring`, `--html`, `--output`, `--reports`, `--max-cases`, `--min-errors`, `--min-case-errors`, `--min-gold-mentions`, `--min-gold-relations`, `--coref-oracle-mentions` |
 | `anno dataset export [OPTIONS] --input <PATH> --output <DIR>` | `-i, --input`, `-o, --output`, `-f, --format`, `-m, --model`, `--overwrite`, `--include-confidence`, `--base-uri`, `--document-iri`, `-q, --quiet` |
 | `anno dataset import [OPTIONS] --input <PATH> --output <PATH>` | `-i, --input`, `-o, --output`, `-f, --format`, `--source-text`, `--require-brat-manifest`, `--include-text`, `--allow-partial`, `-q, --quiet` |
 | `anno dataset context [OPTIONS]` | `-i, --input`, `-t, --text`, `-m, --model`, `--window`, `--full-sentence`, `--format`, `-o, --output`, `--entity-type`, `-q, --quiet` |
@@ -46,6 +57,10 @@ See the [quickstart](QUICKSTART.md) for profile applicability.
 | `anno info [OPTIONS]` | — |
 | `anno models [OPTIONS] <COMMAND>` | — |
 | `anno models list [OPTIONS]` | — |
+| `anno models explain [OPTIONS] <COMMAND>` | `--json` |
+| `anno models explain extract [OPTIONS]` | `-m, --model`, `--extract-types`, `--extract-relations`, `--json`, `--types` |
+| `anno models explain privacy [OPTIONS]` | `-m, --model`, `--types`, `--json` |
+| `anno models checkpoints [OPTIONS] [ID]` | `--json` |
 | `anno models info [OPTIONS] <MODEL>` | — |
 | `anno models compare [OPTIONS]` | — |
 | `anno models download [OPTIONS] <MODEL>...` | `--include-relation` |
@@ -61,7 +76,7 @@ See the [quickstart](QUICKSTART.md) for profile applicability.
 | `anno query edition --collection <COLLECTION> --source <SOURCE> --audience <AUDIENCE> publish [OPTIONS] <DATABASE> <MANIFEST>` | — |
 | `anno query edition --collection <COLLECTION> --source <SOURCE> --audience <AUDIENCE> read [OPTIONS] <DATABASE> [EDITION]` | `--min-edition` |
 | `anno query edition --collection <COLLECTION> --source <SOURCE> --audience <AUDIENCE> evict [OPTIONS] <DATABASE> <CHECKPOINT>` | — |
-| `anno query memberships [OPTIONS] <CURRENT>` | `--since`, `--neighbors`, `--explain-pair` |
+| `anno query memberships [OPTIONS] <CURRENT>` | `--since`, `--neighbors`, `--explain-pair`, `--verify-explanation` |
 | `anno query predecessors [OPTIONS] --prior <PRIOR> --doc-id <DOC_ID> --track-id <TRACK_ID> <CURRENT>` | `--prior`, `--doc-id`, `--track-id`, `--limit`, `--minimum-score` |
 | `anno query relations [OPTIONS] <INPUT>` | — |
 | `anno query source-span [OPTIONS] <INPUT> <START> <END>` | `--original` |

@@ -17,11 +17,11 @@
   },
   {
     "id": "bert-large",
-    "command": "anno extract --model bert-onnx",
+    "command": "BERT_ONNX_MODEL_PATH=.generated/models/bert-large anno extract --model bert-onnx",
     "source": "https://huggingface.co/protectai/bert-large-NER-onnx/tree/b7e9629704356133c212014d9729639884ee6d56",
-    "preparation": "scripts/qa/checkpoint_replay/models.json",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
     "guide": "scripts/qa/checkpoint_replay/README.md",
-    "notes": "The replay pins the full BERT-large graph. Set BERT_ONNX_MODEL_PATH to its prepared directory."
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py bert-large --models .generated/models --fetch. Loads the full BERT-large graph."
   },
   {
     "id": "bert-onnx",
@@ -42,10 +42,10 @@
   {
     "id": "candle-ner",
     "command": "anno extract --model candle-ner",
-    "source": "dslim/bert-base-NER",
-    "preparation": "scripts/convert_pytorch_to_safetensors.py",
+    "source": "https://huggingface.co/dslim/bert-base-NER/tree/d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc",
+    "preparation": "scripts/qa/checkpoint_replay/candle_wheel.py",
     "guide": "docs/BACKENDS.md",
-    "notes": "The candle feature loads BERT tokenizer and safetensors assets. The conversion utility handles compatible legacy PyTorch state dictionaries."
+    "notes": "Use anno models download candle-ner before going offline. For the pinned wheel replay, run python3 scripts/qa/checkpoint_replay/candle_wheel.py .generated/candle-hf --fetch and set HF_HOME to that directory. Weights, config and vocabulary hashes are in scripts/qa/checkpoint_replay/candle_wheel.json."
   },
   {
     "id": "crf",
@@ -78,6 +78,30 @@
     "preparation": "scripts/export_gliner_poly_onnx.py",
     "guide": "docs/BACKENDS.md",
     "notes": "Use --strategy manual for the compact bi-encoder export, then set GLINER_POLY_MODEL_PATH to its directory."
+  },
+  {
+    "id": "gliner-bi-small-v2",
+    "command": "anno extract --model gliner-poly",
+    "source": "https://huggingface.co/knowledgator/gliner-bi-small-v2.0/tree/3d74c1bf459b8b1c0be1ecbddd679416ce005418",
+    "preparation": "scripts/qa/gliner_bi_large/replay.py",
+    "guide": "docs/BACKENDS.md",
+    "notes": "Run the preparation script with --variant small prepare SOURCE --fetch to stage the publisher weights and sentence-transformers/all-MiniLM-L12-v2 tokenizer. Export SOURCE with scripts/export_gliner_poly_onnx.py --model SOURCE --output EXPORT --strategy manual --max-width 12 and set GLINER_POLY_MODEL_PATH to EXPORT."
+  },
+  {
+    "id": "gliner-bi-base-v2",
+    "command": "anno extract --model gliner-poly",
+    "source": "https://huggingface.co/knowledgator/gliner-bi-base-v2.0/tree/3fdae58db008a8b4e0a803a920ce9bf6566aceed",
+    "preparation": "scripts/qa/gliner_bi_large/replay.py",
+    "guide": "docs/BACKENDS.md",
+    "notes": "Run the preparation script with --variant base prepare SOURCE --fetch to stage the publisher weights and BAAI/bge-small-en-v1.5 tokenizer. Export SOURCE with scripts/export_gliner_poly_onnx.py --model SOURCE --output EXPORT --strategy manual --max-width 12 and set GLINER_POLY_MODEL_PATH to EXPORT."
+  },
+  {
+    "id": "gliner-bi-large-v1",
+    "command": "GLINER_POLY_MODEL_PATH=.generated/models/gliner-bi-large-v1 anno extract --model gliner-poly",
+    "source": "https://huggingface.co/knowledgator/gliner-bi-large-v1.0/tree/0a3f74369c0f2c8e52db82224012a0fdf5420fc2",
+    "preparation": "scripts/export_gliner_poly_onnx.py",
+    "guide": "docs/BACKENDS.md",
+    "notes": "Export with --model knowledgator/gliner-bi-large-v1.0 --strategy manual --output .generated/models/gliner-bi-large-v1 to select the previous Large release."
   },
   {
     "id": "gliner-bi-large-v2",
@@ -114,10 +138,10 @@
   {
     "id": "gliner-poly",
     "command": "anno extract --model gliner-poly",
-    "source": "knowledgator/gliner-bi-large-v1.0",
+    "source": "https://huggingface.co/knowledgator/gliner-bi-large-v2.0/tree/71eec1d5fe57684cd6669ad8a1e1e3e7401a9a55",
     "preparation": "scripts/export_gliner_poly_onnx.py",
     "guide": "docs/BACKENDS.md",
-    "notes": "Pass the v1.0 model ID explicitly when exporting. Set GLINER_POLY_MODEL_PATH to the prepared split encoder and fusion graphs."
+    "notes": "The opt-in backend and exporter default to Large v2. Use --strategy manual --max-width 12. GLINER_POLY_MODEL_PATH selects a prepared export; the shared default directory also accepts older installations."
   },
   {
     "id": "gliner-relex",
@@ -153,19 +177,19 @@
   },
   {
     "id": "gliner2-pii",
-    "command": "anno extract --model gliner2-pii",
+    "command": "GLINER2_PII_MODEL_DIR=.generated/models/gliner2-pii anno extract --model gliner2-pii",
     "source": "https://huggingface.co/jugaadsrl/gliner2-privacy-filter-PII-multi-onnx/tree/e594898629d452e8311796f5f329c7edbeda907c",
-    "preparation": "scripts/export_gliner2_pii_onnx.py",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
     "guide": "docs/models/gliner2-pii.md",
-    "notes": "The gliner2-fastino feature loads the eight FP32 graphs from the pinned release or an export in GLINER2_PII_MODEL_DIR."
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py gliner2-pii --models .generated/models --fetch. The gliner2-fastino feature loads the eight published FP32 graphs. scripts/export_gliner2_pii_onnx.py can also convert the source checkpoint."
   },
   {
     "id": "gliner25",
-    "command": "anno extract --model gliner25",
+    "command": "GLINER25_MODEL_DIR=.generated/models/gliner25 anno extract --model gliner25",
     "source": "https://huggingface.co/jugaadsrl/gliner2.5-multi-v1-onnx/tree/3de2c11f55853b7919f985a59bfc8df27b5ec991",
-    "preparation": "scripts/qa/checkpoint_replay/models.json",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
     "guide": "scripts/qa/checkpoint_replay/README.md",
-    "notes": "Set GLINER25_MODEL_DIR to the pinned FP32 boundary export. This native NER route requires gliner2-fastino and a shared 512-token text and schema budget."
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py gliner25 --models .generated/models --fetch. The native FP32 boundary extractor requires gliner2-fastino and has a shared 512-token text and schema budget."
   },
   {
     "id": "gliner25-pytorch",
@@ -208,12 +232,20 @@
     "notes": "Requires the pinned local Python package and INT8 ONNX graphs. Directed facts are scoped to individual English windows."
   },
   {
-    "id": "modernbert",
-    "command": "anno extract --model bert-onnx",
-    "source": "https://huggingface.co/onnx-community/modernbert-ner-conll2003-ONNX/tree/feac2551592e650f9d952fe23839ca052b6fa096",
-    "preparation": "scripts/qa/checkpoint_replay/models.json",
+    "id": "masquener",
+    "command": "BERT_ONNX_MODEL_PATH=.generated/models/masquener anno extract --model bert-onnx",
+    "source": "https://huggingface.co/JPMSA1212/distilbert-ner-masquener/tree/e04859d750a458787b5ddcf9e5668928cf25a8fb",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
     "guide": "scripts/qa/checkpoint_replay/README.md",
-    "notes": "The replay pins the quantized graph. Set BERT_ONNX_MODEL_PATH to the prepared ModernBERT directory."
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py masquener --models .generated/models --fetch. MasqueNER v5 is an INT8 DistilBERT fine-tuned for person, organization and place names in French documents from Côte d’Ivoire and France. The publisher handles dates separately."
+  },
+  {
+    "id": "modernbert",
+    "command": "BERT_ONNX_MODEL_PATH=.generated/models/modernbert anno extract --model bert-onnx",
+    "source": "https://huggingface.co/onnx-community/modernbert-ner-conll2003-ONNX/tree/feac2551592e650f9d952fe23839ca052b6fa096",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
+    "guide": "scripts/qa/checkpoint_replay/README.md",
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py modernbert --models .generated/models --fetch. Loads the quantized ModernBERT graph."
   },
   {
     "id": "nuner",
@@ -241,11 +273,11 @@
   },
   {
     "id": "nuner-span",
-    "command": "anno extract --model nuner",
+    "command": "NUNER_MODEL_PATH=.generated/models/nuner-span anno extract --model nuner",
     "source": "https://huggingface.co/onnx-community/NuNER_Zero-span/tree/d1d6eec6228f60f75b3ffdea099b6841c0b16b56",
-    "preparation": "scripts/qa/checkpoint_replay/models.json",
+    "preparation": "scripts/qa/checkpoint_replay/prepare.py",
     "guide": "scripts/qa/checkpoint_replay/README.md",
-    "notes": "The replay pins the INT8 span classifier. Set NUNER_MODEL_PATH to the directory containing its graph, tokenizer and gliner_config.json."
+    "notes": "Prepare with python3 scripts/qa/checkpoint_replay/prepare.py nuner-span --models .generated/models --fetch. Loads the INT8 span classifier."
   },
   {
     "id": "otter-bi",

@@ -1,18 +1,14 @@
 //! BERT-based NER using ONNX Runtime.
 //!
-//! ONNX-based NER backend using standard
-//! BERT models fine-tuned for token classification (BIO tags).
+//! Loads ONNX token classifiers with BIO tags. The checkpoint's `config.json`
+//! supplies the label map, so the languages and entity types depend on the
+//! selected checkpoint. The default, `protectai/bert-base-NER-onnx`, uses the
+//! English CoNLL-03 person, organization, location and miscellaneous labels.
 //!
-//! Unlike GLiNER which has ONNX export issues, this uses properly exported
-//! BERT NER models like `protectai/bert-base-NER-onnx`.
-//!
-//! ## Default Model
-//!
-//! Uses `protectai/bert-base-NER-onnx` which recognizes:
-//! - PER (Person)
-//! - ORG (Organization)
-//! - LOC (Location)
-//! - MISC (Miscellaneous)
+//! Pass a prepared directory to [`BertNEROnnx::new`] to load local assets.
+//! The directory needs `tokenizer.json` and an ONNX graph. Include
+//! `config.json` for checkpoints with a custom label map. Local checkpoints
+//! without a label map use the CoNLL-03 mapping.
 
 #![allow(missing_docs)] // BIO decoding internals; public API is documented
 #![allow(clippy::manual_strip)] // Complex BIO tag parsing
@@ -347,7 +343,7 @@ impl BertNEROnnx {
         })
     }
 
-    /// Load from a local directory containing `model.onnx`, `tokenizer.json`, and `config.json`.
+    /// Load a local graph and tokenizer, preferring `model_quantized.onnx` when configured.
     fn from_local(dir: &std::path::Path, config: BertNERConfig) -> Result<Self> {
         use crate::backends::hf_loader;
 
@@ -1011,7 +1007,7 @@ impl BertNEROnnx {
                 .iter()
                 .map(|row| {
                     let label_id = match self.aggregation {
-                        BertAggregation::FirstWhitespace => Self::winning_class(row).0,
+                        BertAggregation::FirstWhitespace => super::inference::winning_class(row).0,
                         BertAggregation::Native => row
                             .iter()
                             .enumerate()
@@ -1086,7 +1082,7 @@ impl BertNEROnnx {
                 Error::Parse("tokenizer returned an unknown source word ID".into())
             })?;
             // Ties select the first column, the same argmax convention as PyTorch.
-            slot.get_or_insert_with(|| Self::winning_class(row));
+            slot.get_or_insert_with(|| super::inference::winning_class(row));
         }
         Ok(winners)
     }
@@ -1167,19 +1163,6 @@ impl BertNEROnnx {
         entities
     }
 
-    fn winning_class(row: &[f32]) -> (usize, f64) {
-        let mut id = 0;
-        let mut max = f32::NEG_INFINITY;
-        for (i, &value) in row.iter().enumerate() {
-            if value > max {
-                id = i;
-                max = value;
-            }
-        }
-        let sum: f32 = row.iter().map(|x| (x - max).exp()).sum();
-        (id, if sum > 0.0 { (1.0 / sum) as f64 } else { 0.0 })
-    }
-
     /// Decode model output logits to NER entities.
     fn decode_output(
         &self,
@@ -1225,37 +1208,6 @@ impl BertNEROnnx {
         ))
     }
 
-    /// For each piece, find the enclosing run of adjacent alphanumeric
-    /// pieces with the same tokenizer word ID. Some classifiers predict only
-    /// a later piece or disagree about the class within a single word.
-    fn lexical_piece_bounds(text: &str, encoding: &tokenizers::Encoding) -> Vec<(usize, usize)> {
-        let offsets = encoding.get_offsets();
-        let words = encoding.get_word_ids();
-        let lexical = |piece: &str| !piece.is_empty() && piece.chars().all(char::is_alphanumeric);
-        let surface = |(start, end)| text.get(start..end);
-        let mut bounds = offsets.to_vec();
-        let mut first = 0;
-        for next in 1..=offsets.len() {
-            if next < offsets.len()
-                && words
-                    .get(next)
-                    .copied()
-                    .flatten()
-                    .is_some_and(|id| words[next - 1] == Some(id))
-                && offsets[next - 1].1 == offsets[next].0
-                // Byte-level tokenizers may include the leading space in a
-                // word's first piece. A space on the right starts a new run.
-                && surface(offsets[next - 1]).is_some_and(|piece: &str| lexical(piece.trim_start()))
-                && surface(offsets[next]).is_some_and(lexical)
-            {
-                continue;
-            }
-            bounds[first..next].fill((offsets[first].0, offsets[next - 1].1));
-            first = next;
-        }
-        bounds
-    }
-
     fn decode_native(
         labels: &HashMap<usize, String>,
         types: &HashMap<String, EntityType>,
@@ -1281,39 +1233,21 @@ impl BertNEROnnx {
             logits_data[token_idx * num_labels + label_idx]
         };
 
-        let bounds = Self::lexical_piece_bounds(text, encoding);
+        let bounds = super::inference::lexical_piece_bounds(text, offsets, word_ids);
         let finalize_entity = |first: usize,
                                last: usize,
                                entity_type: EntityType,
                                conf: f64,
                                entities: &mut Vec<Entity>| {
             let (start, end) = (bounds[first].0, bounds[last].1);
-            if let Some(slice) = text.get(start..end) {
-                let trimmed = slice.trim();
-                if trimmed.is_empty() {
-                    return;
-                }
-                let start =
-                    span_converter.byte_to_char(start + slice.len() - slice.trim_start().len());
-                let end =
-                    span_converter.byte_to_char_ceil(end - (slice.len() - slice.trim_end().len()));
-
-                // Several BIO runs within a word can project to the same
-                // source interval. Keep each proposed type once, in decode
-                // order, with the strongest confidence for that type.
-                if let Some(existing) = entities
-                    .iter_mut()
-                    .rev()
-                    .take_while(|e| e.end() == end)
-                    .find(|e| e.start() == start && e.entity_type == entity_type)
-                {
-                    if conf > existing.confidence.value() {
-                        existing.confidence = conf.into();
-                    }
-                } else {
-                    entities.push(Entity::new(trimmed, entity_type, start, end, conf));
-                }
-            }
+            super::inference::push_lexical_entity(
+                entities,
+                text,
+                &span_converter,
+                (start, end),
+                entity_type,
+                conf,
+            );
         };
 
         // Track the word_id of the last token added to the current entity,
@@ -1622,7 +1556,14 @@ mod tests {
             if known {
                 expected[..3].fill((0, 5));
             }
-            assert_eq!(BertNEROnnx::lexical_piece_bounds(text, &encoding), expected);
+            assert_eq!(
+                crate::backends::inference::lexical_piece_bounds(
+                    text,
+                    encoding.get_offsets(),
+                    encoding.get_word_ids()
+                ),
+                expected
+            );
         }
     }
 
@@ -1641,7 +1582,11 @@ mod tests {
             Default::default(),
         );
         assert_eq!(
-            BertNEROnnx::lexical_piece_bounds(text, &encoding),
+            crate::backends::inference::lexical_piece_bounds(
+                text,
+                encoding.get_offsets(),
+                encoding.get_word_ids()
+            ),
             vec![(0, 1), (1, 6), (1, 6)]
         );
     }
@@ -1683,7 +1628,7 @@ mod tests {
                 (text, 0, 7, &EntityType::Person)
             ]
         );
-        let strongest = BertNEROnnx::winning_class(&logits[9..12]).1;
+        let strongest = crate::backends::inference::winning_class(&logits[9..12]).1;
         assert!((entities[0].confidence.value() - strongest).abs() < 1e-6);
     }
 

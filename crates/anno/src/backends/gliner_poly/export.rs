@@ -88,6 +88,84 @@ impl Export {
         matches!(Self::read(dir), Ok(Some(_)))
     }
 
+    /// The shared directory is the installation selected for the default backend.
+    /// A named request may reuse it only when its export metadata confirms that ID.
+    fn shared_dir(model: &str, candidates: &[PathBuf], legacy: bool) -> Option<PathBuf> {
+        candidates
+            .iter()
+            .find(|dir| {
+                if model != crate::models::GLINER_POLY {
+                    let recorded = std::fs::File::open(dir.join("gliner_config.json"))
+                        .ok()
+                        .and_then(|f| serde_json::from_reader::<_, serde_json::Value>(f).ok());
+                    if recorded.as_ref().and_then(|c| c["model_id"].as_str()) != Some(model) {
+                        return false;
+                    }
+                }
+                Self::ready(dir)
+                    || (legacy
+                        && !dir.join(FILE).exists()
+                        && dir.join("model.onnx").is_file()
+                        && dir.join("tokenizer.json").is_file())
+            })
+            .cloned()
+    }
+
+    pub(super) fn discover(
+        model: &str,
+        shared: &[PathBuf],
+        hub: &Path,
+        legacy: bool,
+    ) -> Option<PathBuf> {
+        let prepared = Self::shared_dir(model, shared, false).or_else(|| Self::hub_dir(hub, model));
+        if prepared.is_some() {
+            return prepared;
+        }
+        if model == crate::models::GLINER_POLY {
+            if let Some(dir) = Self::hub_dir(hub, crate::models::GLINER_BI_LARGE_V1) {
+                return Some(dir);
+            }
+        }
+        if legacy {
+            Self::shared_dir(model, shared, true)
+        } else {
+            None
+        }
+    }
+
+    /// Published PyTorch sources need conversion, but a previously converted Hub
+    /// snapshot may still be usable through the pre-inventory loader.
+    pub(super) fn hub_source<'a>(model: &'a str, cache: &Path) -> Result<&'a str> {
+        use crate::backends::hf_loader;
+        use crate::models::{GLINER_BI_BASE, GLINER_BI_LARGE, GLINER_BI_LARGE_V1};
+        if !matches!(
+            model,
+            GLINER_BI_BASE
+                | GLINER_BI_LARGE
+                | GLINER_BI_LARGE_V1
+                | "knowledgator/gliner-bi-edge-v2.0"
+                | "knowledgator/gliner-bi-small-v2.0"
+        ) {
+            return Ok(model);
+        }
+        let cached = |id| {
+            let repo = hf_loader::model_cache_dir(cache, id);
+            hf_loader::QUANTIZED_ONNX_PATHS
+                .iter()
+                .chain(hf_loader::FP32_ONNX_PATHS)
+                .any(|name| hf_loader::cached_main_file(&repo, name).is_some())
+        };
+        if cached(model) {
+            return Ok(model);
+        }
+        if model == GLINER_BI_LARGE && cached(GLINER_BI_LARGE_V1) {
+            return Ok(GLINER_BI_LARGE_V1);
+        }
+        Err(Error::Retrieval(format!(
+            "{model} requires a prepared ONNX export. Run uv run scripts/export_gliner_poly_onnx.py --model {model} --strategy manual and set GLINER_POLY_MODEL_PATH to its output directory."
+        )))
+    }
+
     pub(super) fn hub_dir(cache: &std::path::Path, model: &str) -> Option<PathBuf> {
         let repo = crate::backends::hf_loader::model_cache_dir(cache, model);
         [FILE.to_owned(), format!("onnx/{FILE}")]
@@ -106,6 +184,89 @@ mod tests {
     use super::*;
     use crate::backends::gliner_poly::GLiNERPoly;
     use std::fs;
+
+    #[test]
+    fn named_sources_do_not_borrow_an_unrelated_shared_installation() {
+        use crate::models::{GLINER_BI_LARGE, GLINER_BI_LARGE_V1, GLINER_POLY};
+        assert_eq!(GLINER_POLY, GLINER_BI_LARGE);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("shared");
+        let hub = tmp.path().join("hub");
+        let shared = std::slice::from_ref(&dir);
+        fs::create_dir(&dir).unwrap();
+        for name in ["model.onnx", "tokenizer.json", "label_tokenizer.json"] {
+            fs::write(dir.join(name), []).unwrap();
+        }
+        // Older user-installed defaults sometimes have neither an inventory nor a source ID.
+        assert_eq!(
+            Export::discover(GLINER_POLY, shared, &hub, true),
+            Some(dir.clone())
+        );
+        assert!(Export::discover("different/model", shared, &hub, true).is_none());
+        assert!(Export::discover(GLINER_POLY, shared, &hub, false).is_none());
+
+        fs::write(
+            dir.join("gliner_config.json"),
+            serde_json::json!({"model_id":GLINER_BI_LARGE_V1}).to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            Export::discover(GLINER_BI_LARGE_V1, shared, &hub, true),
+            Some(dir.clone())
+        );
+        fs::write(
+            dir.join(FILE),
+            r#"{"schema_version":1,"label_input":"token_ids","external_data":[]}"#,
+        )
+        .unwrap();
+        assert!(Export::discover("different/model", shared, &hub, true).is_none());
+        assert_eq!(
+            Export::discover(GLINER_BI_LARGE_V1, shared, &hub, false),
+            Some(dir.clone())
+        );
+
+        let snapshot = |id| {
+            let root = crate::backends::hf_loader::model_cache_dir(&hub, id);
+            let snapshot = root.join("snapshots/ready");
+            fs::create_dir_all(&snapshot).unwrap();
+            fs::create_dir_all(root.join("refs")).unwrap();
+            fs::write(root.join("refs/main"), "ready").unwrap();
+            for name in [FILE, "model.onnx", "tokenizer.json", "label_tokenizer.json"] {
+                fs::copy(dir.join(name), snapshot.join(name)).unwrap();
+            }
+            snapshot
+        };
+        for size in ["edge", "small", "base", "large"] {
+            let id = format!("knowledgator/gliner-bi-{size}-v2.0");
+            assert!(Export::hub_source(&id, &hub)
+                .unwrap_err()
+                .to_string()
+                .contains(&format!("--model {id} --strategy manual")));
+        }
+        assert_eq!(
+            Export::hub_source("publisher/custom-onnx", &hub).unwrap(),
+            "publisher/custom-onnx"
+        );
+        let v1 = snapshot(GLINER_BI_LARGE_V1);
+        assert_eq!(
+            Export::hub_source(GLINER_POLY, &hub).unwrap(),
+            GLINER_BI_LARGE_V1
+        );
+        assert_eq!(
+            Export::discover(GLINER_POLY, &[], &hub, false),
+            Some(v1.clone())
+        );
+        let v2 = snapshot(GLINER_BI_LARGE);
+        assert_eq!(
+            Export::hub_source(GLINER_POLY, &hub).unwrap(),
+            GLINER_BI_LARGE
+        );
+        assert_eq!(Export::discover(GLINER_POLY, &[], &hub, false), Some(v2));
+        assert_eq!(
+            Export::discover(GLINER_BI_LARGE_V1, &[], &hub, false),
+            Some(v1)
+        );
+    }
 
     #[test]
     fn fused_hub_export_requires_its_declared_sidecar_and_no_label_graph() {
