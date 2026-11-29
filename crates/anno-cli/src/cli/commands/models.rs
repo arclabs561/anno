@@ -87,7 +87,7 @@ fn prepare_backend(backend: super::super::parser::ModelBackend) -> Result<String
     use super::super::parser::ModelBackend::*;
 
     match backend {
-        Pattern | Heuristic | Minimal | Crf | Hmm | HeuristicCrf => {
+        Pattern | Heuristic | Minimal | Hmm | HeuristicCrf => {
             return Ok("no checkpoint download required".into());
         }
         #[cfg(feature = "heuristic-fr")]
@@ -101,6 +101,7 @@ fn prepare_backend(backend: super::super::parser::ModelBackend) -> Result<String
     let model = backend.create_model()?;
     let runtime = model.runtime_name();
     match backend {
+        Crf => Ok(format!("loaded trained CRF checkpoint ({})", model.version())),
         Tplinker if runtime == "tplinker-heuristic" => Err(
             "Only the TPLinker heuristic fallback is available. For neural weights, build with ONNX support and prepare the local export with scripts/export_tplinker_onnx.py.".into(),
         ),
@@ -156,7 +157,12 @@ pub fn run(args: ModelsArgs) -> Result<(), String> {
             let compiled = compiled_backends();
             for info in BACKEND_CATALOG {
                 let is_compiled = compiled.get(info.name).copied().unwrap_or(false);
-                println!("  {} {}", build_status(is_compiled), info.name);
+                let marker = if info.deprecation_notice().is_some() {
+                    " (deprecated)"
+                } else {
+                    ""
+                };
+                println!("  {} {}{marker}", build_status(is_compiled), info.name);
             }
             println!();
             println!(
@@ -204,6 +210,9 @@ pub fn run(args: ModelsArgs) -> Result<(), String> {
             println!("  Name: {}", info.name);
             println!("  Build support: {}", build_status(compiled));
             println!("  Implementation: {}", info.status);
+            if let Some(notice) = info.deprecation_notice() {
+                println!("  Deprecation: {notice}");
+            }
             println!("  Runtime readiness: not checked");
             println!("  Description: {}", info.description);
             println!(
@@ -245,7 +254,11 @@ pub fn run(args: ModelsArgs) -> Result<(), String> {
                     "{:<22} {:<16} {:<12} not checked",
                     info.name,
                     build_status(is_compiled),
-                    info.status,
+                    if info.deprecation_notice().is_some() {
+                        "deprecated".to_owned()
+                    } else {
+                        info.status.to_string()
+                    },
                 );
             }
             println!();

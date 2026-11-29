@@ -1,7 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "anno",
-  "description": "Use the Anno CLI, integrate extraction into applications, and investigate extraction quality with the project guides.",
+  "version": "0.4.4",
+  "description": "Use the Anno CLI, integrate extraction, evaluate neural models and reproduce classical baselines.",
   "license": "MIT OR Apache-2.0",
   "repository": "https://github.com/arclabs561/anno"
 }

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Classical NER migration
+
+- `--model crf` now defaults to the bundled English WikiANN checkpoint. To choose another fitted JSON, set `ANNO_CRF_MODEL_PATH`. Builds without `bundled-crf-weights` require an explicit checkpoint.
+- In Rust, replace `CrfNER::new_heuristic()` with `CrfNER::from_env()?` or `CrfNER::with_weights(path)?`. `CrfNER::new()` and `Default` require the bundled feature. The separate `heuristic-crf` backend is deprecated and remains available for replaying older runs.
+
 ### Fixes
 
 - `LexiconNER` now returns the longest dictionary entry starting at a given position. Crossing names are resolved by original character length, with earlier starts breaking ties. A rejected phrase can no longer hide a disjoint shorter name.

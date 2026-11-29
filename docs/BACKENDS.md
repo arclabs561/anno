@@ -588,12 +588,12 @@ A linear-chain conditional random field (CRF) combines token scores from feature
 
 | Backend | Method | Status | Notes |
 |---------|--------|--------|-------|
-| `crf` | Conditional random field | stable | Loads fitted JSON from `ANNO_CRF_MODEL_PATH`. Built-in weights are available. |
+| `crf` | Linear-chain CRF | stable | English WikiANN weights in default builds or a fitted JSON checkpoint |
 | `hmm` | Hidden Markov Model | stable | Historical baseline; optional bundled trained params |
-| `heuristic_crf` | Fixed feature and transition scores | stable | Gazetteer and word-shape rules with a dedicated Viterbi decoder |
+| `heuristic_crf` | Fixed feature and transition scores | deprecated | CLI `--model heuristic-crf` reproduces the legacy scorer |
 | `ensemble` | Weighted voting across backends | beta | Combines multiple backend outputs |
 
-`--model crf` selects the classical linear-chain CRF. With a fitted JSON checkpoint, it uses the learned feature and transition weights to choose a BIO label sequence. The default stack composes its own available NER backends. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
+Use `crf` and `hmm` for teaching and reproducible baselines. Anno’s model-development work prioritizes neural NER through native inference. The default stack composes its own available backends. A BERT ONNX token classifier runs through `bert-onnx`. [CRF inference](../crates/anno/src/backends/crf/mod.rs) · [Stack selection](../crates/anno/src/backends/stacked/mod.rs)
 
 **Status**:
 
@@ -606,7 +606,9 @@ A linear-chain conditional random field (CRF) combines token scores from feature
 
 #### Fit and use a CRF checkpoint
 
-With `ANNO_CRF_MODEL_PATH` unset, the `crf` backend uses heuristic weights by default. The optional `bundled-crf-weights` Cargo feature selects the compact, tracked weight table in `crates/anno/src/backends/crf_weights.json`. An explicit checkpoint takes precedence in either build.
+Default builds include the trained English WikiANN weights from `crates/anno/src/backends/crf_weights.json`. Set `ANNO_CRF_MODEL_PATH` to override them for `--model crf` and the evaluation factory. A build without `bundled-crf-weights` requires an explicit checkpoint. Missing or invalid checkpoints produce an error.
+
+Rust callers can use `CrfNER::from_env()?` for the same selection or `CrfNER::with_weights(path)?` for a specific file. `CrfNER::new()` and `Default` require the bundle. Migrate callers of the removed `CrfNER::new_heuristic()` to a trained checkpoint. The deprecated standalone `heuristic-crf` uses its own scorer.
 
 From the source checkout, fit a small model on English WikiANN, export its JSON, and load it through the CLI. The sentence limits keep this example short. The fitter also supports other Hugging Face datasets with labeled BIO tokens. [WikiANN dataset and license discussion](https://huggingface.co/datasets/unimelb-nlp/wikiann/discussions/6)
 

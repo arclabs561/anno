@@ -91,7 +91,7 @@ tempfile = "3.27.0"
 criterion = { workspace = true }
 
 [features]
-default = ["onnx", "heuristic-fr"]
+default = ["onnx", "heuristic-fr", "bundled-crf-weights"]
 hub-downloads = ["dep:hf-hub"]
 heuristic-fr = []
 # Metrics-only analysis helpers (preferred for research / diagnostics).
@@ -146,11 +146,8 @@ candle = [
 metal = ["candle", "candle-core/metal"]
 cuda = ["candle", "candle-core/cuda"]
 llm = ["dep:ureq"]
-# Bundled classical assets (opt-in).
-#
-# These features exist to prevent model assets from being embedded into binaries unless the
-# caller explicitly enables them. This keeps default builds minimal and avoids surprising
-# redistribution of large artifacts.
+# The default CRF uses its trained English checkpoint. Weight-free builds load a local checkpoint.
+# HMM parameters remain opt-in.
 bundled-crf-weights = []
 bundled-hmm-params = []
 
