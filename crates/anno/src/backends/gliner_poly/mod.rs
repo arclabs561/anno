@@ -362,6 +362,70 @@ mod tests {
 
     #[cfg(feature = "onnx-local")]
     #[test]
+    #[ignore = "requires the prepared gliner-bi-edge-v2.0 FP32 export"]
+    fn time_edge_split_label_reuse() {
+        use std::{path::Path, time::Instant};
+        let path = std::env::var_os("GLINER_POLY_MODEL_PATH").expect("set GLINER_POLY_MODEL_PATH");
+        let model = GLiNERPoly::from_dir_with_options(Path::new(&path), 3, 1).unwrap();
+        let labels = [
+            "person",
+            "organization",
+            "location",
+            "date",
+            "product",
+            "work of art",
+            "disease",
+            "event",
+        ];
+        let mut reversed = labels;
+        reversed.reverse();
+        let extract = |schema: &[&str]| {
+            model
+                .extract("Marie Curie worked in Paris.", schema, 0.35)
+                .unwrap()
+        };
+        for schema in [&labels[..], &reversed, &["location", "product"]] {
+            let scores = |entities: Vec<Entity>| {
+                entities
+                    .into_iter()
+                    .map(|e| {
+                        (
+                            e.start(),
+                            e.end(),
+                            e.entity_type,
+                            e.confidence.value().to_bits(),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let fresh = scores(extract(schema));
+            assert!(!fresh.is_empty());
+            assert_eq!(fresh, scores(extract(schema)));
+        }
+        for alternate in [false, true, false, true] {
+            let mut times = Vec::new();
+            for i in 0..31 {
+                let schema = if alternate && i % 2 == 1 {
+                    &reversed
+                } else {
+                    &labels
+                };
+                let start = Instant::now();
+                std::hint::black_box(extract(schema));
+                if i > 0 {
+                    times.push(start.elapsed().as_secs_f64() * 1000.0);
+                }
+            }
+            times.sort_by(f64::total_cmp);
+            println!(
+                "alternate={alternate} p50={:.3} ms",
+                (times[14] + times[15]) / 2.0
+            );
+        }
+    }
+
+    #[cfg(feature = "onnx-local")]
+    #[test]
     fn split_export_routes_label_embeddings_and_preserves_source_offsets() {
         let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/bughunt7_data");
         let dir = tempfile::tempdir().unwrap();

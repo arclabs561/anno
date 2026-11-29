@@ -281,6 +281,21 @@ checkpoint. The source directory can be moved intact before conversion.
 The verified edge export returned `Marie Curie` (PER, 0–11) and `Paris`
 (LOC, 22–27). Both offsets are half-open character ranges.
 
+A loaded split model reuses its latest ordered label schema across calls. It
+retains up to 4 MiB for the labels and embeddings. On a shared AMD EPYC 9V45
+CPU with one ONNX Runtime intra-op thread, the FP32 Edge export above took
+5.8–6.1 ms median to extract the same sentence with eight unchanged labels.
+Alternating the eight labels between forward and reverse order required a
+fresh label-encoder pass and took 1.37–1.95 s median. This export pads each
+label to 512 tokens. The replay measures two blocks of 30 warm calls per
+condition in one process and checks that cached and recomputed scores agree.
+
+```sh
+GLINER_POLY_MODEL_PATH=/tmp/gliner-bi-edge cargo test --locked -p anno \
+    --no-default-features --features onnx-local --lib time_edge_split_label_reuse \
+    -- --ignored --nocapture
+```
+
 #### Span-width exports (`max_width`)
 
 `gliner`, `gliner_poly`, and `gliner_multitask` score a fixed grid of word
