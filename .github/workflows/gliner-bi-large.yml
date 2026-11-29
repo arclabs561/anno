@@ -34,7 +34,6 @@ jobs:
       TOKENIZERS_PARALLELISM: 'false'
       PIP_NO_CACHE_DIR: '1'
       HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
-      HF_HOME: ${{ runner.temp }}/large-hub
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
