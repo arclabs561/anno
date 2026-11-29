@@ -15,7 +15,9 @@ pub fn run() -> Result<(), String> {
     models::run(ModelsArgs {
         action: ModelsAction::List,
     })?;
-    println!("Run 'anno models explain extract' to see which learned model this installation would try.");
+    println!(
+        "Run 'anno models explain extract' to see which learned model this installation would try."
+    );
     println!();
 
     println!("{}:", color("1;33", "Enabled Features"));
