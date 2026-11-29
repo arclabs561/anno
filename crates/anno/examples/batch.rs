@@ -16,15 +16,11 @@ fn main() -> anno::Result<()> {
     #[cfg(feature = "parallel")]
     let results = anno::auto()?.par_extract_batch(&docs, None);
 
-    for (i, result) in results.iter().enumerate() {
-        match result {
-            Ok(entities) => {
-                println!("Doc {}: {} entities", i + 1, entities.len());
-                for e in entities {
-                    println!("  {} [{}]", e.text, e.entity_type);
-                }
-            }
-            Err(e) => println!("Doc {}: error: {}", i + 1, e),
+    for (i, result) in results.into_iter().enumerate() {
+        let entities = result?;
+        println!("Doc {}: {} entities", i + 1, entities.len());
+        for e in entities {
+            println!("  {} [{}]", e.text, e.entity_type);
         }
     }
     Ok(())
