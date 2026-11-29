@@ -281,7 +281,7 @@ pub enum ModelBackend {
     Hmm,
     /// Ensemble: weighted voting across multiple backends
     Ensemble,
-    /// CRF with heuristic emission features (gazetteer, word shape)
+    /// Deprecated hand-written CRF for replaying historical results. Use crf for a trained baseline.
     #[value(alias = "heuristic-crf")]
     HeuristicCrf,
     /// TPLinker: joint entity-relation extraction
@@ -399,6 +399,10 @@ impl ModelBackend {
 
     /// Create a model instance from this backend type.
     pub fn create_model(self) -> Result<Box<dyn anno::Model>, String> {
+        if matches!(self, Self::HeuristicCrf) {
+            use anno::backends::catalog::HEURISTIC_CRF_DEPRECATION;
+            eprintln!("warning: {HEURISTIC_CRF_DEPRECATION}");
+        }
         #[cfg(feature = "onnx-local")]
         if let (Self::Gliner, Some(dir)) = (self, self.checkpoint_override()) {
             let dir = std::path::Path::new(&dir);
@@ -504,6 +508,7 @@ impl ModelBackend {
                     .map_err(|error| error.to_string()),
                 Self::Hmm => Ok(Box::new(anno::backends::hmm::HmmNER::new())),
                 Self::Ensemble => Ok(Box::new(anno::backends::ensemble::EnsembleNER::default())),
+                #[allow(deprecated)] // Preserve the explicit legacy selector.
                 Self::HeuristicCrf => Ok(Box::new(anno::backends::heuristic_crf::HeuristicCrfNER::new())),
                 #[cfg(feature = "heuristic-fr")]
                 Self::HeuristicFr => Ok(Box::new(anno::backends::heuristic_fr::HeuristicFrNer::new())),

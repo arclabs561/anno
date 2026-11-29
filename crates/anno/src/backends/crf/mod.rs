@@ -83,29 +83,17 @@
 //! uv run scripts/train_crf_weights.py --dataset <hf_dataset> --config <config>
 //! ```
 //!
-//! Requires the `bundled-crf-weights` feature to use trained weights; otherwise
-//! falls back to hand-tuned heuristic weights.
-//!
-//! # Performance
-//!
-//! Performance depends on weights, tokenization, and dataset; use the eval harness
-//! for quantitative results.
-//! | Heuristic | Lower | Hand-tuned, always available |
-//! | Trained | Higher | From `train_crf_weights.py` |
-//! | Neural | Highest | For comparison (GLiNER, BERT) |
+//! The default `bundled-crf-weights` feature embeds the English checkpoint.
+//! Set `ANNO_CRF_MODEL_PATH` to use a different local checkpoint. Builds without
+//! the bundled weights require an explicit checkpoint.
 //!
 //! # Usage
 //!
-//! ```rust
-//! use anno::CrfNER;
-//! use anno::Model;
+//! ```no_run
+//! use anno::{CrfNER, Model};
 //!
-//! // Use with default heuristic weights
-//! let ner = CrfNER::new();
+//! let ner = CrfNER::from_env()?;
 //! let entities = ner.extract_entities("John Smith works at Google", None)?;
-//!
-//! // Or load trained weights for better accuracy
-//! // let ner = CrfNER::with_weights("crf_weights.json")?;
 //! # Ok::<(), anno::Error>(())
 //! ```
 //!
@@ -183,7 +171,7 @@ pub struct CrfNER {
     weights: HashMap<String, f64>,
     tokenization: CrfTokenization,
     scoring: CrfScoring,
-    fitted_version: Option<String>,
+    version: String,
     /// Entity type gazetteer lists
     gazetteers: HashMap<EntityType, Vec<String>>,
     /// Label set (BIO tagging)
@@ -239,6 +227,7 @@ pub enum FeatureTemplate {
     WordLabel,
 }
 
+#[cfg(feature = "bundled-crf-weights")]
 impl Default for CrfNER {
     fn default() -> Self {
         Self::new()
@@ -332,7 +321,7 @@ impl Model for CrfNER {
     }
 
     fn is_available(&self) -> bool {
-        true // Always available (no external dependencies)
+        true
     }
 
     fn name(&self) -> &'static str {
@@ -340,7 +329,7 @@ impl Model for CrfNER {
     }
 
     fn version(&self) -> String {
-        self.fitted_version.as_deref().unwrap_or("1").to_owned()
+        self.version.clone()
     }
 
     fn description(&self) -> &'static str {

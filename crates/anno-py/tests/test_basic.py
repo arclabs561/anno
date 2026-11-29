@@ -91,8 +91,19 @@ def test_fitted_crf_checkpoint(monkeypatch, tmp_path):
         assert all(text[e.start : e.end] == e.text for e in entities)
     with pytest.raises(ValueError, match="missing-crf"):
         anno_py.Extractor(backend="crf", model=missing)
-    monkeypatch.delenv("ANNO_CRF_MODEL_PATH")
-    assert anno_py.Extractor(backend="crf").extract("") == []
+
+
+def test_default_wheel_bundles_the_english_crf(monkeypatch):
+    monkeypatch.delenv("ANNO_CRF_MODEL_PATH", raising=False)
+    weights = Path(__file__).resolve().parents[2] / "anno/src/backends/crf_weights.json"
+    bundled = anno_py.Extractor(backend="crf")
+    explicit = anno_py.Extractor(backend="crf", model=weights)
+
+    def spans(extractor):
+        entities = extractor.extract("Barack Obama visited Paris.")
+        return [(e.label, e.start, e.end, e.text) for e in entities]
+
+    assert spans(bundled) == spans(explicit) != []
 
 
 def test_invalid_backend_and_gliner_options():

@@ -2403,11 +2403,6 @@ fn backend_candidates(_strategy: SampleStrategy, tasks: &[Task]) -> Vec<String> 
         );
     }
 
-    // Keep the matrix aligned with what the evaluator will actually run:
-    // TaskEvaluator filters explicit backends through `get_task_backends(task)`.
-    let allowed: BTreeSet<&'static str> =
-        tasks.iter().flat_map(|t| get_task_backends(*t)).collect();
-
     // CI policy: include ML by default (it should be exercised regularly).
     // Local policy: keep ML opt-in unless explicitly enabled.
     let mut allow_ml = match std::env::var("ANNO_ML_IN_MATRIX")
@@ -2427,9 +2422,17 @@ fn backend_candidates(_strategy: SampleStrategy, tasks: &[Task]) -> Vec<String> 
         .or_else(|_| std::env::var("ANNO_MUXER_FORCE_BACKEND"))
         .ok()
         .is_some_and(|v| !v.trim().is_empty());
-    if fixed {
+    let candidates_for_task = if fixed {
         allow_ml = true;
-    }
+        crate::eval::task_mapping::selectable_task_backends
+    } else {
+        get_task_backends
+    };
+    let allowed: BTreeSet<_> = tasks
+        .iter()
+        .copied()
+        .flat_map(candidates_for_task)
+        .collect();
 
     // Some supported tasks have only ML-ish implementations in this repo. Allow them without requiring
     // global `ANNO_ML_IN_MATRIX=1`, otherwise they never get tested.

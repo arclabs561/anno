@@ -462,7 +462,8 @@ impl Extractor {
     /// Select offline, crf, bert, gliner, gliner-poly, otter-cross, otter-bi, glinerel-72m,
     /// kniv, adaptner, or gliner2-pii. For the named specialists, model selects
     /// a prepared local directory and overrides the backend's environment setting.
-    /// For CRF, supply a checkpoint file, set ANNO_CRF_MODEL_PATH, or use the built-in model.
+    /// CRF uses the explicit checkpoint file, then ANNO_CRF_MODEL_PATH, then the bundled
+    /// English checkpoint. Builds without the bundle require a checkpoint file.
     /// GLiNER accepts a prepared ONNX directory or a Hub ID. Without model,
     /// GLINER_MODEL_DIR selects a local directory before the default Hub ID.
     /// For gliner-poly, pass the prepared split export directory or set GLINER_POLY_MODEL_PATH.

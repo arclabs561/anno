@@ -53,7 +53,7 @@
     "source": "https://github.com/arclabs561/anno/blob/61a484cba57f6194a861673e5fd7b81dacf20c60/scripts/train_crf_weights.py",
     "preparation": "scripts/train_crf_weights.py",
     "guide": "docs/BACKENDS.md",
-    "notes": "Fit an anno-crf-v2 JSON checkpoint with the preparation script and set ANNO_CRF_MODEL_PATH to its path. With the variable unset, the bundled-crf-weights feature selects the compact shipped table. Other builds use heuristic weights."
+    "notes": "Default builds ship trained English WikiANN weights. Fit an anno-crf-v2 JSON checkpoint with the preparation script and set ANNO_CRF_MODEL_PATH to its path to override them. Builds without bundled-crf-weights require an explicit checkpoint."
   },
   {
     "id": "deberta-v3",

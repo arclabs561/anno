@@ -47,7 +47,9 @@ fn fitted_projection_recovers_unpaired_inside_tags_without_retagging() {
             ("Lima Sur", &EntityType::Location, 20, 28),
         ]
     );
-    let legacy = CrfNER::new_heuristic().labels_to_entities(text, &tokens, &tags);
+    let legacy = load(&json!({}))
+        .unwrap()
+        .labels_to_entities(text, &tokens, &tags);
     assert_eq!(legacy.len(), 1);
     assert_eq!(
         (legacy[0].text.as_str(), &legacy[0].entity_type),
@@ -115,7 +117,7 @@ fn historical_formats_keep_charset_prior_and_full_label_inventory() {
     let model = load(&weights).unwrap();
     assert_eq!(model.tag_tokens(&["Ana", "A-1"]), ["O", "O"]);
     assert_eq!(model.supported_types().len(), 4);
-    assert_eq!(model.version(), "1");
+    assert!(model.version().starts_with("sha256:"));
     let fitted = load(&fitted(json!(["O", "B-PER"]), weights)).unwrap();
     assert_eq!(fitted.tag_tokens(&["Ana", "A-1"]), ["B-PER", "B-PER"]);
 }
@@ -170,8 +172,7 @@ fn unicode_features_match_the_trainer_at_current_and_neighbor_positions() {
         ("ԱԲ9", "X0", false, false, true),
         ("四", "四", false, false, false),
     ];
-    let mut model = CrfNER::new_heuristic();
-    model.scoring = CrfScoring::Fitted;
+    let model = load(&fitted(json!(["O"]), json!({}))).unwrap();
     let bool_text = |flag| if flag { "True" } else { "False" };
     for (word, shape, digit, title, upper) in cases {
         let tokens = ["outside", word, "outside"];
@@ -199,8 +200,7 @@ proptest::proptest! {
         second in "[A-Z][a-z]{1,5}",
         separator in proptest::sample::select(vec!["’", "-", "_", "٣", "²", "\u{301}"]),
     ) {
-        let mut model = CrfNER::new_heuristic();
-        model.scoring = CrfScoring::Fitted;
+        let model = load(&fitted(json!(["O"]), json!({}))).unwrap();
         let title = format!("{first}{separator}{second}");
         let broken = format!("{first}{separator}{}", second.to_lowercase());
         let upper = title.to_uppercase();
@@ -218,7 +218,7 @@ proptest::proptest! {
 
 #[test]
 fn legacy_feature_encoding_preserves_checkpoint_predictions() {
-    let model = CrfNER::new_heuristic();
+    let model = load(&json!({})).unwrap();
     let tokens = ["O’Neill", "٣", "A-B"];
     let middle = model.extract_features(&tokens, 1);
     for feature in [

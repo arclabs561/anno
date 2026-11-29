@@ -1142,8 +1142,9 @@ impl TaskEvaluator {
                     datasets_used.push(*dataset);
                 }
                 let allowed = get_task_backends(*task);
+                let selectable = super::task_mapping::selectable_task_backends(*task);
                 let supports_task =
-                    |name: &str| allowed.contains(&canonical_task_backend_name(*task, name));
+                    |name: &str| selectable.contains(&canonical_task_backend_name(*task, name));
                 let backends: Vec<String> = if config.backends.is_empty() {
                     allowed.iter().map(|s| s.to_string()).collect()
                 } else {
@@ -1461,7 +1462,9 @@ impl TaskEvaluator {
         }
 
         // Validate task-backend compatibility
-        if !get_task_backends(task).contains(&canonical_task_backend_name(task, backend_name)) {
+        if !super::task_mapping::selectable_task_backends(task)
+            .contains(&canonical_task_backend_name(task, backend_name))
+        {
             return Err(crate::Error::InvalidInput(format!(
                 "Backend '{}' does not support task {:?}",
                 backend_name, task

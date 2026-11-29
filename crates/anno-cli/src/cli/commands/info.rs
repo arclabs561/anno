@@ -22,6 +22,11 @@ pub fn run() -> Result<(), String> {
     for (name, available) in backends {
         let (status, note) = if !available {
             (color("90", "✗"), " (requires feature flag)")
+        } else if name == "crf" && !anno::CrfNER::weights_available() {
+            (
+                color("33", "~"),
+                " (set ANNO_CRF_MODEL_PATH to a trained checkpoint)",
+            )
         } else if onnx_model_backends.contains(&name) {
             // Feature is enabled but these backends need a downloaded model.
             // We can't cheaply check if the model exists, so note the requirement.
