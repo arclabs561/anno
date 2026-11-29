@@ -1,5 +1,5 @@
 name: GLiNER Bi v2 CPU export and extraction
-run-name: GLiNER Bi ${{ inputs.variant || 'large' }} v2 CPU export and extraction
+run-name: GLiNER Bi ${{ inputs.variant || 'large' }} v2 ${{ inputs.cache_only && 'source cache verification' || 'CPU export and extraction' }}
 
 on:
   workflow_dispatch:
@@ -10,10 +10,15 @@ on:
         options: [small, base, large]
         default: large
         required: true
+      cache_only:
+        description: Verify the source cache without compiling the CLI or exporting ONNX graphs
+        type: boolean
+        default: false
   push:
     branches: [main, release/model-integrations-rc]
     paths:
       - '.github/workflows/gliner-bi-large.yml'
+      - '.github/actions/prepare-gliner-bi/**'
       - 'scripts/export_gliner_poly_onnx.py'
       - 'scripts/qa/gliner_bi_large/**'
       - 'scripts/qa/gliner_bi_labeled.py'
@@ -38,11 +43,27 @@ permissions:
   contents: read
 
 concurrency:
-  group: gliner-bi-${{ inputs.variant || 'large' }}-${{ github.ref }}
+  group: gliner-bi-${{ inputs.variant || 'large' }}-${{ inputs.cache_only && 'cache' || 'export' }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  cache-only:
+    if: inputs.cache_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/prepare-gliner-bi
+        with:
+          variant: ${{ inputs.variant }}
+          verify_cold_restore: 'true'
   export:
+    if: ${{ !inputs.cache_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
@@ -109,29 +130,10 @@ jobs:
           fi
           free -h
           df -h "$RUNNER_TEMP"
-      - name: Select the source manifest for the checkpoint
-        id: manifest
-        run: echo "path=$(python scripts/qa/gliner_bi_large/replay.py --variant "$BI_VARIANT" manifest)" >> "$GITHUB_OUTPUT"
-      - name: Restore the pinned source and label tokenizer
-        id: source
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: ./.github/actions/prepare-gliner-bi
         with:
-          path: ${{ runner.temp }}/gliner-bi-${{ env.BI_VARIANT }}-source
-          key: gliner-bi-${{ env.BI_VARIANT }}-source-v1-${{ hashFiles(steps.manifest.outputs.path) }}
-      - name: Download and verify the two pinned releases on a cold run
-        if: steps.source.outputs.cache-hit != 'true'
-        run: python scripts/qa/gliner_bi_large/replay.py --variant "$BI_VARIANT" prepare "$RUNNER_TEMP/gliner-bi-${BI_VARIANT}-source" --fetch
-      - name: Save verified source files
-        if: steps.source.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/gliner-bi-${{ env.BI_VARIANT }}-source
-          key: ${{ steps.source.outputs.cache-primary-key }}
-      - name: Verify restored bytes before export
-        if: steps.source.outputs.cache-hit == 'true'
-        env:
-          HF_HUB_OFFLINE: '1'
-        run: python scripts/qa/gliner_bi_large/replay.py --variant "$BI_VARIANT" prepare "$RUNNER_TEMP/gliner-bi-${BI_VARIANT}-source"
+          variant: ${{ env.BI_VARIANT }}
+          verify_cold_restore: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
       - name: Export both FP32 and INT8 graph pairs and verify their label handoffs offline
         env:
           HF_HOME: ${{ runner.temp }}/empty-large-hub
