@@ -246,10 +246,11 @@ impl BackendRegistry {
     /// Register ONNX backends if feature enabled.
     #[cfg(feature = "onnx-local")]
     pub fn register_onnx(&mut self) {
-        use crate::{BertNEROnnx, GLiNEROnnx, DEFAULT_BERT_ONNX_MODEL, DEFAULT_GLINER_MODEL};
+        use crate::eval::backend_factory::BackendFactory;
+        use crate::{BertNEROnnx, DEFAULT_BERT_ONNX_MODEL};
 
-        // GLiNER v2.1 (zero-shot NER)
-        match GLiNEROnnx::new(DEFAULT_GLINER_MODEL) {
+        // GLiNER (zero-shot NER)
+        match BackendFactory::load_gliner_onnx() {
             Ok(gliner) => {
                 self.register("GLiNER", "Zero-shot NER via ONNX", Box::new(gliner));
             }

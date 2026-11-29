@@ -1,0 +1,24 @@
+{
+  "source": {
+    "repo": "knowledgator/gliner-bi-large-v2.0",
+    "revision": "71eec1d5fe57684cd6669ad8a1e1e3e7401a9a55",
+    "files": {
+      "gliner_config.json": "7c22a8201bcadbc87531d3e4aed0f34e1a9e590f5f8e46bdfc12043cd00e22d4",
+      "pytorch_model.bin": "c5d7a37d9a815f2a044db1e9e3fd1f98b24a215aff97ef2df304c92a8e913e9c",
+      "special_tokens_map.json": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049",
+      "tokenizer.json": "bc2788d5ddc9e2ced5d7a6aa695b30bb0c56751e60fd65ac595b16b9f0784812",
+      "tokenizer_config.json": "9461a659e1103fb18ddc5fd0696137b0ff9891b15c8e9c79ef069d294846c278"
+    }
+  },
+  "labels_tokenizer": {
+    "repo": "BAAI/bge-base-en-v1.5",
+    "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+    "files": {
+      "config.json": "bc00af31a4a31b74040d73370aa83b62da34c90b75eb77bfa7db039d90abd591",
+      "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+      "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+      "tokenizer_config.json": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3",
+      "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+    }
+  }
+}

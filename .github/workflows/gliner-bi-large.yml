@@ -1,0 +1,140 @@
+name: GLiNER Bi Large v2 CPU export and extraction
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, release/model-integrations-rc]
+    paths:
+      - '.github/workflows/gliner-bi-large.yml'
+      - 'scripts/export_gliner_poly_onnx.py'
+      - 'scripts/qa/gliner_bi_large/**'
+      - 'scripts/qa/checkpoint_replay/run.py'
+      - 'scripts/_prepare_snapshot.py'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/anno/Cargo.toml'
+      - 'crates/anno-cli/Cargo.toml'
+      - 'crates/anno-eval/Cargo.toml'
+      - 'crates/anno/src/backends/gliner_poly/**'
+      - 'crates/anno/src/backends/hf_loader.rs'
+      - 'crates/anno/src/backends/hf_loader/**'
+      - 'crates/anno/src/backends/ort_compat.rs'
+      - 'crates/anno/src/backends/inference/traits.rs'
+      - 'crates/anno/src/backends/inference/span.rs'
+      - 'crates/anno-cli/src/cli/commands/extract.rs'
+      - 'crates/anno-cli/src/cli/parser.rs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gliner-bi-large-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      TOKENIZERS_PARALLELISM: 'false'
+      PIP_NO_CACHE_DIR: '1'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Check cold preparation and fail-closed warm restore
+        run: python -m unittest discover -s scripts/qa/gliner_bi_large -p test_replay.py
+      - name: Build the local-only CLI with the verified ONNX Runtime
+        run: |
+          mkdir "$RUNNER_TEMP/large-ort"
+          cd "$RUNNER_TEMP/large-ort"
+          python -m pip download --no-deps --only-binary=:all: onnxruntime==1.24.2
+          wheel=onnxruntime-1.24.2-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+          echo "09aa6f8d766b4afc3cfba68dd10be39586b49f9462fbd1386c5d5644239461ca  $wheel" | sha256sum -c -
+          unzip -j "$wheel" 'onnxruntime/capi/libonnxruntime*.so*'
+          ln -s libonnxruntime.so.1.24.2 libonnxruntime.so
+          ln -s libonnxruntime.so.1.24.2 libonnxruntime.so.1
+          export ORT_LIB_LOCATION="$PWD" ORT_PREFER_DYNAMIC_LINK=1 LD_LIBRARY_PATH="$PWD"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/large-build"
+          cd "$GITHUB_WORKSPACE"
+          cargo build --locked -p anno-cli --no-default-features --features onnx-local,extractor-html2text --bin anno
+          install -m755 "$CARGO_TARGET_DIR/debug/anno" "$RUNNER_TEMP/anno"
+          rm -rf -- "$CARGO_TARGET_DIR"
+      - name: Install CPU export dependencies
+        run: |
+          python -m pip install 'https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl#sha256=0955c7e3446326293f48af18fad67872fa31dee5a36a87690eb9e5be8b465be3'
+          python -m pip install gliner==0.2.30 transformers==5.22.2 tokenizers==0.23.3 sentencepiece==0.2.3 onnx==1.23.2 onnxruntime==1.32.0 onnxscript==0.7.2
+      - name: Reserve space for the checkpoint, export, and conversion working memory
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # The source is 2.12 GB. Both FP32 graphs, serializer temporaries and the compressed cache also need disk.
+          available_kib=$(awk '/^MemAvailable:|^SwapFree:/ {n += $2} END {print n}' /proc/meminfo)
+          extra_gib=$(( (24*1024*1024 - available_kib + 1024*1024 - 1) / (1024*1024) ))
+          if (( extra_gib < 0 )); then extra_gib=0; fi
+          required_kib=$(( (extra_gib + 11)*1024*1024 ))
+          if (( $(df --output=avail -k "$RUNNER_TEMP" | tail -1) < required_kib )); then
+            sudo rm -rf -- /usr/local/lib/android
+          fi
+          if (( $(df --output=avail -k "$RUNNER_TEMP" | tail -1) < required_kib )); then
+            echo "::error::Insufficient space for the Large FP32 export plus $extra_gib GiB of swap"
+            exit 1
+          fi
+          if (( extra_gib > 0 )); then
+            sudo fallocate -l "${extra_gib}G" "$RUNNER_TEMP/large-swap"
+            sudo chmod 600 "$RUNNER_TEMP/large-swap"
+            sudo mkswap "$RUNNER_TEMP/large-swap"
+            sudo swapon "$RUNNER_TEMP/large-swap"
+          fi
+          free -h
+          df -h "$RUNNER_TEMP"
+      - name: Restore only the pinned Large source and label tokenizer
+        id: source
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/gliner-bi-large-source
+          key: gliner-bi-large-source-v1-${{ hashFiles('scripts/qa/gliner_bi_large/sources.json') }}
+      - name: Download and verify the two pinned releases on a cold run
+        if: steps.source.outputs.cache-hit != 'true'
+        run: python scripts/qa/gliner_bi_large/replay.py prepare "$RUNNER_TEMP/gliner-bi-large-source" --fetch
+      - name: Save verified source files
+        if: steps.source.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/gliner-bi-large-source
+          key: ${{ steps.source.outputs.cache-primary-key }}
+      - name: Verify restored bytes before export
+        if: steps.source.outputs.cache-hit == 'true'
+        env:
+          HF_HUB_OFFLINE: '1'
+        run: python scripts/qa/gliner_bi_large/replay.py prepare "$RUNNER_TEMP/gliner-bi-large-source"
+      - name: Export both width-12 FP32 graphs and verify the label handoff offline
+        env:
+          HF_HOME: ${{ runner.temp }}/empty-large-hub
+          HF_HUB_OFFLINE: '1'
+        run: |
+          python scripts/export_gliner_poly_onnx.py --model "$RUNNER_TEMP/gliner-bi-large-source" \
+            --output "$RUNNER_TEMP/large-export" --strategy manual --max-width 12
+      - name: Check native CLI predictions for two explicit label lists
+        env:
+          ANNO_NO_DOWNLOADS: '1'
+          HF_HUB_OFFLINE: '1'
+          HF_HOME: ${{ runner.temp }}/empty-large-hub
+          LD_LIBRARY_PATH: ${{ runner.temp }}/large-ort
+        run: |
+          python scripts/qa/gliner_bi_large/replay.py check "$RUNNER_TEMP/anno" \
+            "$RUNNER_TEMP/gliner-bi-large-source" "$RUNNER_TEMP/large-export" "$RUNNER_TEMP/large-receipt.json"
+          cat "$RUNNER_TEMP/large-receipt.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gliner-bi-large-cpu-receipt
+          path: ${{ runner.temp }}/large-receipt.json
+          if-no-files-found: error

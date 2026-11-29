@@ -477,15 +477,9 @@ static PHONE_CONTEXT: LazyLock<Regex> = LazyLock::new(|| {
         .expect("valid regex")
 });
 
-static MENTION: LazyLock<Regex> = LazyLock::new(|| {
-    // @username - supports letters, numbers, underscore, dot (but not starting/ending with dot)
-    Regex::new(r"\B@[\w](?:[\w.]*[\w])?").expect("valid regex")
-});
-
-static HASHTAG: LazyLock<Regex> = LazyLock::new(|| {
-    // #hashtag - supports letters, numbers, underscore
-    Regex::new(r"\B#\w+").expect("valid regex")
-});
+// Mentions allow interior dots; hashtags end at the first non-word character.
+static SOCIAL_TOKEN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\B(?:@\w(?:[\w.]*\w)?|#\w+)").expect("valid regex"));
 
 impl Model for RegexNER {
     fn extract_entities(&self, text: &str, _language: Option<Language>) -> Result<Vec<Entity>> {
@@ -497,6 +491,12 @@ impl Model for RegexNER {
         let date_links: Vec<_> = urls
             .iter()
             .filter_map(|&url| date_link_range(text, url))
+            .collect();
+
+        let social_tokens: Vec<_> = SOCIAL_TOKEN
+            .find_iter(text)
+            // Keep invoice/reference numbers such as #2024-0042 out of hashtags.
+            .filter(|m| !m.as_str().starts_with('#') || text.as_bytes().get(m.end()) != Some(&b'-'))
             .collect();
 
         // Performance optimization: Build SpanConverter once for all byte-to-char conversions
@@ -516,6 +516,15 @@ impl Model for RegexNER {
                     Some(range) => (range, EntityType::Url, 0.98, "URL"),
                     None => (m.range(), entity_type, confidence, pattern),
                 };
+                // A complete social token owns its contents (e.g. @team.7pm).
+                // A longer structured match such as a URL can still own the token.
+                let next = social_tokens.partition_point(|token| token.end() <= range.start);
+                if social_tokens
+                    .get(next)
+                    .is_some_and(|token| token.start() < range.start && range.end <= token.end())
+                {
+                    return;
+                }
                 let char_start = converter.byte_to_char(range.start);
                 let char_end = converter.byte_to_char(range.end);
                 if !overlaps(&entities, char_start, char_end) {
@@ -709,39 +718,11 @@ impl Model for RegexNER {
             }
         }
 
-        for m in MENTION.find_iter(text) {
-            let char_start = converter.byte_to_char(m.start());
-            let char_end = converter.byte_to_char(m.end());
-            if !overlaps(&entities, char_start, char_end) {
-                // We use EntityType::custom for now, but specific string "Mention"
-                entities.push(Entity::with_provenance(
-                    m.as_str(),
-                    mention_type(),
-                    char_start,
-                    char_end,
-                    0.95,
-                    Provenance::pattern("MENTION"),
-                ));
-            }
-        }
-
-        for m in HASHTAG.find_iter(text) {
-            // Skip matches followed by a hyphen: these are typically invoice/reference
-            // numbers (e.g. "#2024-0042"), not hashtags.
-            if text.as_bytes().get(m.end()) == Some(&b'-') {
-                continue;
-            }
-            let char_start = converter.byte_to_char(m.start());
-            let char_end = converter.byte_to_char(m.end());
-            if !overlaps(&entities, char_start, char_end) {
-                entities.push(Entity::with_provenance(
-                    m.as_str(),
-                    hashtag_type(),
-                    char_start,
-                    char_end,
-                    0.95,
-                    Provenance::pattern("HASHTAG"),
-                ));
+        for &m in &social_tokens {
+            if m.as_str().starts_with('@') {
+                add_entity(m, mention_type(), 0.95, "MENTION");
+            } else {
+                add_entity(m, hashtag_type(), 0.95, "HASHTAG");
             }
         }
 
@@ -1973,6 +1954,67 @@ mod tests {
     // ========================================================================
     // Hashtag false-positive regression: invoice/reference numbers
     // ========================================================================
+
+    #[test]
+    fn numeric_social_tokens_keep_their_full_spans() {
+        for (text, expected) in [
+            ("é @0am #学", vec![("Mention", "@0am"), ("Hashtag", "#学")]),
+            (
+                "@team.7pm #USD42 @01.02.2024 #1234567890",
+                vec![
+                    ("Mention", "@team.7pm"),
+                    ("Hashtag", "#USD42"),
+                    ("Mention", "@01.02.2024"),
+                    ("Hashtag", "#1234567890"),
+                ],
+            ),
+            (
+                "7pm USD42 01.02.2024 1234567890",
+                vec![
+                    ("TIME", "7pm"),
+                    ("MONEY", "USD42"),
+                    ("DATE", "01.02.2024"),
+                    ("PHONE", "1234567890"),
+                ],
+            ),
+            (
+                "#12:30 #17% #2032-09-18",
+                vec![
+                    ("TIME", "12:30"),
+                    ("PERCENT", "17%"),
+                    ("DATE", "2032-09-18"),
+                ],
+            ),
+            (
+                "https://example.org/@7pm reader@example.org #2024-0042",
+                vec![
+                    ("URL", "https://example.org/@7pm"),
+                    ("EMAIL", "reader@example.org"),
+                ],
+            ),
+        ] {
+            let entities = extract(text);
+            let actual: Vec<_> = entities
+                .iter()
+                .map(|e| {
+                    (
+                        e.entity_type.as_label(),
+                        e.text.as_str(),
+                        e.start(),
+                        e.end(),
+                    )
+                })
+                .collect();
+            let expected: Vec<_> = expected
+                .into_iter()
+                .map(|(label, surface)| {
+                    let start = text[..text.find(surface).unwrap()].chars().count();
+                    (label, surface, start, start + surface.chars().count())
+                })
+                .collect();
+            assert_eq!(actual, expected, "{text}");
+        }
+    }
 
     #[test]
     fn hashtag_not_triggered_by_invoice_numbers() {
