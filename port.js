@@ -13,10 +13,10 @@ const catalog = {
   neural:['Survey receiver',9,'Survey crews take this set to ports that have never filed a register. The operator supplies the kinds of names to listen for. The first sounding brings the GLiNER-small-v2 cartridge aboard. After that the ship does its own listening.'],
   tide:['Tide comparator',5,'Two recording heads take the same wire. Where their readings differ the machine divides the tape, leaving the clerk two entries to settle by hand. Both heads can agree on a bad reading.'],
   pilot: ['Harbor pilot', 7, 'A common fitting on the Low Bell packets. The pilot consults the port index before taking a reading from the context drum. It can settle a familiar signature even when the rest of the wire is garbled.'],
-  crf: ['CRF reader', 2, 'This early context drum works from a set of hand-cut rules. A word on either side of a signature can change the reading. Clerks keep the surrounding sentence on file for just this reason.'],
+  crf: ['Context drum', 2, 'This early context drum works from a set of hand-cut rules. A word on either side of a signature can change the reading. Clerks keep the surrounding sentence on file for just this reason.'],
   registry: ['Port gazetteer', 0, 'The drum has a groove for every name on the port list. Captain Vale acquired a second groove under her surname after the packet office tired of sending her mail back unsigned.'],
-  heuristic: ['Heuristic reader', 1, 'A cheap mail-room set that takes its bearings from capitals and nearby words. It gives a fair account of a typed wire. The old relay at Low Bell sends everything in lower case.'],
-  patterns: ['Pattern reader', 4, 'The mail office uses this fitting to pick dates and addresses out of incoming wires. A shutter blanks the marked passages when the clerk makes a copy for the public board.']
+  heuristic: ['Wire sorter', 1, 'A cheap mail-room set that takes its bearings from capitals and nearby words. It gives a fair account of a typed wire. The old relay at Low Bell sends everything in lower case.'],
+  patterns: ['Mail shutter', 4, 'The mail office uses this fitting to pick dates and addresses out of incoming wires. A shutter blanks the marked passages when the clerk makes a copy for the public board.']
 };
 const readers = ['pilot','crf','registry','heuristic','patterns'];
 const benchCards = {
@@ -516,12 +516,17 @@ function shop(){
     return;
   }
   const count=shutter?'Public copy':rows.length+' '+(rows.length===1?'mention':'mentions');
-  $('#equipment').textContent=(isFitted(selected)?'Fitted':'Available')+' · '+(selected==='vessels'?'index supplement':'reader bay')+' · '+count;
+  const mechanisms={pilot:'Hybrid reader',crf:'Hand-tuned CRF',registry:'Gazetteer',heuristic:'Case heuristics',patterns:'Pattern matching'};
+  const plate=el('dl',undefined,'spec-plate');
+  for(const [label,value] of [['Mechanism',mechanisms[selected]],['Reader bay',isFitted(selected)?'Fitted':'Available'],['Bench return',count]]){
+    plate.append(el('dt',label),el('dd',value));
+  }
+  $('#equipment').replaceChildren(plate);
 
 }
 function updateFit(){
   labResult=null;save();shop();draw();
-  if(selected==='vessels')$('#done').focus();
+  (selected==='vessels'?$('#done'):$('#tile-'+selected)).focus();
   $('#signal').textContent='Anno WebAssembly · '+catalog[state.reader][0];
 }
 $('#fit').onclick=()=>{if(selected==='neural' || selected==='tide'){
