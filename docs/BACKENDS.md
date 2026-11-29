@@ -50,7 +50,7 @@ label such as `musical instrument`. For rules, run
 `stacked` and fitted `crf` backends are also explicit choices.
 [CLI routing](../crates/anno-cli/src/cli/commands/model_routing.rs)
 
-The same learned-model selection applies to `batch`, `pipeline`, `watch`, `explain`, `dataset context` and raw-text `export`. For example, `anno explain --text 'Marie Curie worked in Paris.'` reruns ordinary extraction to report each mention’s provenance. If the original extraction used a specific model, pass that model to `explain` too. Exporting a saved annotation document reuses its recorded annotations and works offline without any model files.
+The same learned-model selection applies to `batch`, `pipeline`, `watch`, `explain`, `debug`, `dataset context` and raw-text `export`. For example, `anno explain --text 'Marie Curie worked in Paris.'` reruns ordinary extraction to report each mention’s provenance. If the original extraction used a specific model, pass that model to `explain` too. Exporting a saved annotation document reuses its recorded annotations and works offline without any model files.
 
 ### Model entry points
 

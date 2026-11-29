@@ -228,7 +228,12 @@ fn check_assets(
                 BackendFactory::optional_model_files_available(model.name()) == Some(true);
             local(present, "This backend requires a local ONNX export.")
         }
-        Auto | Stacked => (
+        Auto => (
+            false,
+            "routing_selector",
+            "Automatic routing checks assets for each concrete candidate.",
+        ),
+        Stacked => (
             true,
             "built_in_fallback",
             concat!(

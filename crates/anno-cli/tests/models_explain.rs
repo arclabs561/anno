@@ -136,6 +136,7 @@ fn general_workflows_require_a_learned_model_for_raw_text_only() {
             "1",
         ],
         vec!["explain", "--text", text],
+        vec!["debug", "--text", text],
         vec!["dataset", "context", "--text", text],
         vec![
             "export",

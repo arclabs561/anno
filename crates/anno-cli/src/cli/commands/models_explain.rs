@@ -175,7 +175,7 @@ fn plan(args: &ExplainArgs) -> Plan {
     let mut stacked_layers = Vec::new();
     if candidates
         .iter()
-        .any(|candidate| matches!(candidate.model, "stacked" | "auto"))
+        .any(|candidate| candidate.model == "stacked")
     {
         #[cfg(feature = "onnx-local")]
         for layer in [
