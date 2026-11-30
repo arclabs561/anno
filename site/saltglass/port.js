@@ -8,7 +8,20 @@ const portHistory = 'At low water the road to the landing field runs straight ac
 const berthNews = {
   open: 'From the mail shed you can see the smallest moon through a gap in the cliffs. Captain Vale has chalked a line on the step for visitors. Inside, her passenger is drying his socks on the radio. He walked the mail road at eleven. The tide table on the wall gives him until noon.',
   accepted: 'Captain Vale has the Kestrel facing out. The clerk has laid both notices on the counter with an ink bottle on each corner. The passenger has drawn a wet line across yesterday’s table with one finger.',
-  delivered: 'The west berth is empty. A wire from Low Bell hangs from the nail where the tide table used to be: “Mail aboard. One pair of socks left on your radio. Kindly send by next packet.”'
+  loaded: 'The mail is aboard the Kestrel. Captain Vale has left the corrected sounding on the bridge. The west channel is clear, and the old cut is shorter if it has enough water.',
+  delivered: 'A wire from Low Bell hangs from the nail where the tide table used to be: “Mail received. One pair of socks left on your radio. Kindly send by next packet.”'
+};
+const routes = {
+  west: {
+    name: 'West channel',
+    underway: 'The lamps carry the Kestrel past the west bar with a fathom to spare. Low Bell answers on the landing frequency.',
+    arrival: 'The mail clerk meets the Kestrel at the quay. The bags make the afternoon sorting.'
+  },
+  cut: {
+    name: 'Old cut',
+    underway: 'The old cut shoals before the turn. Vale backs into the channel and follows the lamps around the bar.',
+    arrival: 'The Kestrel comes in after the afternoon sorting. The clerk signs for the bags and puts them aside for the morning.'
+  }
 };
 const catalog = {
   vessels: ['Vessel register', 0, 'The brass roll carries the names of hulls licensed at Low Bell. Once it is seated in the reader, the clerk can enter the Kestrel as a vessel on an incoming slip. A visiting ship has to wait until someone cuts a groove for her.'],
@@ -37,13 +50,20 @@ try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
 const state = {
   reader: readers.includes(saved?.reader) ? saved.reader : 'pilot',
   vessels: saved?.vessels === true,
-  mission: ['accepted','delivered'].includes(saved?.mission) ? saved.mission : 'open',
+  mission: ['accepted','loaded','delivered'].includes(saved?.mission) ? saved.mission : 'open',
   notice: saved?.notice==='amended'?'amended':'posted',
   amendment: readers.includes(saved?.amendment)?saved.amendment:null,
   receipt: saved?.receipt===true,
   sample: log,
-  away: saved?.away === true
+  position: ['saltglass','approach','choose','crossing','low-bell'].includes(saved?.position)
+    ? saved.position : saved?.away === true ? 'approach' : 'saltglass',
+  route: Object.hasOwn(routes,saved?.route) ? saved.route : null
 };
+if(state.position==='choose' && state.mission!=='loaded' ||
+   state.position==='crossing' && (state.mission!=='loaded' || !state.route) ||
+   state.position==='low-bell' && (state.mission!=='delivered' || !state.route)){
+  state.position='saltglass';
+}
 let screen = 'log', selected = state.reader, ready = false, labResult = null;
 let experiment = 'mentions';
 let surveyCutoff=0.5;
@@ -63,7 +83,10 @@ const experiments = {
   conll:['Token manifest (BIO)', 'Iona Vale reached Low Bell.'],
   redact:['Redact contacts', 'Reach the fictional harbor clerk at iona@example.org.']
 };
-function save() { try { localStorage.setItem(key, JSON.stringify({reader:state.reader,vessels:state.vessels,mission:state.mission,notice:state.notice,amendment:state.amendment,receipt:state.receipt,away:state.away})); } catch {} }
+function save() {
+  const {sample,...progress}=state;
+  try { localStorage.setItem(key,JSON.stringify(progress)); } catch {}
+}
 function el(tag,text,cls) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -239,36 +262,42 @@ function arrivalSlip(entities){
 function draw(rerun=false) {
   cancelAnalysis();
   const content=$('#content');content.replaceChildren();
-  $('#port').hidden=state.away;$('#orbit').hidden=!state.away;
-  $('#harbor-call').textContent = {open:'Mail road flooded · use west berth', accepted:'West berth · Kestrel awaiting dispatch', delivered:'Channel clear · Kestrel outbound'}[state.mission];
-  $('#berth').textContent=state.mission==='delivered'?'Vacant':'Kestrel';
+  const docked=state.position==='saltglass';
+  $('#port').hidden=!docked;
+  $('#orbit').hidden=docked;
+  $('#harbor-call').textContent={
+    open:'Mail road flooded · use west berth',
+    accepted:'West berth · Kestrel awaiting dispatch',
+    loaded:'Mail aboard · Low Bell next',
+    delivered:'Low Bell · Mail received'
+  }[state.mission];
   const contact=$('#berth-contact');
-  contact.disabled=state.away || state.mission==='delivered';
-  contact.setAttribute('aria-label',contact.disabled?$('#berth').textContent:'Kestrel, open west berth ledger');
+  contact.disabled=!docked;
+  contact.setAttribute('aria-label',docked?'Kestrel, open west berth ledger':'Kestrel');
   $('#ship-reader').textContent=catalog[state.reader][0];
   sprite($('#fitted-icon'),catalog[state.reader][1]);
   const circuits=[['#reader-line',ready,'Reader online','Reader offline'],['#register-line',state.vessels,'Hull roll fitted','Hull roll out']];
   for(const [id,active,on,off] of circuits){
     const line=$(id);line.dataset.active=String(active);line.textContent=active?on:off;
   }
-  $('#port-fix').textContent=state.away?'On approach':'West berth';
-  $('#ship-rail').dataset.docked=String(!state.away);
-  $('#ship-rail').dataset.outbound=String(state.mission==='delivered');
-  if(state.away){
-    const vista=$('#approach-vista');
-    if(!vista.hasAttribute('src')) vista.src='assets/approach.webp';
-    $('#orbit-message').textContent={
-      open:'“Saltglass here. Follow the lamps along the west channel. The tide book says you can use the road. We advise the channel.”',
-      accepted:'“West berth to incoming traffic. Leave the inside mooring clear. Captain Vale is still waiting on that sounding.”',
-      delivered:'“Low Bell calling Saltglass. Kestrel alongside. Tell your clerk the west channel gave us a fathom to spare.”'
-    }[state.mission];
+  $('#port-fix').textContent={
+    saltglass:'West berth',approach:'Saltglass approach',choose:'Bound for Low Bell',
+    crossing:routes[state.route]?.name,'low-bell':'Low Bell quay'
+  }[state.position];
+  $('#ship-cargo').textContent=state.mission==='loaded'?'Low Bell mail':'Empty';
+  $('#ship-rail').dataset.docked=String(docked || state.position==='low-bell');
+  $('#ship-rail').dataset.outbound=String(state.position==='crossing');
+  if(!docked){
+    drawFlight();
+    return;
   }
   $('#heading').textContent=({log:'Saltglass Reach',ledger:'Port ledger',lab:'Reader lab',board:'Mission BBS'})[screen];
   document.querySelectorAll('[data-screen]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.screen===screen)));
   $('#landing-tab').hidden=screen==='log';
   $('#export').hidden=screen==='log';
   $('#export').onclick=exportPortLog;
-  $('#export').disabled=!ready || (screen==='board' && state.mission!=='accepted' && !state.receipt);
+  const dispatchAvailable=['accepted','loaded'].includes(state.mission) || state.receipt;
+  $('#export').disabled=!ready || (screen==='board' && !dispatchAvailable);
   const formatLabel = {brat:'Download .ann',conll:'Download BIO'};
   $('#export').textContent=screen==='board'?(state.receipt?'Export receipt':'Export dispatch'):(screen==='lab' && formatLabel[experiment])||'Export log';
   if(screen==='log'){
@@ -331,7 +360,17 @@ function draw(rerun=false) {
         return;
       }
       const fail=message=>{
-        cancelAnalysis();result.textContent=message;scan.disabled=false;exporter.disabled=externalBench;stop.hidden=true;
+        cancelAnalysis();
+        result.textContent=message;
+        scan.disabled=false;exporter.disabled=externalBench;stop.hidden=true;
+        if(neural && /out of memory|memory allocation/i.test(message)){
+          const useFitted=action('Read with '+catalog[state.reader][0],()=>{
+            experiment='mentions';
+            draw(true);
+            $('#heading').focus();
+          });
+          result.replaceChildren(el('p','The survey cartridge ran out of browser memory.'),useFitted);
+        }
       };
       try {
         const module = labWorker ? undefined : readerModule;
@@ -394,9 +433,70 @@ function draw(rerun=false) {
       content.append(label,tuning,cutoff,el('p','First scan downloads 183 MB of weights plus runtime and tokenizer. Your passage stays in this browser.','small'));
     }
     content.append(caption,input,scan,example,stop,result);
-    if(ready && !state.away && (rerun || labResult)) run();
+    if(ready && (rerun || labResult)) run();
   }
   if(screen==='board') drawBoard(content);
+}
+
+function sailTo(position,route=state.route){
+  state.position=position;
+  state.route=route;
+  save();
+  draw();
+  $(position==='saltglass'?'#heading':'#orbit-title').focus();
+}
+
+function leavePort(){
+  sailTo(state.mission==='loaded'?'choose':'approach');
+}
+
+function drawFlight(){
+  const {position,route}=state;
+  const approach=position==='approach';
+  const plot=$('#route-plot');
+  plot.hidden=approach;
+  plot.dataset.position=position;
+  plot.querySelectorAll('li').forEach(stop=>{
+    if(stop.dataset.stop===position)stop.setAttribute('aria-current','step');
+    else stop.removeAttribute('aria-current');
+  });
+  const title=$('#orbit-title');
+  const message=$('#orbit-message');
+  const controls=$('#flight-actions');
+  controls.replaceChildren();
+  const vista=$('#approach-vista');
+  vista.hidden=!approach;
+  if(approach){
+    if(!vista.hasAttribute('src'))vista.src='assets/approach.webp';
+    title.textContent='Saltglass Reach approach';
+    message.textContent='“Saltglass here. Follow the lamps along the west channel. We have the west berth clear for you.”';
+    controls.append(action('Request landing',()=>{
+      screen=state.mission==='loaded'?'board':'log';
+      sailTo('saltglass');
+    }));
+  }else if(position==='choose'){
+    title.textContent='Set course for Low Bell';
+    message.textContent='The latest sounding recommends the west channel. The old cut is shorter, but the forecast was taken yesterday.';
+    for(const [id,{name}] of Object.entries(routes)){
+      controls.append(action(name,()=>sailTo('crossing',id)));
+    }
+    controls.append(action('Redock at Saltglass',()=>sailTo('saltglass')));
+  }else if(position==='crossing'){
+    title.textContent=routes[route].name;
+    message.textContent=routes[route].underway;
+    controls.append(action('Land at Low Bell',()=>{
+      state.mission='delivered';
+      state.receipt=true;
+      screen='board';
+      sailTo('low-bell');
+    }));
+  }else{
+    title.textContent='Low Bell quay';
+    message.textContent=routes[route].arrival;
+    const exportReceipt=action('Export receipt',exportPortLog);
+    exportReceipt.disabled=!ready;
+    controls.append(exportReceipt,action('Return to Saltglass',()=>sailTo('approach')));
+  }
 }
 
 function clerkRecord(){
@@ -415,9 +515,15 @@ function drawBoard(content){
     content.append(el('p','“I can hold the bags for the cart or put them aboard the Kestrel,” says the mail clerk. “Either way I have to show Low Bell who signed for it.” He slips two notices off the hook. One is the tide office forecast. The other came up from the berth an hour ago.'),action('Accept dispatch',()=>{state.mission='accepted';save();draw();}));
     return;
   }
+  if(state.mission==='loaded'){
+    content.append(el('p',berthNews.loaded),action('Depart for Low Bell',leavePort));
+    return;
+  }
   if(state.mission==='delivered'){
     const receipt=el('section',undefined,'receipt');
-    receipt.append(el('strong','WEST BERTH  /  DEPARTURE COPY'),el('p',state.receipt?'Notice 42 · 15 May · 11:00 sounding':'Corrected tables received'),el('p','Kestrel → Low Bell'),el('p','Mail transferred at the west berth. Signed for by Iona Vale.'));
+    receipt.append(el('strong',state.route?'LOW BELL  /  ARRIVAL RECEIPT':'WEST BERTH  /  DEPARTURE COPY'),el('p',state.receipt?'Notice 42 · 15 May · 11:00 sounding':'Corrected tables received'),el('p','Kestrel → Low Bell'));
+    if(state.route)receipt.append(el('p',routes[state.route].name+' · '+routes[state.route].arrival));
+    else receipt.append(el('p','Mail transferred at the west berth. Signed for by Iona Vale.'));
     if(state.receipt)receipt.append(el('small','Clerk verified the captain and linked “She” to her signature.'));
     content.append(receipt);
     if(!state.receipt)content.append(action('Replay with the two tide notices',()=>{
@@ -442,11 +548,11 @@ function drawBoard(content){
     else content.append(action('Mark Iona Vale as person and link “She”',()=>{state.amendment=state.reader;save();draw();}));
   }
   const feedback=el('p');feedback.setAttribute('role','status');
-  const send=action('Deliver notice '+notice.number,()=>{
+  const send=action('File notice '+notice.number,()=>{
     if(state.notice==='posted'){feedback.textContent='The clerk taps the date. “They printed this yesterday. Who actually went down to the water?”';return;}
     if(!state.amendment){feedback.textContent='The clerk needs a named witness. Check the signature and the following pronoun.';return;}
     if(!spans.some(e=>category(e.label)==='vessel')){feedback.textContent=state.vessels?'Ship unverified. Fit Harbor pilot or Port gazetteer to read the hull register.':'Ship unverified. Fit the vessel register in the Outfitter to read the addressee.';return;}
-    state.mission='delivered';state.receipt=true;save();
+    state.mission='loaded';save();
     screen='log';draw();$('#mail-reply').showModal();
   });
   send.disabled=!ready;content.append(send,feedback);
@@ -578,16 +684,22 @@ $('#outfitter').addEventListener('close',()=>{
 });
 $('#berth-contact').onclick=()=>{screen='ledger';draw();$('#heading').focus();};
 document.querySelectorAll('[data-screen]').forEach(b=>b.onclick=()=>{screen=b.dataset.screen;draw();$('#heading').focus();});
-$('#leave').onclick=()=>{state.away=true;save();draw();$('#land').focus();};
-$('#land').onclick=()=>{state.away=false;screen='log';save();draw();$('#heading').focus();};
+$('#leave').onclick=leavePort;
 function exportPortLog(){
-  const text=screen==='board'?notices[state.notice].text:arrivalCopy;
+  const dispatchCopy=screen==='board' || state.position==='low-bell';
+  const text=dispatchCopy?notices[state.notice].text:arrivalCopy;
   const reader=screen==='ledger'?'pilot':state.reader;
   const report={reader,entities:read(text,reader)};
-  if(screen==='board'){
+  if(dispatchCopy){
     report.notice=notices[state.notice].number;
     if(state.notice==='amended' && state.amendment)report.amendment=clerkRecord();
-    if(state.receipt)report.receipt={signed_by:'Iona Vale',vessel:'Kestrel',destination:'Low Bell'};
+    if(state.receipt){
+      report.receipt={signed_by:'Iona Vale',vessel:'Kestrel',destination:'Low Bell'};
+      if(state.route){
+        report.receipt.route=routes[state.route].name;
+        report.receipt.arrival=routes[state.route].arrival;
+      }
+    }
   }
   saveReport(report,text);
 }
