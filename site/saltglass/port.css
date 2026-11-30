@@ -346,3 +346,44 @@ body:has(#course-chart[open]) #orbit .flight-radio{visibility:hidden}
   #outfit-status{flex-basis:100%;padding-inline:0}
 }
 @media(pointer:coarse){.helm-keys{display:none}}
+
+.dispatch-heading{margin:8px 0 5px;color:#e3e7e2;font:normal 18px/1.2 Georgia,serif}
+.dispatch-row{margin:0;color:#f1e9df;background:#47181b;border-bottom:1px solid #70272b;padding:4px 6px;font:11px/1.3 Verdana,sans-serif}
+.dispatch-actions{display:flex;justify-content:flex-end;margin-top:8px;padding:4px;border-top:1px solid #4c5454;background:#202425}
+.slip-tabs button{flex:1;min-width:0;text-align:left;color:#ccd2cc;background:#121616;border:1px solid #4e5554;border-radius:0;box-shadow:none;padding:4px 6px;font:600 12px/1.2 Arial,sans-serif}
+.slip-tabs button small{display:block;margin-top:2px;color:#bfc8c1;font:11px/1.2 monospace}
+.slip-tabs button[aria-pressed=true]{color:#f0e7df;background:#47181b;border:1px solid #8b4143}
+#content .passage-entry{margin-top:7px;color:#e0e6e0;background:#1c292b;border:1px solid #627370;border-radius:4px}
+.lab-result:not(:empty){margin-top:8px;padding:6px 8px;background:#070909;border:1px inset #647070;overflow-wrap:anywhere}
+.comparison-source p{white-space:pre-wrap}
+.reader-tape{width:100%;border-collapse:collapse;background:#080b0c;color:#dfe6df;font:12px/1.3 Arial,sans-serif}
+.reader-tape caption{text-align:left;padding:5px 6px;color:#e1e8e3;background:#212727}
+.reader-tape th,.reader-tape td{padding:5px 6px;text-align:left;vertical-align:top;border-bottom:1px solid #353c3b}
+.reader-tape th[scope=row]{width:34%;font-weight:normal}
+.reader-tape th small{display:block;color:#aab7b2;font:10px/1.4 monospace;white-space:nowrap}
+.reader-tape .split-reading th{border-left:2px solid #b16b61}
+.comparison-reading+.comparison-reading{margin-top:4px}
+.comparison-reading strong{display:block;color:var(--ink,#c0c9c3);font-size:11px}
+.comparison-reading span{color:#b9c5bf}
+
+#item-cradle{display:grid;place-items:center;min-height:0;background:radial-gradient(ellipse at 50% 50%,#161b1d,#050607 76%);border-bottom:1px solid #323a3b}
+#outfitter #large-icon{background-color:transparent;box-shadow:none;mask-image:radial-gradient(ellipse closest-side,#000 79%,transparent 146%)}
+@media(min-width:651px){
+  .stock-cabinet{background:#080b0c}
+  .bay-card{margin-top:auto}
+  #outfitter #inventory .tile{border-color:#313637}
+  #item-cradle{flex:1}
+}
+@media(min-width:1000px) and (min-height:400px){
+  #outfitter .shop-body{height:314px;grid-template-rows:minmax(0,1fr) auto}
+  #outfitter .details{min-height:0;overflow:auto;scrollbar-color:#555f5e #0b0e0e;scrollbar-width:thin}
+  #item-cradle{flex:0 0 202px}
+  #outfitter #equipment{flex:1}
+}
+@media(max-width:650px){
+  .slip-tabs button,.dispatch-actions button,#content .passage-entry{min-height:44px}
+  #port:has(#sample):not(:has(#survey-labels)) .console article{grid-row:2}
+  #port:has(#sample):not(:has(#survey-labels)) .console nav{grid-row:3}
+  #port:has(#sample):not(:has(#survey-labels)) .vista{display:none}
+  #item-cradle{width:100%;border-bottom:0}
+}

@@ -61,6 +61,7 @@ const state = {
   mission: ['accepted','loaded','delivered'].includes(saved?.mission) ? saved.mission : 'open',
   notice: saved?.notice==='amended'?'amended':'posted',
   amendment: readers.includes(saved?.amendment)?saved.amendment:null,
+  filing: saved?.filing?.notice==='42' && Array.isArray(saved.filing.entities) ? saved.filing : null,
   receipt: saved?.receipt===true,
   sample: log,
   position: ['saltglass','choose','low-bell',...flightPositions].includes(saved?.position)
@@ -206,18 +207,14 @@ function showAnalysis(result,text,report){
     showTideTape(result,text,report);
   } else if(report.entities){
     const summary=report.experiment==='neural'?'GLiNER · '+report.entities.length+(report.entities.length===1?' return':' returns')+' · '+report.scan_ms+' ms':report.entities.length+' mentions';
-    result.append(el('p',summary,'small'),annotated(text,report.entities));
+    result.append(el('p',summary,'small'),annotated(text,report.entities,false,true));
     if(report.baseline){
       const comparison=el('details');
       comparison.append(el('summary','Compare '+catalog[report.baseline_reader][0]+' · '+report.baseline.length+' returns'),annotated(text,report.baseline));
       result.append(comparison);
     }
   } else if(report.readers){
-    for(const [id,rows] of Object.entries(report.readers)){
-      const group=el('details');group.open=true;
-      group.append(el('summary',catalog[id][0]+' · '+rows.length),annotated(text,rows,false,true));
-      result.append(group);
-    }
+    showReaderComparison(result,text,report.readers);
   } else if('manifest' in report){
     result.append(el('pre',report.manifest || 'No records in this manifest.','manifest'));
   } else if(report.experiment==='redact'){
@@ -238,6 +235,49 @@ function showAnalysis(result,text,report){
       result.append(el('p',links?row.map(m=>m.text+' ['+m.start+', '+m.end+')').join(' ↔ '):[row.head,row.predicate,row.tail].join(' → ')));
     }
   }
+}
+
+function showReaderComparison(result,text,readings){
+  const byRange=new Map();
+  for(const [reader,entities] of Object.entries(readings)){
+    for(const span of entities){
+      const key=span.start+'-'+span.end;
+      if(!byRange.has(key))byRange.set(key,{span,labels:new Map()});
+      const labels=byRange.get(key).labels;
+      if(!labels.has(reader))labels.set(reader,new Set());
+      labels.get(reader).add(category(span.label));
+    }
+  }
+  const rows=[...byRange.values()].sort((a,b)=>a.span.start-b.span.start || b.span.end-a.span.end);
+  const source=el('details',undefined,'comparison-source');
+  source.append(el('summary','Source passage'),el('p',text));
+  result.append(source);
+  if(!rows.length){result.append(el('p','None of the five readers marked this passage.'));return;}
+  const tape=el('table',undefined,'reader-tape');
+  tape.createCaption().textContent='Reader results by character range';
+  const header=tape.createTHead().insertRow();
+  for(const title of ['Marked span','Readings']){
+    const th=el('th',title);th.scope='col';header.append(th);
+  }
+  const body=tape.createTBody();
+  for(const {span,labels} of rows){
+    const row=body.insertRow();
+    const name=el('th',span.text);name.scope='row';
+    name.append(el('small','['+span.start+', '+span.end+')'));row.append(name);
+    const groups=new Map();
+    for(const reader of Object.keys(readings)){
+      const label=[...(labels.get(reader) ?? [])].sort().join(' / ') || 'Unmarked';
+      if(!groups.has(label))groups.set(label,[]);
+      groups.get(label).push(catalog[reader][0]);
+    }
+    const cell=row.insertCell();
+    if(groups.size>1)row.className='split-reading';
+    for(const [label,names] of groups){
+      const line=el('div',undefined,'comparison-reading');
+      line.append(el('strong',label,label),el('span',names.join(', ')));cell.append(line);
+    }
+  }
+  result.append(tape,el('p','Each row compares the same character range. Unmarked means that reader left the range unmarked.','small'));
 }
 function arrivalSlip(entities){
   const sheet=el('section',undefined,'ledger-sheet');
@@ -352,7 +392,11 @@ function draw(rerun=false) {
   const formatLabel = {brat:'Download .ann',conll:'Download BIO'};
   $('#export').textContent=screen==='board'?(state.receipt?'Export receipt':'Export dispatch'):(screen==='lab' && formatLabel[experiment])||'Export log';
   if(screen==='log'){
-    content.append(el('p',portHistory,'port-prose'),el('p',berthNews[state.mission],'port-prose'));
+    const readPassage=action('Read a passage',()=>{
+      screen='lab';experiment='mentions';labResult=null;draw();$('#sample').focus();
+    });
+    readPassage.className='passage-entry';
+    content.append(readPassage,el('p',portHistory,'port-prose'),el('p',berthNews[state.mission],'port-prose'));
   }
   if(screen==='ledger'){
     const entities=ready?read(arrivalCopy,'pilot',state.vessels):[];
@@ -394,8 +438,9 @@ function draw(rerun=false) {
   }
   if(screen==='lab') {
     const input=el('textarea');input.id='sample';input.rows=5;input.maxLength=6000;input.value=state.sample;
-    const caption=el('label','Local text · '+catalog[state.reader][0]);caption.htmlFor=input.id;
-    const result=el('div');result.setAttribute('aria-live','polite');
+    const readerName=state.reader==='pilot'?'Harbor pilot · registry, patterns, hand-tuned CRF':catalog[state.reader][0];
+    const caption=el('label','Local text · '+(experiment==='redact'?'Contact patterns':readerName));caption.htmlFor=input.id;
+    const result=el('div',undefined,'lab-result');result.setAttribute('aria-live','polite');
     const exporter=$('#export');
     const neural=experiment==='neural', tide=experiment==='tide';
     const externalBench=neural || tide;
@@ -464,7 +509,6 @@ function draw(rerun=false) {
     const example=action('Load example',()=>{
       input.value=experiments[experiment][1]; input.oninput(); if(ready && !externalBench)run();
     });
-    content.append(mode);
     if(tide){
       caption.textContent='Dispatch copy';
       content.append(el('p','First pull loads 941 KiB of English WikiANN tables. Both heads read locally in Anno WebAssembly.','small'));
@@ -484,7 +528,10 @@ function draw(rerun=false) {
       cutoff.append(dial);
       content.append(label,tuning,cutoff,el('p','First scan downloads 183 MB of weights plus runtime and tokenizer. Your passage stays in this browser.','small'));
     }
-    content.append(caption,input,scan,example,stop,result);
+    if(externalBench)content.prepend(mode);
+    content.append(caption,input,scan,example,stop);
+    if(!externalBench)content.append(mode);
+    content.append(result);
     if(ready && (rerun || labResult)) run();
   }
   if(screen==='board') drawBoard(content);
@@ -620,10 +667,11 @@ function renderChart(){
   $('#chart-plot').hidden=!plotting;
   $('#chart-source').hidden=!entry;
   if(entry){
-    const text=notices.amended.text;
-    const spans=ready?read(text):[];
+    const text=state.filing?.text ?? notices.amended.text;
+    const spans=state.filing?.entities ?? [];
     const reading=$('#chart-reading');
     reading.replaceChildren(annotated(text,spans,true,true));
+    if(!state.filing)reading.append(el('p','The original fitted reading was not saved.','small'));
     if(state.amendment)reading.append(el('p','Clerk’s amendment · She → Iona Vale','small'));
   }
   paintCourseChart($('#chart-field'),route,chartFlight?.snapshot());
@@ -717,9 +765,13 @@ function clerkRecord(){
 }
 
 function drawBoard(content){
-  content.append(el('h3','West berth · tide dispatch'));
+  content.append(el('h3','Mail bags to Low Bell','dispatch-heading'));
+  content.append(el('p','West berth · Tide dispatch','dispatch-row'));
+  const commands=el('div',undefined,'dispatch-actions');
   if(state.mission==='open'){
-    content.append(el('p','“I can hold the bags for the cart or put them aboard the Kestrel,” says the mail clerk. “Either way I have to show Low Bell who signed for it.” He slips two notices off the hook. One is the tide office forecast. The other came up from the berth an hour ago.'),action('Accept dispatch',()=>{state.mission='accepted';save();draw();}));
+    content.append(el('p','Check the latest berth sounding before the bags go aboard. The clerk needs a named witness and the ship on the notice.'));
+    commands.append(action('Accept dispatch',()=>{state.mission='accepted';save();draw();document.querySelector('.slip-tabs [aria-pressed=true]').focus();}));
+    content.append(commands);
     return;
   }
   if(state.mission==='loaded'){
@@ -731,10 +783,10 @@ function drawBoard(content){
     receipt.append(el('strong',state.route?'LOW BELL  /  ARRIVAL RECEIPT':'WEST BERTH  /  DEPARTURE COPY'),el('p',state.receipt?'Notice 42 · 15 May · 11:00 sounding':'Corrected tables received'),el('p','Kestrel → Low Bell'));
     if(state.route)receipt.append(el('p',routes[state.route].name+' · '+routes[state.route].arrival));
     else receipt.append(el('p','Mail transferred at the west berth. Signed for by Iona Vale.'));
-    if(state.receipt)receipt.append(el('small','Clerk verified the captain and linked “She” to her signature.'));
+    if(state.receipt)receipt.append(el('small',state.filing?'The clerk verified Iona Vale as the departure witness.':'The original fitted reading was not saved.'));
     content.append(receipt);
     if(!state.receipt)content.append(action('Replay with the two tide notices',()=>{
-      state.mission='accepted';state.notice='posted';state.amendment=null;save();draw();
+      state.mission='accepted';state.notice='posted';state.amendment=null;state.filing=null;save();draw();
     }));
     return;
   }
@@ -743,10 +795,15 @@ function drawBoard(content){
   for(const [id,n] of Object.entries(notices)){
     const tab=action('Notice '+n.number,()=>{state.notice=id;save();draw();document.querySelector('.slip-tabs [aria-pressed=true]').focus();});
     tab.setAttribute('aria-pressed',String(state.notice===id));slips.append(tab);
+    const date=el('small',id==='posted'?'14 May · forecast':'15 May · 11:00');
+    date.id='notice-date-'+id;
+    tab.append(date);
+    tab.setAttribute('aria-label','Notice '+n.number);
+    tab.setAttribute('aria-describedby',date.id);
   }
   const paper=el('section',undefined,'notice-paper');
   const spans=ready?read(notice.text):[];
-  paper.append(el('strong','SALTGLASS  /  SOUNDINGS OFFICE'),annotated(notice.text,spans));
+  paper.append(el('strong','SALTGLASS  /  SOUNDINGS OFFICE'),annotated(notice.text,spans,false,true));
   content.append(slips,paper);
   if(state.notice==='amended' && ready){
     const original=spans.find(e=>e.text==='Iona Vale');
@@ -759,10 +816,11 @@ function drawBoard(content){
     if(state.notice==='posted'){feedback.textContent='The clerk taps the date. “They printed this yesterday. Who actually went down to the water?”';return;}
     if(!state.amendment){feedback.textContent='The clerk needs a named witness. Check the signature and the following pronoun.';return;}
     if(!spans.some(e=>category(e.label)==='vessel')){feedback.textContent=state.vessels?'Ship unverified. Fit Harbor pilot or Port gazetteer to read the hull register.':'Ship unverified. Fit the vessel register in the Outfitter to read the addressee.';return;}
+    state.filing={notice:notice.number,text:notice.text,reader:state.reader,vessel_register:state.vessels,entities:spans,amendment:clerkRecord(),evidence_status:'filed'};
     state.mission='loaded';save();
     screen='log';draw();$('#mail-reply').showModal();
   });
-  send.disabled=!ready;content.append(send,feedback);
+  send.disabled=!ready;commands.append(send);content.append(commands,feedback);
 }
 $('#mail-reply').addEventListener('close',()=>{screen='board';draw();$('#heading').focus();});
 function isFitted(id) {return id==='vessels'?state.vessels:state.reader===id;}
@@ -906,21 +964,27 @@ document.querySelectorAll('[data-screen]').forEach(b=>b.onclick=()=>{screen=b.da
 $('#leave').onclick=leavePort;
 function exportPortLog(){
   const dispatchCopy=screen==='board' || state.position==='low-bell';
-  const text=dispatchCopy?notices[state.notice].text:arrivalCopy;
-  const reader=screen==='ledger'?'pilot':state.reader;
-  const report={reader,entities:read(text,reader)};
-  if(dispatchCopy){
-    report.notice=notices[state.notice].number;
+  if(!dispatchCopy){
+    const reader=screen==='ledger'?'pilot':state.reader;
+    saveReport({reader,entities:read(arrivalCopy,reader)},arrivalCopy);
+    return;
+  }
+  const notice=notices[state.notice];
+  const report={...(state.filing ?? {notice:notice.number,text:notice.text})};
+  if(!state.filing){
     if(state.notice==='amended' && state.amendment)report.amendment=clerkRecord();
-    if(state.receipt){
-      report.receipt={signed_by:'Iona Vale',vessel:'Kestrel',destination:'Low Bell'};
-      if(state.route){
-        report.receipt.route=routes[state.route].name;
-        report.receipt.arrival=routes[state.route].arrival;
-      }
+    const legacy=state.mission==='loaded' || state.mission==='delivered';
+    Object.assign(report,legacy?{reader:null,vessel_register:null,entities:[],evidence_status:'legacy_unrecorded'}:
+      {reader:state.reader,vessel_register:state.vessels,entities:read(notice.text),evidence_status:'draft'});
+  }
+  if(state.receipt){
+    report.receipt={signed_by:'Iona Vale',signed_as:'departure witness',vessel:'Kestrel',destination:'Low Bell'};
+    if(state.route){
+      report.receipt.route=routes[state.route].name;
+      report.receipt.arrival=routes[state.route].arrival;
     }
   }
-  saveReport(report,text);
+  saveReport(report,report.text);
 }
 function saveReport(report,text){
   const source=report.experiment==='redact'?{}:{text};
