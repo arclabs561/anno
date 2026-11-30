@@ -15,6 +15,7 @@
 
 ### Fixes
 
+- The pattern extractor no longer reports slash or dot dates that fit neither day–month order, such as `13/13/2026` or `30.02.2026`. Dates written with non-ASCII digits are still matched by shape, as ISO dates are.
 - `LexiconNER` now returns the longest dictionary entry starting at a given position. Crossing names are resolved by original character length, with earlier starts breaking ties. A rejected phrase can no longer hide a disjoint shorter name.
 - Chunked extraction now returns the same sorted, deduplicated typed spans when a document fits one chunk or spans multiple chunks. The longest-match merger preserves compatible names on both ends of a chain of overlapping candidates.
 

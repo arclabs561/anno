@@ -170,6 +170,30 @@ fn is_calendar_date(iso: &str) -> bool {
     (1..=last_day).contains(&day)
 }
 
+/// Check that a `DATE_US` or `DATE_EU` match can be read as a day and month
+/// in at least one order. The patterns do not say which field comes first.
+fn is_day_month_date(date: &str, separator: char) -> bool {
+    // Like DATE_ISO, the patterns recognize Unicode decimal digits. Keep those lexical matches.
+    if !date.is_ascii() {
+        return true;
+    }
+    let mut fields = date.split(separator).map(str::parse::<u8>);
+    let (Some(Ok(first)), Some(Ok(second))) = (fields.next(), fields.next()) else {
+        return false;
+    };
+    // A two-digit year does not identify a leap year, so February allows 29.
+    let fits = |month: u8, day: u8| {
+        let last_day = match month {
+            2 => 29,
+            4 | 6 | 9 | 11 => 30,
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            _ => return false,
+        };
+        (1..=last_day).contains(&day)
+    };
+    fits(first, second) || fits(second, first)
+}
+
 static DATE_US: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b").expect("valid regex"));
 
@@ -572,7 +596,14 @@ impl Model for RegexNER {
         ];
         for (pattern, name) in date_patterns_en {
             for m in pattern.find_iter(&date_text) {
-                add_entity(m, EntityType::Date, 0.95, name);
+                let possible = match *name {
+                    "DATE_US" => is_day_month_date(m.as_str(), '/'),
+                    "DATE_EU" => is_day_month_date(m.as_str(), '.'),
+                    _ => true,
+                };
+                if possible {
+                    add_entity(m, EntityType::Date, 0.95, name);
+                }
             }
         }
 
@@ -1021,6 +1052,30 @@ mod tests {
     fn date_us_format() {
         let e = extract("Due by 12/31/2024 and 1/5/24.");
         assert_eq!(count_type(&e, &EntityType::Date), 2);
+    }
+
+    #[test]
+    fn numeric_dates_need_a_possible_day_and_month() {
+        let text = concat!(
+            "13/13/2026 0/5/2026 31/4/2026 30/02/2026 32.01.2026 00.00.00 ",
+            "4.31.2026 12/31/2024 31/12/99 2/29/23 29.02.2024 5.31.2026 ١٣/١٣/٢٠٢٦",
+        );
+        let dates: Vec<_> = extract(text)
+            .into_iter()
+            .filter(|e| e.entity_type == EntityType::Date)
+            .map(|e| e.text)
+            .collect();
+        assert_eq!(
+            dates,
+            [
+                "12/31/2024",
+                "31/12/99",
+                "2/29/23",
+                "29.02.2024",
+                "5.31.2026",
+                "١٣/١٣/٢٠٢٦"
+            ]
+        );
     }
 
     #[test]
