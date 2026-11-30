@@ -718,6 +718,16 @@ fn export_file(opts: ExportFileOpts<'_>) -> Result<(), String> {
         }
     };
 
+    // These formats are read a line at a time. Without a final newline, the last
+    // record of one file joins the first record of the next under `cat`.
+    let mut output_content = output_content;
+    if !matches!(format, ExportFormat::JsonLd)
+        && !output_content.is_empty()
+        && !output_content.ends_with('\n')
+    {
+        output_content.push('\n');
+    }
+
     if matches!(format, ExportFormat::Brat) {
         let pair = super::brat_pair::BratPair::new(&output_content, content);
         let manifest = serde_json::to_vec_pretty(&pair).map_err(|e| e.to_string())?;
