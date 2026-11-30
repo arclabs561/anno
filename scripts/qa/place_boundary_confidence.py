@@ -18,7 +18,7 @@ from nordic_place_confidence import (
 )
 from nordic_place_review import digest, write
 from place_boundary_review import EXTERNAL, _validate_provenance, validate
-from place_boundary_streams import _lock_parents
+from place_stream_files import lock_parents
 from replay_reader_cases import unique_fields
 
 SCHEMA = "anno.place-boundary-confidence/v1"
@@ -197,7 +197,7 @@ def _link_panel(panel, anchor, observed_raw):
 def capture(panel, predictions_path):
     """Generate bin phases exclusively from the original panel's authenticated native bytes."""
     path = Path(predictions_path)
-    with _lock_parents([path], exclusive=False):
+    with lock_parents([path], exclusive=False):
         if _native_file_hash(path) != panel["native_evidence"][FILE]:
             raise ValueError(
                 "Original private prediction bytes differ from the reference panel"
@@ -262,7 +262,7 @@ def prove(
         _link_panel(reference_panel, anchor, anchor[RAW])
         original_file = reference_panel["native_evidence"][FILE]
         path = Path(predictions_path)
-        with _lock_parents([path], exclusive=False):
+        with lock_parents([path], exclusive=False):
             observed_file = _native_file_hash(path)
             if observed_file != measured_panel["native_evidence"][FILE]:
                 raise ValueError(

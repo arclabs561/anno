@@ -15,6 +15,7 @@ from collections import Counter
 from pathlib import Path
 
 from nuner_fallback_routing import BERT_CHECKPOINT, BERT_FILES, file_sha
+from replay_reader_cases import unique_fields
 
 EVAL = Path(__file__).resolve().parents[2] / "docs/eval"
 SOURCES = {
@@ -170,7 +171,7 @@ def predict(anno, backend, cases, env):
         check=True,
         env=env,
     ).stdout
-    return [json.loads(row) for row in output.splitlines()]
+    return [json.loads(row, object_pairs_hook=unique_fields) for row in output.splitlines()]
 
 
 def metric(gold, predicted, correct):

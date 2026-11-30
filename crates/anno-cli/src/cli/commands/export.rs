@@ -651,14 +651,10 @@ fn export_file(opts: ExportFileOpts<'_>) -> Result<(), String> {
             Some(iri) => Ok(iri.to_owned()),
             None => {
                 let iri = file_document_iri(input, content, base_uri)?;
-                if input == name {
-                    Ok(iri)
-                } else {
-                    Ok(format!(
-                        "{iri}/record/{}",
-                        super::super::utils::source_sha256(&name.to_string_lossy())
-                    ))
-                }
+                Ok(match record_number {
+                    Some(number) => format!("{iri}/record/{number}"),
+                    None => iri,
+                })
             }
         }
     };
