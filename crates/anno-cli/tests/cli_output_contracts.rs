@@ -878,3 +878,25 @@ fn recursive_batch_preserves_relative_ids_and_excludes_its_output_tree() {
     assert!(!duplicate.status.success());
     assert!(String::from_utf8_lossy(&duplicate.stderr).contains("Duplicate document id 'report'"));
 }
+
+#[test]
+fn batch_refuses_a_hard_link_to_an_earlier_edition_before_writing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    fs::create_dir(dir.join("notes")).unwrap();
+    fs::create_dir(dir.join("out")).unwrap();
+    fs::write(dir.join("notes/first.txt"), "First.").unwrap();
+    fs::write(dir.join("notes/notice.txt"), "Later edition.").unwrap();
+    fs::write(dir.join("archive"), "Earlier edition.").unwrap();
+    fs::hard_link(dir.join("archive"), dir.join("out/notice.json")).unwrap();
+    let args = ["batch", "--dir", "notes", "-o", "out", "-m", "pattern"];
+    let result = invoke(dir, &args);
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("multiple hard links"));
+    assert_eq!(fs::read(dir.join("archive")).unwrap(), b"Earlier edition.");
+    assert!(!dir.join("out/first.json").exists());
+    fs::remove_file(dir.join("out/notice.json")).unwrap();
+    ok(dir, &args);
+    ok(dir, &args);
+    assert_eq!(fs::read(dir.join("archive")).unwrap(), b"Earlier edition.");
+}

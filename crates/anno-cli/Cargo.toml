@@ -91,6 +91,9 @@ extractor-html2text = ["dep:html2text"]
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+[target.'cfg(windows)'.dependencies]
+winapi-util = "0.1"
+
 
 
 [[bin]]
