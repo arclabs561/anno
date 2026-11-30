@@ -16,5 +16,3 @@ verification/index_consumers/reader_cases/bibliography/scoring/receipts/lock.jso
 verification/index_consumers/reader_cases/bibliography/scoring/receipts/reference.json text eol=lf
 verification/index_consumers/reader_cases/bibliography/sources/frame.json text eol=lf
 verification/index_consumers/reader_cases/publisher/sample.json text eol=lf
-site/saltglass/assets/*.webp filter=lfs diff=lfs merge=lfs -text
-site/saltglass/engine/pkg/*.wasm filter=lfs diff=lfs merge=lfs -text
