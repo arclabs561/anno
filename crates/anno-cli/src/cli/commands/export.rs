@@ -670,7 +670,7 @@ fn export_file(opts: ExportFileOpts<'_>) -> Result<(), String> {
                     return Err("brat relation labels must be nonempty tokens".into());
                 }
                 output.push_str(&format!(
-                    "\nR{}\t{} Arg1:T{} Arg2:T{}",
+                    "R{}\t{} Arg1:T{} Arg2:T{}\n",
                     i + 1,
                     edge.relation_type,
                     head + 1,
@@ -714,16 +714,6 @@ fn export_file(opts: ExportFileOpts<'_>) -> Result<(), String> {
         }
     };
 
-    // These formats are read a line at a time. Without a final newline, the last
-    // record of one file joins the first record of the next under `cat`.
-    let mut output_content = output_content;
-    if !matches!(format, ExportFormat::JsonLd)
-        && !output_content.is_empty()
-        && !output_content.ends_with('\n')
-    {
-        output_content.push('\n');
-    }
-
     if matches!(format, ExportFormat::Brat) {
         let pair = super::brat_pair::BratPair::new(&output_content, content);
         let manifest = serde_json::to_vec_pretty(&pair).map_err(|e| e.to_string())?;
@@ -757,10 +747,11 @@ fn export_graph_ntriples(
     base_uri: &str,
 ) -> String {
     let kg = anno::graph::entities_to_knowledge_graph(entities, relations, doc_iri, base_uri);
-    kg.triples()
-        .map(|t| t.to_ntriples())
-        .collect::<Vec<_>>()
-        .join("\n")
+    kg.triples().fold(String::new(), |mut out, triple| {
+        out.push_str(&triple.to_ntriples());
+        out.push('\n');
+        out
+    })
 }
 
 #[cfg(test)]

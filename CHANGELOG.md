@@ -15,7 +15,7 @@
 
 ### Fixes
 
-- `anno export` ends brat, CoNLL, JSONL and N-Triples files with a newline. Concatenated exports previously joined the last record of one file to the first record of the next, which line-based JSONL and N-Triples readers reject. Newly written brat pair manifests record the digest of the terminated `.ann` file.
+- `anno::export::{to_brat, to_conll, to_jsonl, to_ntriples, to_ntriples_for_document}` end every record with a line feed, and `anno export` writes the files that way. Concatenated exports previously joined the last record of one file to the first record of the next, which line-based JSONL and N-Triples readers reject. Callers that appended their own separator should stop; an export with no records is still empty.
 - `LexiconNER` now returns the longest dictionary entry starting at a given position. Crossing names are resolved by original character length, with earlier starts breaking ties. A rejected phrase can no longer hide a disjoint shorter name.
 - Chunked extraction now returns the same sorted, deduplicated typed spans when a document fits one chunk or spans multiple chunks. The longest-match merger preserves compatible names on both ends of a chain of overlapping candidates.
 
