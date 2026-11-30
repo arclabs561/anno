@@ -1,5 +1,5 @@
 import init, {extract, inspect} from './engine/pkg/saltglass_reader.js?v=contact1';
-import {paintCourseChart,runCrossing} from './piloting.js?v=chart1';
+import {paintCourseChart,runCrossing} from './piloting.js?v=lookout1';
 
 const $ = selector => document.querySelector(selector);
 const log = "From the landing field at Saltglass Reach you can usually see two moons. For the third, stand on the mail shed step and look through the gap in the cliffs. Iona Vale chalked the spot for visitors. She renews the mark whenever it rains.\n\nVale captains the Kestrel for the Brackwater Packet Company. This morning she brought the company’s new tide tables over from Low Bell, along with one passenger. The tables say the mail road stays dry until noon. The passenger walked in at eleven with his boots full of water.";
@@ -269,6 +269,28 @@ function arrivalSlip(entities){
   header.append(el('strong',name,'bench-label'),edit);sheet.append(header,reading);
   return sheet;
 }
+
+function compareRegister(text, fitted, current){
+  const comparison=el('details');
+  comparison.id='register-comparison';
+  comparison.append(el('summary','Compare register out and in'));
+  comparison.ontoggle=()=>{
+    if(!comparison.open || comparison.children.length>1)return;
+    const results=el('dl');
+    for(const installed of [false,true]){
+      const reading=installed===fitted?current:read(text,'pilot',installed);
+      const vessels=reading.filter(row=>category(row.label)==='vessel');
+      const result=el('dd');
+      if(vessels.length===0)result.textContent='No vessel detected';
+      for(const vessel of vessels){
+        result.append(el('strong',vessel.text),el('small','characters ['+vessel.start+', '+vessel.end+')'));
+      }
+      results.append(el('dt',installed?'Register in':'Register out'),result);
+    }
+    comparison.append(results);
+  };
+  return comparison;
+}
 function draw(rerun=false) {
   cancelAnalysis();
   const content=$('#content');content.replaceChildren();
@@ -333,6 +355,7 @@ function draw(rerun=false) {
   }
   if(screen==='ledger'){
     const entities=ready?read(arrivalCopy,'pilot',state.vessels):[];
+    if(ready)content.append(compareRegister(arrivalCopy,state.vessels,entities));
     content.append(arrivalSlip(entities));
     const entry=el('div',undefined,'hull-entry');
     const hull=entities.find(row=>category(row.label)==='vessel');

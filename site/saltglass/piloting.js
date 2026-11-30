@@ -150,17 +150,27 @@ export function paintCourseChart(canvas, route, ship) {
   context.strokeRect(x - 10, y - 10, 20, 20);
 }
 
-function paintSector(context, route) {
+function paintSector(context, planet) {
   context.fillStyle = '#020406';
   context.fillRect(0, 0, width, height);
   context.fillStyle = '#6f7c80';
-  for (let index = 0; index < 74; index++) {
+  for (let index = 0; index < 112; index++) {
     const x = (index * 257 + 19) % width;
     const y = (index * index * 29 + index * 31 + 17) % height;
     context.globalAlpha = 0.27 + (index % 5) * 0.15;
     context.fillRect(x, y, index % 9 === 0 ? 2 : 1, 1);
   }
   context.globalAlpha = 1;
+  if (planet.naturalWidth) {
+    // The globe is part of Saltglass's original approach artwork.
+    context.save();
+    context.beginPath();
+    context.arc(620, 260, 98, 0, Math.PI * 2);
+    context.clip();
+    context.globalAlpha = 0.78;
+    context.drawImage(planet, 225, 40, 220, 220, 522, 162, 196, 196);
+    context.restore();
+  }
   for (const [x, y, size] of [[112, 272, 13], [324, 72, 12], [353, 66, 6], [376, 50, 8], [353, 271, 10], [388, 288, 6], [579, 95, 14]]) {
     context.save();
     context.translate(x, y);
@@ -187,12 +197,6 @@ function paintSector(context, route) {
     context.fill();
     context.restore();
   }
-  if (courses[route].buoy) {
-    context.strokeStyle = '#253632';
-    context.setLineDash([3, 7]);
-    traceCourse(context, route);
-    context.setLineDash([]);
-  }
 }
 
 function flightPainter(canvas, route) {
@@ -201,18 +205,45 @@ function flightPainter(canvas, route) {
   const sector = document.createElement('canvas');
   sector.width = canvas.width = width;
   sector.height = canvas.height = height;
-  paintSector(sector.getContext('2d'), route);
+  const sectorContext = sector.getContext('2d');
+  const planet = new Image();
+  const kestrel = new Image();
+  paintSector(sectorContext, planet);
+  planet.addEventListener('load', () => paintSector(sectorContext, planet), {once: true});
+  planet.src = new URL('./assets/approach.webp', import.meta.url).href;
+  kestrel.src = new URL('./assets/kestrel-overhead.webp', import.meta.url).href;
 
-  function marker(point, active, color) {
-    context.strokeStyle = active ? color : '#343d3b';
+  function marker(point, active, range, color) {
+    const {x, y, radius} = point;
+    context.fillStyle = active ? color : '#596462';
+    context.fillRect(x - 2, y - 2, 4, 4);
+    if (!active) return;
+    const near = range <= radius * 2;
+    context.strokeStyle = color;
     context.beginPath();
-    context.arc(point.x, point.y, point.radius, 0, Math.PI * 2);
+    if (near) {
+      context.arc(x, y, radius, 0, Math.PI * 2);
+    } else {
+      for (const offset of [-7, 7]) {
+        const inward = Math.sign(offset) * 4;
+        context.moveTo(x + offset, y - 3);
+        context.lineTo(x + offset, y - 7);
+        context.lineTo(x + offset - inward, y - 7);
+        context.moveTo(x + offset, y + 3);
+        context.lineTo(x + offset, y + 7);
+        context.lineTo(x + offset - inward, y + 7);
+      }
+    }
     context.stroke();
-    context.fillStyle = color;
-    context.fillRect(point.x - 3, point.y - 3, 6, 6);
-    context.font = '17px monospace';
+    context.font = '12px monospace';
     context.textAlign = 'center';
-    context.fillText(point.name, point.x, point.y + point.radius + 17);
+    const labelY = y + (near ? radius + 14 : 24);
+    context.save();
+    context.strokeStyle = '#020406';
+    context.lineWidth = 3;
+    context.strokeText(point.name, x, labelY);
+    context.fillText(point.name, x, labelY);
+    context.restore();
   }
 
   const plating = context.createLinearGradient(0, -9, 0, 10);
@@ -222,15 +253,24 @@ function flightPainter(canvas, route) {
 
   return (ship, thrust, tender) => {
     context.drawImage(sector, 0, 0);
-    if (buoy) marker(buoy, !ship.cleared, '#d4b883');
-    marker(to, ship.cleared, '#8cbcac');
+    if (buoy) marker(buoy, !ship.cleared, distance(ship, buoy), '#d4b883');
+    marker(to, ship.cleared, distance(ship, to), '#8cbcac');
 
     context.save();
     context.translate(tender.x, tender.y);
-    context.fillStyle = '#38314a';
-    context.fillRect(-7, -5, 17, 10);
-    context.fillStyle = '#887393';
-    context.fillRect(-9, -2, 18, 4);
+    context.fillStyle = '#695358';
+    context.beginPath();
+    context.moveTo(-13, 0);
+    context.lineTo(-5, -5);
+    context.lineTo(9, -5);
+    context.lineTo(10, 5);
+    context.lineTo(-5, 5);
+    context.closePath();
+    context.fill();
+    context.fillStyle = '#b4a083';
+    context.fillRect(-9, -2, 15, 3);
+    context.fillStyle = '#414a61';
+    context.fillRect(-6, -1, 5, 3);
     context.fillStyle = '#dfb878';
     context.fillRect(9, -5, 3, 2);
     context.fillRect(9, 3, 3, 2);
@@ -240,10 +280,21 @@ function flightPainter(canvas, route) {
     context.translate(ship.x, ship.y);
     context.rotate(ship.angle);
     if (thrust) {
-      context.fillStyle = '#638db0';
-      context.fillRect(-25, -3, 15, 6);
-      context.fillStyle = '#c9e7ee';
-      context.fillRect(-19, -2, 8, 4);
+      const exhaust = context.createLinearGradient(-34, 0, -14, 0);
+      exhaust.addColorStop(0, '#396cb900');
+      exhaust.addColorStop(0.6, '#6591d8');
+      exhaust.addColorStop(1, '#d5e8fb');
+      context.fillStyle = exhaust;
+      for (const offset of [-5, 3]) {
+        context.fillRect(-34, offset, 20, 2);
+      }
+    }
+    if (kestrel.complete && kestrel.naturalWidth) {
+      const spriteWidth = 38;
+      const spriteHeight = spriteWidth * kestrel.naturalHeight / kestrel.naturalWidth;
+      context.drawImage(kestrel, -spriteWidth / 2, -spriteHeight / 2, spriteWidth, spriteHeight);
+      context.restore();
+      return;
     }
     context.fillStyle = plating;
     context.beginPath();

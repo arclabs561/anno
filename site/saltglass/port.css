@@ -123,6 +123,13 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 }
 .ledger-sheet .span-detail:not(:empty){display:inline-block;margin:.65em 0 .15em;padding:4px 9px;border:1px solid #687565;box-shadow:inset 0 0 0 2px #d8d8be;background:#d4d5ba;font:bold 12px/1.4 monospace}
 .ledger-sheet .span-detail small{display:block;font:11px/1.4 monospace;color:#394c40}
+#register-comparison{margin:8px 0;padding:0 7px;border:1px inset #6c6d62;background:#101513;color:#d9d8c6}
+#register-comparison summary{padding:5px 1px;font:12px/1.4 Verdana,sans-serif}
+#register-comparison dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;margin:3px 0 8px;font:12px/1.4 monospace}
+#register-comparison dt{color:#abae9e}
+#register-comparison dd{margin:0;overflow-wrap:anywhere}
+#register-comparison dd strong{color:#e9d194}
+#register-comparison dd small{display:block;color:#b8bbb0}
 
 .slip-head{display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid #68756a;padding-bottom:5px}
 .ledger-sheet .slip-head .bench-label{padding:0;border:0}
@@ -282,10 +289,16 @@ body:has(#course-chart[open]) #orbit .flight-radio{visibility:hidden}
   #orbit{grid-area:1/1/2/-1;align-self:stretch;margin-right:clamp(180px,18.8vw,192px);min-height:100vh;padding:20px 16px 38px}
   #orbit[data-underway=true]{grid-template-rows:minmax(0,1fr);padding:0;background:#020406}
   #flight-field{width:100%;height:100vh;object-fit:contain;border:0}
-  #orbit[data-underway=true] .flight-radio{position:absolute;bottom:14px;left:12px;width:min(345px,96%);background:#080909f0}
+  #orbit[data-underway=true] .flight-radio{position:absolute;bottom:14px;left:16px;width:min(370px,96%);background:transparent;border:0;text-align:left;padding:0}
   #orbit[data-underway=true] .flight-radio>.harbor-strip{display:none}
-  #orbit[data-underway=true] #orbit-message{margin:5px 0}
-  #flight-readout{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 8px}
+  #orbit[data-underway=true] #orbit-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;border:0}
+  #orbit[data-underway=true] #orbit-message{margin:0 0 4px;padding:0;text-shadow:0 1px 2px #000,0 0 4px #000}
+  #flight-readout{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 8px;padding:4px 6px;background:#101717d9}
+  #helm .helm-keys{margin:4px 0}
+  #helm-assist{margin:2px 0}
+  #helm-assist summary{padding-inline:0}
+  #helm-assist[open]{background:#0a0e10ee}
+  #helm .helm-controls{justify-content:flex-start;margin:4px 0 0}
   #approach-vista{top:34%;height:auto;transform:translateY(-50%);mask-image:radial-gradient(ellipse closest-side,#000 75%,transparent 142%),linear-gradient(0deg,transparent,#000 10%,#000 90%,transparent);mask-composite:intersect}
   .flight-radio{margin-left:0}
 }
@@ -301,6 +314,7 @@ body:has(#course-chart[open]) #orbit .flight-radio{visibility:hidden}
   .console nav button,#flight-actions button,.helm-controls button,#quay-reply .actions button{min-height:44px}
   .chart-body{grid-template-columns:1fr}
   .chart-notes label,#course-chart .actions button{min-height:44px}
+  #register-comparison summary{min-height:44px;padding-block:13px}
   #course-chart .actions{position:sticky;bottom:0;background:#363838}
   #outfitter .stats:has(#outfit-status:not([hidden])){flex-wrap:wrap}
   #outfit-status{flex-basis:100%;padding-inline:0}
