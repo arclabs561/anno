@@ -721,6 +721,24 @@ fn doc_to_clean_json(
     obj
 }
 
+// Opening without truncation lets us check the same file we will update.
+fn existing_batch_output(path: &Path) -> std::io::Result<Option<std::fs::File>> {
+    let file = match std::fs::OpenOptions::new().write(true).open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    #[cfg(unix)]
+    let links = std::os::unix::fs::MetadataExt::nlink(&file.metadata()?);
+    #[cfg(windows)]
+    let links = winapi_util::file::information(&file)?.number_of_links();
+    #[cfg(any(unix, windows))]
+    if links > 1 {
+        return Err(std::io::Error::other("output has multiple hard links"));
+    }
+    Ok(Some(file))
+}
+
 fn write_outputs(
     documents: &[anno::GroundedDocument],
     args: &BatchArgs,
@@ -812,6 +830,10 @@ fn write_outputs(
         if path.is_symlink() || (path.exists() && !path.is_file()) {
             return Err(format!("Expected an output file at '{}'", path.display()));
         }
+        if path.exists() {
+            existing_batch_output(path)
+                .map_err(|e| format!("Cannot replace '{}': {e}", path.display()))?;
+        }
         for parent in path.ancestors().skip(1).take_while(|p| *p != out_dir) {
             if destinations.contains(parent)
                 || parent.is_symlink()
@@ -829,29 +851,29 @@ fn write_outputs(
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("Cannot create '{}': {e}", parent.display()))?;
         }
-        match args.format {
+        let serialized = match args.format {
             OutputFormat::Json => {
-                let clean = doc_to_clean_json(doc, model_name, runtime_model);
-                let payload = serde_json::to_string_pretty(&clean)
-                    .map_err(|e| format!("Failed to serialize '{}': {}", doc.id(), e))?;
-                std::fs::write(&path, payload)
-                    .map_err(|e| format!("Failed to write '{}': {}", path.display(), e))?;
+                serde_json::to_string_pretty(&doc_to_clean_json(doc, model_name, runtime_model))
             }
             OutputFormat::Jsonl => {
-                let clean = doc_to_clean_json(doc, model_name, runtime_model);
-                let payload = serde_json::to_string(&clean)
-                    .map_err(|e| format!("Failed to serialize '{}': {}", doc.id(), e))?;
-                std::fs::write(&path, payload + "\n")
-                    .map_err(|e| format!("Failed to write '{}': {}", path.display(), e))?;
+                serde_json::to_string(&doc_to_clean_json(doc, model_name, runtime_model))
+                    .map(|line| line + "\n")
             }
-            _ => {
-                // Grounded and other formats: raw GroundedDocument
-                let payload = serde_json::to_string_pretty(doc)
-                    .map_err(|e| format!("Failed to serialize '{}': {}", doc.id(), e))?;
-                std::fs::write(&path, payload)
-                    .map_err(|e| format!("Failed to write '{}': {}", path.display(), e))?;
-            }
+            _ => serde_json::to_string_pretty(doc),
         }
+        .map_err(|e| format!("Failed to serialize '{}': {e}", doc.id()))?;
+        let write = || -> std::io::Result<()> {
+            use std::io::Write;
+            let mut file = match existing_batch_output(&path)? {
+                Some(file) => {
+                    file.set_len(0)?;
+                    file
+                }
+                None => std::fs::File::create_new(&path)?,
+            };
+            file.write_all(serialized.as_bytes())
+        };
+        write().map_err(|e| format!("Failed to write '{}': {e}", path.display()))?;
     }
 
     Ok(())
