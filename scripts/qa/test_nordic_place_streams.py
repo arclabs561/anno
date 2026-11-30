@@ -301,6 +301,27 @@ class StreamContracts(unittest.TestCase):
             ):
                 streams.main(args)
             self.assertEqual((private.read_bytes(), output.read_bytes()), initial_pair)
+            replace_path = Path.replace
+
+            def fail_receipt(path, target):
+                if target == output:
+                    raise OSError("fixture receipt failure")
+                return replace_path(path, target)
+
+            # Use different valid predictions so a torn update is observable.
+            with (
+                patch.object(streams, "predict_checkpoint", return_value=self.raw),
+                patch.object(Path, "replace", fail_receipt),
+            ):
+                with self.assertRaisesRegex(OSError, "fixture receipt failure"):
+                    streams.main(args)
+                self.assertEqual((private.read_bytes(), output.read_bytes()), initial_pair)
+                private.unlink()
+                output.unlink()
+                with self.assertRaisesRegex(OSError, "fixture receipt failure"):
+                    streams.main(args)
+                self.assertFalse(private.exists())
+                self.assertFalse(output.exists())
             for bad_path in (
                 private,
                 binary,

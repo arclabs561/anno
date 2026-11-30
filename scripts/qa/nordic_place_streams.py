@@ -23,6 +23,7 @@ from norwegian_nuner_places import (
     write_atomic,
 )
 from norwegian_place_review_budget import _confidence_bits, _update
+from place_stream_files import publish_pair
 from replay_reader_cases import unique_fields
 
 STOCK_THRESHOLD = 0.5
@@ -183,8 +184,6 @@ def predict_checkpoint(checkpoint_dir, rows, binary):
 
 
 def run(args):
-    import fcntl
-
     binary = args.anno.resolve()
     destinations = (args.predictions.resolve(), args.output.resolve())
     protected = {
@@ -223,15 +222,7 @@ def run(args):
         report.write_text(
             json.dumps(receipt, sort_keys=True, indent=2) + "\n", encoding="utf-8"
         )
-        # Match the existing native-panel builder: concurrent runs may infer in
-        # parallel, but publication of one validated pair must finish together.
-        directory = os.open(args.predictions.parent, os.O_RDONLY)
-        try:
-            fcntl.flock(directory, fcntl.LOCK_EX)
-            stage.replace(args.predictions)
-            report.replace(args.output)
-        finally:
-            os.close(directory)
+        publish_pair(stage, report, args.predictions, args.output)
 
 
 def main(argv=None):

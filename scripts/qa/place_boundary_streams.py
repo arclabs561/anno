@@ -2,10 +2,8 @@
 
 import argparse
 import json
-import os
 import subprocess
 from collections import Counter
-from contextlib import ExitStack, contextmanager
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,6 +13,7 @@ from english_ner_source_replay import canonical, sha
 from nordic_place_streams import _backend, predict_checkpoint, stock_predictions
 from norwegian_nuner_places import FILES, checkpoint, file_sha, write_atomic
 from norwegian_place_review_budget import _update
+from place_stream_files import lock_parents, publish_pair
 from replay_reader_cases import unique_fields
 
 SCHEMA = "anno.place-boundary-nuner-stream/v1"
@@ -87,29 +86,11 @@ def _inspect(rows, scope, raw, binary_sha, version):
     }
 
 
-@contextmanager
-def _lock_parents(paths, *, exclusive):
-    # Both the producer and reader take the same locks in the same order.
-    if not exclusive and os.name == "nt":
-        # Read-only replays can always verify an exported pair by digest.
-        yield
-        return
-    import fcntl
-
-    mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
-    with ExitStack() as cleanup:
-        for directory in sorted({p.resolve().parent for p in paths}):
-            fd = os.open(directory, os.O_RDONLY)
-            cleanup.callback(os.close, fd)
-            fcntl.flock(fd, mode)
-        yield
-
-
 def verify(rows, scope, predictions_path, receipt_path):
     """Recompute every fingerprint from the verified source and private JSONL."""
     rows = tuple(rows)
     predictions_path, receipt_path = Path(predictions_path), Path(receipt_path)
-    with _lock_parents([predictions_path, receipt_path], exclusive=False):
+    with lock_parents([predictions_path, receipt_path], exclusive=False):
         raw = predictions_path.read_bytes()
         expected = json.loads(receipt_path.read_bytes(), object_pairs_hook=unique_fields)
     producer = expected["backend"]
@@ -168,19 +149,7 @@ def produce(
         )
         stream.chmod(0o600)
         report.chmod(0o600)
-        with _lock_parents(outputs, exclusive=True):
-            previous = Path(stream_work) / "previous"
-            if predictions_path.exists():
-                os.link(predictions_path, previous)
-            stream.replace(predictions_path)
-            try:
-                report.replace(receipt_path)
-            except OSError:
-                if previous.exists():
-                    previous.replace(predictions_path)
-                else:
-                    predictions_path.unlink()
-                raise
+        publish_pair(stream, report, predictions_path, receipt_path)
     return receipt
 
 
