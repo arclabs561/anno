@@ -106,6 +106,8 @@ pub(crate) fn iban_mod97_valid(raw: &str) -> bool {
 
 const SSN_PATTERN: &str = r"\b\d{3}-\d{2}-\d{4}\b";
 const CARD_PATTERN: &str = r"\b\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}\b";
+// American Express: 15 digits starting 34 or 37, printed in groups of 4, 6 and 5.
+const AMEX_PATTERN: &str = r"\b3[47]\d{2}[- ]?\d{6}[- ]?\d{5}\b";
 // ISO 13616: country code, check digits, then an 11-30 character
 // alphanumeric BBAN (15-34 total). BBAN layouts vary by country (RO and KZ
 // put letters after the bank code; LC and RU exceed 31 characters), so the
@@ -217,6 +219,7 @@ pub fn scan_patterns(text: &str) -> Vec<PiiEntity> {
     let patterns: &[(&str, &str, &str, Check)] = &[
         (SSN_PATTERN, "ID_NUMBER", "CRITICAL", Some(ssn_valid)),
         (CARD_PATTERN, "ID_NUMBER", "CRITICAL", Some(luhn_valid)),
+        (AMEX_PATTERN, "ID_NUMBER", "CRITICAL", Some(luhn_valid)),
         (
             IBAN_PATTERN,
             "ID_NUMBER",
@@ -676,9 +679,10 @@ pub fn looks_like_id_number(text: &str) -> bool {
         return true;
     }
     type Checked = (&'static str, fn(&str) -> bool);
-    let checked: [Checked; 3] = [
+    let checked: [Checked; 4] = [
         (r"\d{3}-\d{2}-\d{4}", ssn_valid),
         (r"\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}", luhn_valid),
+        (r"\b3[47]\d{2}[- ]?\d{6}[- ]?\d{5}\b", luhn_valid),
         (r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}", iban_mod97_valid),
     ];
     for (pat, valid) in checked {
@@ -1176,6 +1180,20 @@ mod tests {
             ids("Card 5500005555555559 on file"),
             vec!["5500005555555559"]
         );
+    }
+
+    /// American Express numbers have 15 digits in groups of 4, 6 and 5.
+    #[test]
+    fn scan_detects_luhn_valid_amex_card_numbers() {
+        for card in ["3782 822463 10005", "3782-822463-10005", "378282246310005"] {
+            assert_eq!(ids(&format!("Card {card} on file")), vec![card]);
+            assert!(looks_like_id_number(card));
+        }
+        assert!(ids("Card 3782 822463 10006 on file").is_empty());
+        assert!(!looks_like_id_number("3782 822463 10006"));
+        // Fifteen digits with another prefix, or inside a longer run, are not Amex numbers.
+        assert!(ids("Order 1782 822463 10005 shipped").is_empty());
+        assert!(ids("Ref 13782822463100050 x").is_empty());
     }
 
     /// IBANs must pass the ISO 13616 mod-97 check, as in the French backend.
