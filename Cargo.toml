@@ -50,7 +50,7 @@ dirs = "6"
 
 # ML backends (not optional in workspace - individual crates can make them optional)
 # TODO: upgrade to stable ort 2.0 when released (still RC as of 2026-03)
-ort = "=2.0.0-rc.12"
+ort = "=2.0.0-rc.15"
 tokenizers = { version = "0.23", default-features = false, features = ["onig"] }
 hf-hub = { version = "1.0", features = ["blocking"] }
 ndarray = "0.17"
