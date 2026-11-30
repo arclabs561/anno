@@ -1,10 +1,13 @@
 """Publish the Anno crates in dependency order and verify their immutable registry checksums."""
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
+import tarfile
 import tempfile
 import time
 from urllib.error import HTTPError
@@ -45,6 +48,40 @@ def indexed(crate, version, expected_digest):
     return False
 
 
+def published_commit(crate, version):
+    package = f"{crate}-{version}"
+    request = Request(f"https://static.crates.io/crates/{crate}/{package}.crate",
+                      headers={"User-Agent": "anno-release (github.com/arclabs561/anno)"})
+    with urlopen(request, timeout=30) as response:
+        data = response.read()
+    if not indexed(crate, version, hashlib.sha256(data).hexdigest()):
+        raise ValueError(f"No registry entry for {package}")
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+        info = json.load(archive.extractfile(f"{package}/.cargo_vcs_info.json"))
+    commit = info["git"]["sha1"]
+    if (not re.fullmatch(r"[0-9a-f]{40}", commit) or info["git"].get("dirty")
+            or info["path_in_vcs"] != f"crates/{crate}"):
+        raise ValueError(f"Cannot identify a clean Anno source revision for {package}")
+    return commit
+
+
+def audit_tag(version):
+    # Cargo versions cannot contain ref wildcards, slashes or whitespace.
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", version):
+        raise ValueError(f"Invalid release version {version!r}")
+    sources = {crate: published_commit(crate, version) for crate in CRATES}
+    if len(set(sources.values())) != 1:
+        raise ValueError(f"Published packages point to different commits: {sources}")
+    commit = sources["anno"]
+    ref = f"refs/tags/v{version}"
+    refs = subprocess.check_output(["git", "ls-remote", "--tags", "origin", ref, ref + "^{}"], text=True)
+    targets = {name: oid for oid, name in (line.split() for line in refs.splitlines())}
+    observed = targets.get(ref + "^{}", targets.get(ref))
+    if observed != commit:
+        raise ValueError(f"All three registry archives identify {commit}; {ref} on origin is {observed or 'missing'}")
+    print(f"Verified all three registry archives and {ref} at {commit}")
+
+
 def publish(crate, version, target):
     package = ["-p", crate, "--locked", "--registry", "crates-io", "--target-dir", str(target)]
     subprocess.run(["cargo", "package", "--no-verify", *package], check=True)
@@ -68,8 +105,18 @@ def publish(crate, version, target):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["preflight", "publish"])
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("preflight")
+    commands.add_parser("publish")
+    audit = commands.add_parser("audit-tag", help="Compare published archive revisions with the tag on origin")
+    audit.add_argument("version")
     args = parser.parse_args()
+    if args.command == "audit-tag":
+        try:
+            audit_tag(args.version)
+        except ValueError as error:
+            parser.exit(1, f"{error}\n")
+        return
     metadata = json.loads(subprocess.check_output([
         "cargo", "metadata", "--locked", "--format-version", "1", "--no-deps",
     ]))
