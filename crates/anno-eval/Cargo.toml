@@ -84,7 +84,7 @@ anno = { path = "../anno", version = "0.16.0", default-features = false, feature
   "analysis",
 ] }
 
-rankops = { version = "0.2.0", default-features = false, optional = true }
+rankops = { version = "0.5.1", default-features = false, optional = true }
 statskit = { version = "0.3.0", default-features = false, optional = true }
 
 serde = { workspace = true, features = ["derive"] }
@@ -116,7 +116,7 @@ candle-nn = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The standalone CUAD retrieval example reports rank metrics without the eval feature.
-rankops = { version = "0.2.0", default-features = false }
+rankops = { version = "0.5.1", default-features = false }
 lexir = { version = "0.5.2", default-features = false }
 proptest = { workspace = true }
 tempfile = "3.27.0"
