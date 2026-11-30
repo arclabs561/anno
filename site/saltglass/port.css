@@ -194,7 +194,7 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 @media(min-width:1000px){
   .rail-lines{display:grid;gap:2px;padding:4px 1px;background:#44423f}
   .rail-lines span{display:flex;align-items:center;gap:4px;color:#e1ddd6;background:#121111;border:1px inset #8a847d;padding:1px 4px;font:10px/1.2 Verdana,sans-serif}
-  .rail-lines span::before{content:'';height:6px;width:37%;border:1px inset #756762;background:#382021}
+  .rail-lines span::before{content:'';height:6px;width:var(--gauge-width,37%);border:1px inset #756762;background:#382021}
   .rail-lines span[data-active=true]::before{background:linear-gradient(#bc3937,#8a1614 50%,#571010)}
 }
 @media(min-width:1000px){
@@ -229,8 +229,18 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 #route-plot [aria-current=step]{color:#f4e3ae}
 #route-plot [aria-current=step]::before{background:#f4e3ae;border-color:#f4e3ae}
 .course-ship{position:absolute;left:var(--course-position,17%);top:13px;width:72px;height:72px;object-fit:contain;transform:translateX(-50%);mix-blend-mode:screen}
-#route-plot[data-position=crossing]{--course-position:50%}
 #route-plot[data-position=low-bell]{--course-position:83%}
+#orbit[data-underway=true]{grid-template-rows:minmax(0,1fr) auto;gap:12px}
+#flight-field{display:block;width:min(100%,920px);height:auto;align-self:center;justify-self:center;border:1px solid #454a49;image-rendering:pixelated}
+#orbit[data-underway=true] .flight-radio{width:min(100%,470px)}
+#flight-readout{display:grid;grid-template-columns:1fr auto;gap:3px;padding:5px 8px;background:#131a1a;color:#e3dab0;text-align:left;font:12px/1.3 monospace}
+#flight-course{grid-column:1/-1;color:#9cc0b4}
+.helm-keys{margin:5px;color:#c8c4b7;font:12px/1.3 Arial,sans-serif}
+.helm-controls{display:flex;justify-content:center;gap:5px;margin:5px}
+.helm-controls button[data-helm]{flex:1;min-width:0;padding-inline:3px;touch-action:none;user-select:none}
+.helm-controls button[data-helm]:active{filter:brightness(1.4)}
+#ship-rail[data-outbound=true] .scope b{top:var(--ship-y,50%);left:var(--ship-x,12%);width:5px;height:5px;box-shadow:0 0 5px #9acead}
+#ship-rail[data-outbound=true] .scope i{top:var(--target-y,50%);left:var(--target-x,44%)}
 @media(min-width:1000px){
   #ship-rail::after{background:#3b3a37 url(assets/housing.webp) center bottom/100% 100% no-repeat;image-rendering:pixelated}
   #ship-rail[data-docked=true] .scope{background:#050606}
@@ -242,9 +252,11 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 }
 @media(max-width:760px){
   #ship-rail dl{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #orbit[data-underway=true]{min-height:0}
 }
 @media(max-width:650px){
   .console nav:last-of-type{grid-column:2}
   .console article{grid-area:2/1/auto/-1}
-  .console nav button,#flight-actions button{min-height:44px}
+  .console nav button,#flight-actions button,.helm-controls button{min-height:44px}
 }
+@media(pointer:coarse){.helm-keys{display:none}}

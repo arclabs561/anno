@@ -1,4 +1,5 @@
 import init, {extract, inspect} from './engine/pkg/saltglass_reader.js?v=contact1';
+import {runCrossing} from './piloting.js';
 
 const $ = selector => document.querySelector(selector);
 const log = "From the landing field at Saltglass Reach you can usually see two moons. For the third, stand on the mail shed step and look through the gap in the cliffs. Iona Vale chalked the spot for visitors. She renews the mark whenever it rains.\n\nVale captains the Kestrel for the Brackwater Packet Company. This morning she brought the company’s new tide tables over from Low Bell, along with one passenger. The tables say the mail road stays dry until noon. The passenger walked in at eleven with his boots full of water.";
@@ -57,7 +58,8 @@ const state = {
   sample: log,
   position: ['saltglass','approach','choose','crossing','low-bell'].includes(saved?.position)
     ? saved.position : saved?.away === true ? 'approach' : 'saltglass',
-  route: Object.hasOwn(routes,saved?.route) ? saved.route : null
+  route: Object.hasOwn(routes,saved?.route) ? saved.route : null,
+  flight: ['approach','crossing'].includes(saved?.position) ? saved.flight : null
 };
 if(state.position==='choose' && state.mission!=='loaded' ||
    state.position==='crossing' && (state.mission!=='loaded' || !state.route) ||
@@ -65,6 +67,7 @@ if(state.position==='choose' && state.mission!=='loaded' ||
   state.position='saltglass';
 }
 let screen = 'log', selected = state.reader, ready = false, labResult = null;
+let crossing;
 let experiment = 'mentions';
 let surveyCutoff=0.5;
 let surveyLabels='person, vessel, location, organization';
@@ -286,7 +289,9 @@ function draw(rerun=false) {
   }[state.position];
   $('#ship-cargo').textContent=state.mission==='loaded'?'Low Bell mail':'Empty';
   $('#ship-rail').dataset.docked=String(docked || state.position==='low-bell');
-  $('#ship-rail').dataset.outbound=String(state.position==='crossing');
+  const underway=['approach','crossing'].includes(state.position);
+  $('#ship-rail').dataset.outbound=String(underway);
+  $('#velocity-line').hidden=!underway;
   if(!docked){
     drawFlight();
     return;
@@ -439,6 +444,9 @@ function draw(rerun=false) {
 }
 
 function sailTo(position,route=state.route){
+  crossing?.stop();
+  crossing=null;
+  state.flight=null;
   state.position=position;
   state.route=route;
   save();
@@ -453,8 +461,14 @@ function leavePort(){
 function drawFlight(){
   const {position,route}=state;
   const approach=position==='approach';
+  const underway=approach || position==='crossing';
+  $('#orbit').dataset.underway=String(underway);
+  $('#helm').hidden=!underway;
+  const field=$('#flight-field');
+  field.hidden=!underway;
+  if(underway && crossing)return;
   const plot=$('#route-plot');
-  plot.hidden=approach;
+  plot.hidden=underway;
   plot.dataset.position=position;
   plot.querySelectorAll('li').forEach(stop=>{
     if(stop.dataset.stop===position)stop.setAttribute('aria-current','step');
@@ -465,31 +479,65 @@ function drawFlight(){
   const controls=$('#flight-actions');
   controls.replaceChildren();
   const vista=$('#approach-vista');
-  vista.hidden=!approach;
-  if(approach){
+  vista.hidden=position!=='choose';
+  if(position==='choose'){
     if(!vista.hasAttribute('src'))vista.src='assets/approach.webp';
-    title.textContent='Saltglass Reach approach';
-    message.textContent='“Saltglass here. Follow the lamps along the west channel. We have the west berth clear for you.”';
-    controls.append(action('Request landing',()=>{
-      screen=state.mission==='loaded'?'board':'log';
-      sailTo('saltglass');
-    }));
-  }else if(position==='choose'){
     title.textContent='Set course for Low Bell';
     message.textContent='The latest sounding recommends the west channel. The old cut is shorter, but the forecast was taken yesterday.';
     for(const [id,{name}] of Object.entries(routes)){
       controls.append(action(name,()=>sailTo('crossing',id)));
     }
     controls.append(action('Redock at Saltglass',()=>sailTo('saltglass')));
-  }else if(position==='crossing'){
-    title.textContent=routes[route].name;
-    message.textContent=routes[route].underway;
-    controls.append(action('Land at Low Bell',()=>{
+  }else if(underway){
+    title.textContent=approach?'Saltglass Reach approach':routes[route].name;
+    const land=$('#land-ship');
+    const abort=$('#abort-crossing');
+    land.textContent=approach?'Request landing':'Land at Low Bell';
+    abort.hidden=approach;
+    abort.onclick=()=>sailTo('choose');
+    land.onclick=()=>{
+      if(land.disabled)return;
+      if(approach){
+        screen=state.mission==='loaded'?'board':'log';
+        sailTo('saltglass');
+        return;
+      }
       state.mission='delivered';
       state.receipt=true;
       screen='board';
       sailTo('low-bell');
-    }));
+    };
+    const target=$('#flight-target');
+    const speed=$('#flight-speed');
+    const course=$('#flight-course');
+    const scope=$('#ship-rail .scope');
+    const gauge=$('#velocity-line');
+    crossing=runCrossing(field,approach?'home':route,state.flight,(reading,x,y)=>{
+      let call='Hold thrust toward the marked buoy, then turn for Low Bell.';
+      if(reading.canDock)call=(approach?'Saltglass':'Low Bell')+' to Kestrel. Berth clear. Request landing.';
+      else if(reading.approaching)call='Kestrel, brake in the landing circle.';
+      else if(approach)call='“Saltglass here. Return to the west berth when you’re ready to land.”';
+      else if(reading.target==='Low Bell')call=routes[route].underway;
+      if(message.textContent!==call)message.textContent=call;
+      const range=reading.target+' · '+reading.range+' m';
+      if(target.textContent!==range)target.textContent=range;
+      const velocity=reading.speed+' m/s';
+      if(speed.textContent!==velocity){
+        speed.textContent=velocity;
+        gauge.textContent='Speed '+velocity;
+        gauge.dataset.active=String(reading.speed>0);
+        gauge.style.setProperty('--gauge-width',reading.speed*0.37+'%');
+      }
+      if(course.textContent!==reading.course)course.textContent=reading.course;
+      land.disabled=!reading.canDock;
+      scope.style.setProperty('--ship-x',x*100+'%');
+      scope.style.setProperty('--ship-y',y*100+'%');
+      scope.style.setProperty('--target-x',reading.targetX*100+'%');
+      scope.style.setProperty('--target-y',reading.targetY*100+'%');
+    },snapshot=>{
+      state.flight=snapshot;
+      save();
+    });
   }else{
     title.textContent='Low Bell quay';
     message.textContent=routes[route].arrival;
@@ -497,6 +545,52 @@ function drawFlight(){
     exportReceipt.disabled=!ready;
     controls.append(exportReceipt,action('Return to Saltglass',()=>sailTo('approach')));
   }
+}
+
+const helmKeys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'thrust',ArrowDown:'brake'};
+window.addEventListener('keydown',event=>{
+  if(!crossing || event.altKey || event.ctrlKey || event.metaKey)return;
+  if(event.code==='KeyL' && !event.repeat){
+    $('#land-ship').click();
+  }else if(Object.hasOwn(helmKeys,event.key)){
+    event.preventDefault();
+    crossing.control(helmKeys[event.key],true);
+  }
+});
+window.addEventListener('keyup',event=>{
+  if(Object.hasOwn(helmKeys,event.key))crossing?.control(helmKeys[event.key],false);
+});
+for(const button of document.querySelectorAll('[data-helm]')){
+  let heldByKey=false;
+  const pointers=new Set();
+  const update=()=>crossing?.control(button.dataset.helm,heldByKey || pointers.size>0);
+  button.addEventListener('pointerdown',event=>{
+    if(event.button!==0)return;
+    button.setPointerCapture(event.pointerId);
+    pointers.add(event.pointerId);
+    update();
+  });
+  button.addEventListener('lostpointercapture',event=>{
+    pointers.delete(event.pointerId);
+    update();
+  });
+  button.addEventListener('keydown',event=>{
+    if(event.key===' ' || event.key==='Enter'){
+      event.preventDefault();
+      heldByKey=true;
+      update();
+    }
+  });
+  button.addEventListener('keyup',event=>{
+    if(event.key===' ' || event.key==='Enter'){
+      heldByKey=false;
+      update();
+    }
+  });
+  button.addEventListener('blur',()=>{
+    heldByKey=false;
+    update();
+  });
 }
 
 function clerkRecord(){
