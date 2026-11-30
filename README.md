@@ -4,6 +4,10 @@ Anno finds named entities in text, links mentions, and extracts relations.
 Use the Rust library in an application or the `anno` command on a directory
 of documents. Each mention points back to the words in its source.
 
+This README describes the current checkout. The crate on crates.io predates the
+changes listed under [Unreleased](CHANGELOG.md#unreleased), including the
+learned extraction defaults.
+
 [CLI](#extract-a-directory) · [Rust](#find-mentions-in-rust) · [Python](#compare-two-notices-in-python) · [Models](#choose-what-to-extract) · [API](https://docs.rs/anno) · <a href="https://arclabs561.github.io/anno/" aria-label="Dock at Saltglass Reach" title="Dock at Saltglass Reach">☾</a>
 
 ## Extract a directory
@@ -57,8 +61,10 @@ returns *Countess of Lovelace* and *Lovelace* as separate mentions.
 
 To use the current checkout in a Rust project, run
 `cargo add anno --path /path/to/anno/crates/anno --features onnx`.
-Prefetch the general BERT checkpoint with `anno models download bert-onnx`
-to run offline. Put this in `src/main.rs` and run `cargo run`:
+To run offline, install the checkout CLI with
+`cargo install --locked --path crates/anno-cli` and prefetch the general BERT
+checkpoint with `anno models download bert-onnx`. Put this in `src/main.rs`
+and run `cargo run`:
 
 ```rust,no_run
 fn main() -> anno::Result<()> {
