@@ -145,6 +145,188 @@ fn printed_date_ends_here(suffix: &str) -> bool {
     }
 }
 
+/// Last day of `month`. Without a year, February allows the 29th.
+fn last_day_of_month(month: u16, year: Option<u16>) -> Option<u16> {
+    let leap_year = year
+        .is_none_or(|y| y.is_multiple_of(400) || (y.is_multiple_of(4) && !y.is_multiple_of(100)));
+    match month {
+        2 if leap_year => Some(29),
+        2 => Some(28),
+        4 | 6 | 9 | 11 => Some(30),
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => Some(31),
+        _ => None,
+    }
+}
+
+fn is_day_of_month(day: u16, month: u16, year: Option<u16>) -> bool {
+    last_day_of_month(month, year).is_some_and(|last| (1..=last).contains(&day))
+}
+
+/// The calendar fields a date pattern captures. Every pattern declares one, so
+/// a regex that matches on shape cannot report a day its month does not have.
+#[derive(Clone, Copy)]
+enum DateFields {
+    /// Two numeric fields that may be day–month or month–day, then a year.
+    DayMonthEitherOrder(char),
+    /// Year, month and day as the first three numbers (年月日, 년 월 일).
+    YearMonthDay,
+    /// A month name with a day number and an optional four-digit year.
+    NamedMonth,
+}
+
+impl DateFields {
+    /// Whether `date`, already matched by its pattern, names a day that exists.
+    ///
+    /// The patterns also match Unicode decimal digits. Those matches are kept
+    /// as written, as DATE_ISO keeps them.
+    fn is_possible(self, date: &str) -> bool {
+        if date.chars().any(|c| c.is_numeric() && !c.is_ascii_digit()) {
+            return true;
+        }
+        let mut numbers = date
+            .split(|c: char| !c.is_ascii_digit())
+            .filter(|run| !run.is_empty());
+        match self {
+            Self::DayMonthEitherOrder(separator) => {
+                let mut fields = date.split(separator).map(str::parse::<u16>);
+                let (Some(Ok(first)), Some(Ok(second))) = (fields.next(), fields.next()) else {
+                    return false;
+                };
+                // A two-digit year does not identify a leap year.
+                is_day_of_month(first, second, None) || is_day_of_month(second, first, None)
+            }
+            Self::YearMonthDay => {
+                let mut field = || numbers.next().and_then(|run| run.parse::<u16>().ok());
+                let (Some(year), Some(month), Some(day)) = (field(), field(), field()) else {
+                    return false;
+                };
+                is_day_of_month(day, month, Some(year))
+            }
+            Self::NamedMonth => {
+                let Some(month) = date
+                    .split(|c: char| !c.is_alphabetic())
+                    .find_map(month_number)
+                else {
+                    return true;
+                };
+                let (mut day, mut year) = (None, None);
+                for run in numbers {
+                    match (run.len(), run.parse::<u16>()) {
+                        (4, Ok(n)) => year = Some(n),
+                        (1 | 2, Ok(n)) => day = Some(n),
+                        _ => return false,
+                    }
+                }
+                day.is_none_or(|day| is_day_of_month(day, month, year))
+            }
+        }
+    }
+}
+
+/// Month number for a month name or abbreviation in the languages the date
+/// patterns cover. Case-insensitive.
+fn month_number(word: &str) -> Option<u16> {
+    const MONTHS: [&[&str]; 12] = [
+        &[
+            "january",
+            "jan",
+            "januar",
+            "janvier",
+            "enero",
+            "gennaio",
+            "janeiro",
+            "januari",
+            "января",
+        ],
+        &[
+            "february",
+            "feb",
+            "februar",
+            "février",
+            "fevrier",
+            "febrero",
+            "febbraio",
+            "fevereiro",
+            "februari",
+            "февраля",
+        ],
+        &[
+            "march",
+            "mar",
+            "märz",
+            "mars",
+            "marzo",
+            "março",
+            "marco",
+            "maart",
+            "марта",
+        ],
+        &["april", "apr", "avril", "abril", "aprile", "апреля"],
+        &["may", "mai", "mayo", "maggio", "maio", "mei", "мая"],
+        &[
+            "june", "jun", "juni", "juin", "junio", "giugno", "junho", "июня",
+        ],
+        &[
+            "july", "jul", "juli", "juillet", "julio", "luglio", "julho", "июля",
+        ],
+        &[
+            "august",
+            "aug",
+            "août",
+            "aout",
+            "agosto",
+            "augustus",
+            "августа",
+        ],
+        &[
+            "september",
+            "sep",
+            "sept",
+            "septembre",
+            "septiembre",
+            "settembre",
+            "setembro",
+            "сентября",
+        ],
+        &[
+            "october",
+            "oct",
+            "oktober",
+            "octobre",
+            "octubre",
+            "ottobre",
+            "outubro",
+            "октября",
+        ],
+        &[
+            "november",
+            "nov",
+            "novembre",
+            "noviembre",
+            "novembro",
+            "ноября",
+        ],
+        &[
+            "december",
+            "dec",
+            "dezember",
+            "décembre",
+            "decembre",
+            "diciembre",
+            "dicembre",
+            "dezembro",
+            "декабря",
+        ],
+    ];
+    if word.is_empty() {
+        return None;
+    }
+    let word = word.to_lowercase();
+    (1..)
+        .zip(MONTHS)
+        .find_map(|(number, names)| names.contains(&word.as_str()).then_some(number))
+}
+
 /// Check Gregorian month lengths after DATE_ISO has matched the numeric shape.
 fn is_calendar_date(iso: &str) -> bool {
     // DATE_ISO also recognizes Unicode decimal digits. Keep those lexical matches.
@@ -158,16 +340,7 @@ fn is_calendar_date(iso: &str) -> bool {
         return false;
     };
     // ISO year 0000 is the proleptic Gregorian year corresponding to 1 BCE.
-    let leap_year =
-        year.is_multiple_of(400) || (year.is_multiple_of(4) && !year.is_multiple_of(100));
-    let last_day = match month {
-        2 if leap_year => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        _ => return false,
-    };
-    (1..=last_day).contains(&day)
+    is_day_of_month(day, month, Some(year))
 }
 
 static DATE_US: LazyLock<Regex> =
@@ -561,38 +734,111 @@ impl Model for RegexNER {
                 }
             }
         }
-        // English dates
-        let date_patterns_en: &[(&LazyLock<Regex>, &'static str)] = &[
-            (&DATE_US, "DATE_US"),
-            (&DATE_EU, "DATE_EU"),
-            (&DATE_YEAR_MONTH_DAY, "DATE_YEAR_MONTH_DAY"),
-            (&DATE_WRITTEN_FULL, "DATE_WRITTEN_FULL"),
-            (&DATE_WRITTEN_SHORT, "DATE_WRITTEN_SHORT"),
-            (&DATE_WRITTEN_EU, "DATE_WRITTEN_EU"),
+        // Numeric and named-month dates. English forms score slightly above the rest.
+        let date_patterns: &[(&LazyLock<Regex>, &'static str, DateFields, f64)] = &[
+            (
+                &DATE_US,
+                "DATE_US",
+                DateFields::DayMonthEitherOrder('/'),
+                0.95,
+            ),
+            (
+                &DATE_EU,
+                "DATE_EU",
+                DateFields::DayMonthEitherOrder('.'),
+                0.95,
+            ),
+            (
+                &DATE_YEAR_MONTH_DAY,
+                "DATE_YEAR_MONTH_DAY",
+                DateFields::NamedMonth,
+                0.95,
+            ),
+            (
+                &DATE_WRITTEN_FULL,
+                "DATE_WRITTEN_FULL",
+                DateFields::NamedMonth,
+                0.95,
+            ),
+            (
+                &DATE_WRITTEN_SHORT,
+                "DATE_WRITTEN_SHORT",
+                DateFields::NamedMonth,
+                0.95,
+            ),
+            (
+                &DATE_WRITTEN_EU,
+                "DATE_WRITTEN_EU",
+                DateFields::NamedMonth,
+                0.95,
+            ),
+            (
+                &DATE_JAPANESE,
+                "DATE_JAPANESE",
+                DateFields::YearMonthDay,
+                0.93,
+            ),
+            (&DATE_KOREAN, "DATE_KOREAN", DateFields::YearMonthDay, 0.93),
+            (
+                &DATE_GERMAN_FULL,
+                "DATE_GERMAN_FULL",
+                DateFields::NamedMonth,
+                0.93,
+            ),
+            (
+                &DATE_GERMAN_EU,
+                "DATE_GERMAN_EU",
+                DateFields::NamedMonth,
+                0.93,
+            ),
+            (
+                &DATE_FRENCH_FULL,
+                "DATE_FRENCH_FULL",
+                DateFields::NamedMonth,
+                0.93,
+            ),
+            (
+                &DATE_FRENCH_EU,
+                "DATE_FRENCH_EU",
+                DateFields::NamedMonth,
+                0.93,
+            ),
+            (
+                &DATE_SPANISH_EU,
+                "DATE_SPANISH_EU",
+                DateFields::NamedMonth,
+                0.93,
+            ),
+            (
+                &DATE_ITALIAN_EU,
+                "DATE_ITALIAN_EU",
+                DateFields::NamedMonth,
+                0.93,
+            ),
+            (
+                &DATE_PORTUGUESE_EU,
+                "DATE_PORTUGUESE_EU",
+                DateFields::NamedMonth,
+                0.93,
+            ),
+            (
+                &DATE_DUTCH_EU,
+                "DATE_DUTCH_EU",
+                DateFields::NamedMonth,
+                0.93,
+            ),
+            (
+                &DATE_RUSSIAN_EU,
+                "DATE_RUSSIAN_EU",
+                DateFields::NamedMonth,
+                0.93,
+            ),
         ];
-        for (pattern, name) in date_patterns_en {
+        for &(pattern, name, fields, confidence) in date_patterns {
             for m in pattern.find_iter(&date_text) {
-                add_entity(m, EntityType::Date, 0.95, name);
-            }
-        }
-
-        // Multilingual dates (Japanese, Korean, German, French, Spanish, etc.)
-        let date_patterns_i18n: &[(&LazyLock<Regex>, &'static str)] = &[
-            (&DATE_JAPANESE, "DATE_JAPANESE"),
-            (&DATE_KOREAN, "DATE_KOREAN"),
-            (&DATE_GERMAN_FULL, "DATE_GERMAN_FULL"),
-            (&DATE_GERMAN_EU, "DATE_GERMAN_EU"),
-            (&DATE_FRENCH_FULL, "DATE_FRENCH_FULL"),
-            (&DATE_FRENCH_EU, "DATE_FRENCH_EU"),
-            (&DATE_SPANISH_EU, "DATE_SPANISH_EU"),
-            (&DATE_ITALIAN_EU, "DATE_ITALIAN_EU"),
-            (&DATE_PORTUGUESE_EU, "DATE_PORTUGUESE_EU"),
-            (&DATE_DUTCH_EU, "DATE_DUTCH_EU"),
-            (&DATE_RUSSIAN_EU, "DATE_RUSSIAN_EU"),
-        ];
-        for (pattern, name) in date_patterns_i18n {
-            for m in pattern.find_iter(&date_text) {
-                add_entity(m, EntityType::Date, 0.93, name); // Slightly lower confidence for i18n
+                if fields.is_possible(m.as_str()) {
+                    add_entity(m, EntityType::Date, confidence, name);
+                }
             }
         }
 
@@ -1021,6 +1267,118 @@ mod tests {
     fn date_us_format() {
         let e = extract("Due by 12/31/2024 and 1/5/24.");
         assert_eq!(count_type(&e, &EntityType::Date), 2);
+    }
+
+    #[test]
+    fn numeric_dates_need_a_possible_day_and_month() {
+        let text = concat!(
+            "13/13/2026 0/5/2026 31/4/2026 30/02/2026 32.01.2026 00.00.00 ",
+            "4.31.2026 12/31/2024 31/12/99 2/29/23 29.02.2024 5.31.2026 ١٣/١٣/٢٠٢٦",
+        );
+        let dates: Vec<_> = extract(text)
+            .into_iter()
+            .filter(|e| e.entity_type == EntityType::Date)
+            .map(|e| e.text)
+            .collect();
+        assert_eq!(
+            dates,
+            [
+                "12/31/2024",
+                "31/12/99",
+                "2/29/23",
+                "29.02.2024",
+                "5.31.2026",
+                "١٣/١٣/٢٠٢٦"
+            ]
+        );
+    }
+
+    #[test]
+    fn named_month_dates_need_a_day_the_month_has() {
+        let dates = |text: &str| -> Vec<String> {
+            extract(text)
+                .into_iter()
+                .filter(|e| e.entity_type == EntityType::Date)
+                .map(|e| e.text)
+                .collect()
+        };
+        for impossible in [
+            "February 30",
+            "Feb 29, 2025",
+            "Feb. 30th, 2024",
+            "31 April 2026",
+            "June 31st",
+            "2001 Feb 30",
+            "31. Februar 2024",
+            "31 avril 2026",
+            "30 de febrero de 2024",
+            "31 giugno 2026",
+            "31 de novembro",
+            "31 september 2026",
+            "31 июня 2026",
+            "2026年2月30日",
+            "2025년 2월 29일",
+            "2026年13月1日",
+        ] {
+            // A month and year inside the phrase may still be reported on their own.
+            assert!(
+                !dates(impossible).iter().any(|date| date == impossible),
+                "{impossible} is not a date"
+            );
+        }
+        for possible in [
+            "February 29",
+            "Feb 29, 2024",
+            "March 3rd, 1990",
+            "31 December 1999",
+            "2001 Jan 09",
+            "29. Februar 2024",
+            "1er mai 2026",
+            "5 de enero de 2024",
+            "30 giugno 2026",
+            "31 de março",
+            "31 augustus 2026",
+            "30 июня 2026",
+            "2024年2月29日",
+            "2026년 12월 4일",
+        ] {
+            assert_eq!(dates(possible), [possible], "{possible} is a date");
+        }
+    }
+
+    #[test]
+    fn every_month_name_a_date_pattern_accepts_has_a_number() {
+        // The patterns and `month_number` list month names separately. A name
+        // missing from the lookup would silently skip the calendar check.
+        let sources = [
+            DATE_YEAR_MONTH_DAY.as_str(),
+            DATE_WRITTEN_FULL.as_str(),
+            DATE_WRITTEN_SHORT.as_str(),
+            DATE_WRITTEN_EU.as_str(),
+            DATE_GERMAN_FULL.as_str(),
+            DATE_GERMAN_EU.as_str(),
+            DATE_FRENCH_FULL.as_str(),
+            DATE_FRENCH_EU.as_str(),
+            DATE_SPANISH_EU.as_str(),
+            DATE_ITALIAN_EU.as_str(),
+            DATE_PORTUGUESE_EU.as_str(),
+            DATE_DUTCH_EU.as_str(),
+            DATE_RUSSIAN_EU.as_str(),
+        ];
+        let mut checked = 0;
+        for source in sources {
+            for word in source.split(|c: char| !c.is_alphabetic()) {
+                // Skip regex syntax, ordinal suffixes and the `de` connective.
+                if word.chars().count() < 3
+                    || ["ember", "uary", "ruary", "ust", "ober"].contains(&word)
+                {
+                    continue;
+                }
+                assert!(month_number(word).is_some(), "no month number for {word:?}");
+                checked += 1;
+            }
+        }
+        assert!(checked >= 100, "only {checked} month names were checked");
     }
 
     #[test]
