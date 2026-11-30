@@ -385,8 +385,8 @@ pub fn deduplicate_overlapping(entities: &mut Vec<Entity>, strategy: OverlapStra
 /// Extract entities from a large document using parallel chunked processing.
 ///
 /// Splits `text` into overlapping chunks via `chunk_text()`, processes each
-/// chunk through `extract_fn` in parallel threads, and coalesces results with
-/// exact-span + same-type overlap dedup.
+/// chunk through `extract_fn` on at most one thread per available core, and
+/// coalesces results with exact-span + same-type overlap dedup.
 ///
 /// This is the generic parallel chunking primitive. Backend-specific wrappers
 /// (e.g., UniversalNER) call this with their own extraction closure.
@@ -409,15 +409,40 @@ where
     let results: Vec<Result<Vec<Entity>>> = if let [chunk] = chunks.as_slice() {
         vec![extract_fn(&chunk.text, chunk.char_offset)]
     } else {
-        std::thread::scope(|s| {
-            let extract_fn = &extract_fn;
-            let handles: Vec<_> = chunks
-                .iter()
-                .map(|chunk| s.spawn(move || extract_fn(&chunk.text, chunk.char_offset)))
+        // One worker per available core, each taking the next unclaimed chunk.
+        // A thread per chunk would start thousands of concurrent model calls
+        // (or LLM requests) on a long document.
+        let workers = std::thread::available_parallelism()
+            .map_or(1, std::num::NonZeroUsize::get)
+            .min(chunks.len());
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let mut indexed: Vec<(usize, Result<Vec<Entity>>)> = std::thread::scope(|s| {
+            let (extract_fn, chunks, next) = (&extract_fn, &chunks, &next);
+            let handles: Vec<_> = (0..workers)
+                .map(|_| {
+                    s.spawn(move || {
+                        let mut done = Vec::new();
+                        loop {
+                            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            let Some(chunk) = chunks.get(i) else { break };
+                            done.push((i, extract_fn(&chunk.text, chunk.char_offset)));
+                        }
+                        done
+                    })
+                })
                 .collect();
 
-            handles.into_iter().map(|h| h.join().unwrap()).collect()
-        })
+            handles
+                .into_iter()
+                .flat_map(|h| match h.join() {
+                    Ok(done) => done,
+                    Err(panic) => std::panic::resume_unwind(panic),
+                })
+                .collect()
+        });
+        // Restore document order so the first error reported is the earliest one.
+        indexed.sort_unstable_by_key(|(i, _)| *i);
+        indexed.into_iter().map(|(_, result)| result).collect()
     };
 
     // Coalesce: exact-span dedup + same-type overlap dedup.
@@ -1699,5 +1724,80 @@ mod tests {
                 strategy
             );
         }
+    }
+
+    // --- extract_chunked_parallel: worker bound and error order ---
+
+    #[test]
+    fn test_extract_chunked_parallel_runs_at_most_one_chunk_per_core() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+
+        let text = "Alice met Bob in Paris. ".repeat(400);
+        let config = ChunkConfig {
+            chunk_size: 100,
+            overlap: 10,
+            respect_sentences: true,
+            buffer_size: 100,
+        };
+        let chunks = chunk_text(&text, &config).len();
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        assert!(chunks > cores * 4, "the input must outnumber the workers");
+
+        let (live, peak, calls) = (
+            AtomicUsize::new(0),
+            AtomicUsize::new(0),
+            AtomicUsize::new(0),
+        );
+        let entities = extract_chunked_parallel(&text, &config, |_chunk, _offset| {
+            calls.fetch_add(1, SeqCst);
+            peak.fetch_max(live.fetch_add(1, SeqCst) + 1, SeqCst);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            live.fetch_sub(1, SeqCst);
+            Ok(Vec::new())
+        })
+        .expect("extraction succeeds");
+
+        assert!(entities.is_empty());
+        assert_eq!(calls.load(SeqCst), chunks, "every chunk is processed once");
+        assert!(
+            peak.load(SeqCst) <= cores,
+            "{} chunks ran concurrently on {cores} cores",
+            peak.load(SeqCst)
+        );
+    }
+
+    #[test]
+    fn test_extract_chunked_parallel_reports_the_earliest_failing_chunk() {
+        let text = "Alice met Bob in Paris. ".repeat(400);
+        let config = ChunkConfig {
+            chunk_size: 100,
+            overlap: 10,
+            respect_sentences: true,
+            buffer_size: 100,
+        };
+        let offsets: Vec<_> = chunk_text(&text, &config)
+            .iter()
+            .map(|chunk| chunk.char_offset)
+            .collect();
+        let first_failure = offsets[3];
+
+        let error = extract_chunked_parallel(&text, &config, |_chunk, offset| {
+            if offset >= first_failure {
+                // Later chunks fail sooner, so completion order differs from document order.
+                let rank = offsets.iter().position(|&o| o == offset).unwrap_or(0);
+                let wait = offsets.len().saturating_sub(rank) as u64;
+                std::thread::sleep(std::time::Duration::from_micros(wait * 50));
+                return Err(crate::Error::InvalidInput(format!("chunk at {offset}")));
+            }
+            Ok(Vec::new())
+        })
+        .expect_err("a failing chunk fails the document");
+
+        assert!(
+            error
+                .to_string()
+                .contains(&format!("chunk at {first_failure}")),
+            "unexpected error: {error}"
+        );
     }
 }
