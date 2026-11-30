@@ -15,7 +15,7 @@
 
 ### Fixes
 
-- PII scanning and `anno privacy` now recognize Luhn-valid 15-digit American Express numbers, grouped 4-6-5 or unbroken. They were previously left in redacted output.
+- PII scanning and `anno privacy` recognize payment card numbers of 12 to 19 digits in their printed layouts, including American Express (4-6-5) and Diners Club (4-6-4). Only 16-digit numbers in groups of four were found before, so other cards were left in redacted output. Outside 16 digits, a number must pass the Luhn check and fall in an issuer range. The scanner's patterns are compiled once per process.
 - `LexiconNER` now returns the longest dictionary entry starting at a given position. Crossing names are resolved by original character length, with earlier starts breaking ties. A rejected phrase can no longer hide a disjoint shorter name.
 - Chunked extraction now returns the same sorted, deduplicated typed spans when a document fits one chunk or spans multiple chunks. The longest-match merger preserves compatible names on both ends of a chain of overlapping candidates.
 

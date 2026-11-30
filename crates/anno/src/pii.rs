@@ -32,6 +32,7 @@ mod span_union;
 use crate::Entity;
 use regex::Regex;
 use std::collections::HashMap;
+use std::sync::LazyLock;
 
 /// US SSN structure check: the SSA never issues area 000, 666 or 900-999,
 /// group 00, or serial 0000. Expects `AAA-GG-SSSS`.
@@ -105,9 +106,75 @@ pub(crate) fn iban_mod97_valid(raw: &str) -> bool {
 }
 
 const SSN_PATTERN: &str = r"\b\d{3}-\d{2}-\d{4}\b";
-const CARD_PATTERN: &str = r"\b\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}\b";
-// American Express: 15 digits starting 34 or 37, printed in groups of 4, 6 and 5.
-const AMEX_PATTERN: &str = r"\b3[47]\d{2}[- ]?\d{6}[- ]?\d{5}\b";
+/// How payment card numbers are printed: group sizes, most digits first.
+/// Separators between groups are optional, so each layout also matches the
+/// unbroken number.
+const CARD_GROUPINGS: &[&[usize]] = &[
+    &[4, 4, 4, 4, 3], // 19 digits
+    &[4, 4, 4, 4],    // 16
+    &[4, 6, 5],       // 15, American Express
+    &[4, 6, 4],       // 14, Diners Club
+    &[4, 4, 5],       // 13, early Visa
+];
+
+/// Issuer ranges from ISO/IEC 7812: the first six digits, inclusive, and the
+/// number lengths each network issues.
+const CARD_NETWORKS: &[(u32, u32, std::ops::RangeInclusive<usize>)] = &[
+    (400_000, 499_999, 13..=19), // Visa (13, 16 or 19; checked below)
+    (510_000, 559_999, 16..=16), // Mastercard
+    (222_100, 272_099, 16..=16), // Mastercard 2-series
+    (340_000, 349_999, 15..=15), // American Express
+    (370_000, 379_999, 15..=15), // American Express
+    (300_000, 305_999, 14..=19), // Diners Club
+    (360_000, 369_999, 14..=19), // Diners Club
+    (380_000, 399_999, 14..=19), // Diners Club
+    (352_800, 358_999, 16..=19), // JCB
+    (601_100, 601_199, 16..=19), // Discover
+    (644_000, 659_999, 16..=19), // Discover
+    (620_000, 629_999, 16..=19), // UnionPay
+    (500_000, 509_999, 12..=19), // Maestro
+    (560_000, 699_999, 12..=19), // Maestro
+];
+
+/// One regex per printed layout, plus unbroken runs of any card length.
+///
+/// The layouts are scanned separately, not as one alternation, so a valid
+/// 16-digit number followed by a short digit group is still found when the
+/// longer reading fails its checks.
+static CARD_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+    CARD_GROUPINGS
+        .iter()
+        .map(|groups| {
+            let groups: Vec<String> = groups.iter().map(|n| format!(r"\d{{{n}}}")).collect();
+            format!(r"\b{}\b", groups.join("[- ]?"))
+        })
+        .chain([r"\b\d{12,19}\b".to_string()])
+        .map(|pattern| Regex::new(&pattern).expect("valid card pattern"))
+        .collect()
+});
+
+/// Payment card check: the Luhn digit, and a length its issuer uses.
+///
+/// Sixteen digits are accepted from any issuer range, as they were before the
+/// other lengths were recognized. Shorter and longer numbers must fall in a
+/// known range, which keeps Luhn-valid timestamps and order numbers out.
+fn card_number_valid(s: &str) -> bool {
+    let digits: String = s.chars().filter(char::is_ascii_digit).collect();
+    if !luhn_valid(&digits) {
+        return false;
+    }
+    if digits.len() == 16 {
+        return true;
+    }
+    let Some(Ok(issuer)) = digits.get(..6).map(str::parse::<u32>) else {
+        return false;
+    };
+    CARD_NETWORKS
+        .iter()
+        .any(|(low, high, lengths)| (*low..=*high).contains(&issuer) && lengths.contains(&digits.len()))
+        // Visa issues only these three lengths inside its range.
+        && (!(400_000..=499_999).contains(&issuer) || [13, 16, 19].contains(&digits.len()))
+}
 // ISO 13616: country code, check digits, then an 11-30 character
 // alphanumeric BBAN (15-34 total). BBAN layouts vary by country (RO and KZ
 // put letters after the bank code; LC and RU exceed 31 characters), so the
@@ -216,10 +283,28 @@ pub fn scan_patterns(text: &str) -> Vec<PiiEntity> {
         .collect();
 
     type Check = Option<fn(&str) -> bool>;
-    let patterns: &[(&str, &str, &str, Check)] = &[
-        (SSN_PATTERN, "ID_NUMBER", "CRITICAL", Some(ssn_valid)),
-        (CARD_PATTERN, "ID_NUMBER", "CRITICAL", Some(luhn_valid)),
-        (AMEX_PATTERN, "ID_NUMBER", "CRITICAL", Some(luhn_valid)),
+    type Detector = (Regex, &'static str, &'static str, Check);
+    // Compiled once: this runs for every document in a batch.
+    static DETECTORS: LazyLock<Vec<Detector>> = LazyLock::new(|| {
+        let compile = |pattern: &str| Regex::new(pattern).expect("valid PII pattern");
+        let mut detectors: Vec<Detector> = vec![(
+            compile(SSN_PATTERN),
+            "ID_NUMBER",
+            "CRITICAL",
+            Some(ssn_valid),
+        )];
+        detectors.extend(CARD_PATTERNS.iter().map(|card| {
+            let check: Check = Some(card_number_valid);
+            (card.clone(), "ID_NUMBER", "CRITICAL", check)
+        }));
+        detectors.extend(
+            OTHER_PATTERNS
+                .iter()
+                .map(|&(pattern, pii_type, risk, check)| (compile(pattern), pii_type, risk, check)),
+        );
+        detectors
+    });
+    const OTHER_PATTERNS: &[(&str, &str, &str, Check)] = &[
         (
             IBAN_PATTERN,
             "ID_NUMBER",
@@ -246,25 +331,23 @@ pub fn scan_patterns(text: &str) -> Vec<PiiEntity> {
         ),
     ];
 
-    for &(pat, pii_type, risk, check) in patterns {
-        if let Ok(re) = Regex::new(pat) {
-            for m in re.find_iter(text) {
-                if check.is_some_and(|valid| !valid(m.as_str())) {
-                    continue;
-                }
-                // Convert byte offsets from regex to character offsets
-                let start = text[..m.start()].chars().count();
-                let end = text[..m.end()].chars().count();
-                let already_covered = results.iter().any(|e| e.start <= start && end <= e.end);
-                if !already_covered {
-                    results.push(PiiEntity {
-                        text: m.as_str().to_string(),
-                        pii_type: pii_type.to_string(),
-                        start,
-                        end,
-                        risk_level: risk.to_string(),
-                    });
-                }
+    for (re, pii_type, risk, check) in DETECTORS.iter() {
+        for m in re.find_iter(text) {
+            if check.is_some_and(|valid| !valid(m.as_str())) {
+                continue;
+            }
+            // Convert byte offsets from regex to character offsets
+            let start = text[..m.start()].chars().count();
+            let end = text[..m.end()].chars().count();
+            let already_covered = results.iter().any(|e| e.start <= start && end <= e.end);
+            if !already_covered {
+                results.push(PiiEntity {
+                    text: m.as_str().to_string(),
+                    pii_type: pii_type.to_string(),
+                    start,
+                    end,
+                    risk_level: risk.to_string(),
+                });
             }
         }
     }
@@ -678,11 +761,15 @@ pub fn looks_like_id_number(text: &str) -> bool {
     if iban_mod97_valid(text) {
         return true;
     }
+    if CARD_PATTERNS
+        .iter()
+        .any(|card| card.find_iter(text).any(|m| card_number_valid(m.as_str())))
+    {
+        return true;
+    }
     type Checked = (&'static str, fn(&str) -> bool);
-    let checked: [Checked; 4] = [
+    let checked: [Checked; 2] = [
         (r"\d{3}-\d{2}-\d{4}", ssn_valid),
-        (r"\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}", luhn_valid),
-        (r"\b3[47]\d{2}[- ]?\d{6}[- ]?\d{5}\b", luhn_valid),
         (r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}", iban_mod97_valid),
     ];
     for (pat, valid) in checked {
@@ -1182,18 +1269,51 @@ mod tests {
         );
     }
 
-    /// American Express numbers have 15 digits in groups of 4, 6 and 5.
+    /// Card numbers of every issued length are found in their printed layouts.
     #[test]
-    fn scan_detects_luhn_valid_amex_card_numbers() {
-        for card in ["3782 822463 10005", "3782-822463-10005", "378282246310005"] {
+    fn scan_detects_card_numbers_of_each_network_and_length() {
+        for card in [
+            "4222222222222",           // Visa, 13
+            "4222 2222 22222",         // Visa, 13
+            "30569309025904",          // Diners Club, 14
+            "3056 930902 5904",        // Diners Club, 14
+            "378282246310005",         // American Express, 15
+            "3782 822463 10005",       // American Express, 15
+            "3782-822463-10005",       // American Express, 15
+            "2221000000000009",        // Mastercard 2-series, 16
+            "3530 1113 3330 0000",     // JCB, 16
+            "4000000000000000006",     // Visa, 19
+            "6200 0000 0000 0000 000", // UnionPay, 19
+            "500000000009",            // Maestro, 12
+        ] {
             assert_eq!(ids(&format!("Card {card} on file")), vec![card]);
-            assert!(looks_like_id_number(card));
+            assert!(looks_like_id_number(card), "{card}");
         }
-        assert!(ids("Card 3782 822463 10006 on file").is_empty());
-        assert!(!looks_like_id_number("3782 822463 10006"));
-        // Fifteen digits with another prefix, or inside a longer run, are not Amex numbers.
-        assert!(ids("Order 1782 822463 10005 shipped").is_empty());
-        assert!(ids("Ref 13782822463100050 x").is_empty());
+    }
+
+    /// Outside 16 digits, a Luhn-valid number must also sit in an issuer range.
+    #[test]
+    fn scan_rejects_luhn_valid_numbers_no_network_issues() {
+        for number in [
+            "1764470400003",      // millisecond timestamp
+            "9780306406156",      // thirteen digits with a book prefix
+            "1234567890128",      // order number
+            "3782 822463 10006",  // American Express layout, wrong check digit
+            "1782 822463 10007",  // American Express layout, no such issuer
+            "5500 0000 0000 004", // Mastercard range, but 15 digits
+            "42222222222226",     // Visa range, but 14 digits
+        ] {
+            assert!(ids(&format!("Ref {number} noted")).is_empty(), "{number}");
+        }
+    }
+
+    /// A trailing digit group does not hide a valid 16-digit number.
+    #[test]
+    fn scan_finds_a_card_before_an_unrelated_digit_group() {
+        assert_eq!(
+            ids("Card 4111 1111 1111 1111 123 on file"),
+            vec!["4111 1111 1111 1111"]
+        );
     }
 
     /// IBANs must pass the ISO 13616 mod-97 check, as in the French backend.
