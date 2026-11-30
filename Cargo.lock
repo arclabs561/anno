@@ -4373,9 +4373,9 @@ checksum = "e1fceb74f1c833e615294f4ed0af1775182aca4dad3fc2cd35fb3bf1f62856e3"
 
 [[package]]
 name = "rankops"
-version = "0.2.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e49350b53edce9a775afd93a4a0b36701e6c4edfcb0279a77dc9c14e624ab8f"
+checksum = "9baabc8e21561e588ca101983da4fedc0a021770fb2408d828d3c689d48dc64a"
 
 [[package]]
 name = "raw-cpuid"
