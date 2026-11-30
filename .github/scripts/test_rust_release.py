@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -41,6 +42,44 @@ class ReleaseTest(unittest.TestCase):
                             release.indexed("anno", "0.16.0", "a" * 64)
                     else:
                         self.assertEqual(release.indexed("anno", "0.16.0", "a" * 64), expectation)
+
+    def test_tag_audit_compares_annotated_or_lightweight_tag_to_all_archives(self):
+        ref = "refs/tags/v0.15.0"
+        commit, other = "a" * 40, "b" * 40
+        for rows, passes in [
+            (f"{commit}\t{ref}\n", True),
+            (f"{other}\t{ref}\n{commit}\t{ref}^{{}}\n", True),
+            ("", False),
+            (f"{other}\t{ref}\n", False),
+        ]:
+            with self.subTest(rows=rows), patch.object(release, "published_commit", return_value=commit) as archive, \
+                 patch.object(release.subprocess, "check_output", return_value=rows):
+                if passes:
+                    release.audit_tag("0.15.0")
+                else:
+                    with self.assertRaisesRegex(ValueError, commit):
+                        release.audit_tag("0.15.0")
+                self.assertEqual([c.args[0] for c in archive.call_args_list], list(release.CRATES))
+        with patch.object(release, "published_commit", side_effect=[commit, other, commit]), \
+             self.assertRaisesRegex(ValueError, "different commits"):
+            release.audit_tag("0.15.0")
+
+    def test_source_revision_comes_from_the_registry_verified_archive(self):
+        commit = "1" * 40
+        data = io.BytesIO()
+        with tarfile.open(fileobj=data, mode="w:gz") as archive:
+            vcs = json.dumps({"git": {"sha1": commit}, "path_in_vcs": "crates/anno"}).encode()
+            entry = tarfile.TarInfo("anno-0.15.0/.cargo_vcs_info.json")
+            entry.size = len(vcs)
+            archive.addfile(entry, io.BytesIO(vcs))
+        raw = data.getvalue()
+        with patch.object(release, "urlopen", return_value=io.BytesIO(raw)), \
+             patch.object(release, "indexed", return_value=True) as index:
+            self.assertEqual(release.published_commit("anno", "0.15.0"), commit)
+            index.assert_called_once_with("anno", "0.15.0", hashlib.sha256(raw).hexdigest())
+        with patch.object(release, "urlopen", return_value=io.BytesIO(raw)), \
+             patch.object(release, "indexed", return_value=False), self.assertRaises(ValueError):
+            release.published_commit("anno", "0.15.0")
 
     def test_partial_publish_and_retry_need_registry_evidence(self):
         payload = b"candidate archive"

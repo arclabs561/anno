@@ -347,7 +347,9 @@ anno export --input report.txt --output rdf --format ntriples \
 N-Triples, JSON-LD and graph N-Triples share the same mention IDs. By default
 the CLI hashes the canonical input path and extracted text to identify the
 source revision. Moving a file or changing its text changes that identity.
-An explicit versioned IRI lets different machines identify the same revision.
+A multi-record array or JSONL file appends the one-based record number to each
+source IRI. Re-export existing multi-record RDF when migrating from the earlier
+filename-based record suffix. An explicit versioned IRI lets different machines identify the same revision.
 
 To migrate stored RDF from the earlier index-based IDs, re-export each original
 document with its annotations in their original order using the earlier release
