@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><link rel="icon" href="data:,"><title>Saltglass Reach · Anno</title><link rel="prefetch" as="image" href="assets/catalog.webp?v=basin4"><link rel="stylesheet" href="port.css?v=quay1"></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><link rel="icon" href="data:,"><title>Saltglass Reach · Anno</title><link rel="prefetch" as="image" href="assets/catalog.webp?v=basin4"><link rel="stylesheet" href="port.css?v=chart1"></head>
 <body><main>
 <section id="port" aria-label="Docked at Saltglass Reach">
 <img class="vista" src="assets/saltglass.webp?v=basin4" alt="Three moons above a mail pier and violet cliffs rising out of fog on the salt flats.">
@@ -23,28 +23,20 @@
 <section id="orbit" hidden aria-labelledby="orbit-title">
 <img id="approach-vista" width="612" height="285" alt="Saltglass Reach from orbit, its violet salt basins and three moons lit from the west." hidden>
 <canvas id="flight-field" aria-hidden="true" hidden></canvas>
-<div id="route-plot" hidden>
-  <img class="course-ship" src="assets/kestrel.webp?v=basin4" alt="" width="72" height="72">
-  <ol aria-label="Crossing to Low Bell">
-    <li aria-current="step">Saltglass Reach</li>
-    <li>Tide bar</li>
-    <li>Low Bell</li>
-  </ol>
-</div>
 <div class="flight-radio">
   <h1 id="orbit-title" tabindex="-1">Saltglass Reach approach</h1>
   <div class="harbor-strip"><span>Harbor radio</span><span>Landing frequency</span></div>
   <p id="orbit-message" role="status"></p>
   <div id="helm" hidden>
     <div id="flight-readout"><span id="flight-target"></span><span id="flight-speed"></span><span id="flight-course"></span></div>
-    <p class="helm-keys">↑ thrust · ↓ brake · ← → steer · L land</p>
+    <p class="helm-keys">↑ thrust · ↓ brake · ← → steer · L land · M chart</p>
     <details id="helm-assist">
       <summary>Helm controls</summary>
       <div class="helm-controls" aria-label="Hold to pilot the Kestrel">
         <button data-helm="left">Turn port</button><button data-helm="thrust">Thrust</button><button data-helm="brake">Brake</button><button data-helm="right">Turn starboard</button>
       </div>
     </details>
-    <div class="helm-controls"><button id="land-ship" disabled>Request landing</button><button id="abort-crossing">Abort crossing</button></div>
+    <div class="helm-controls"><button id="land-ship" disabled>Request landing</button><button id="show-chart">Chart</button><button id="abort-crossing">Abort crossing</button></div>
   </div>
   <div id="flight-actions"></div>
 </div>
@@ -64,7 +56,32 @@
 </aside>
 <footer><span id="signal" role="status">Starting Anno reader…</span><a href="https://github.com/arclabs561/anno">anno ↗</a></footer>
 </main>
-<dialog id="outfitter" class="metal" aria-labelledby="out-title"><h2 id="out-title">Saltglass Reach Outfitter</h2><div class="shop-body"><div class="stock-cabinet"><div id="inventory" aria-label="Outfits"></div><dl class="bay-card"><dt>Reader aboard</dt><dd id="bay-reader"></dd><dt>Auxiliary socket</dt><dd id="bay-roll"></dd></dl></div><div class="details"><h3 id="item-name"></h3><p id="description"></p><details id="bench-drawer"><summary>Test on bench</summary><div id="preview"></div></details></div><div class="stats"><div id="large-icon" class="sprite"></div><div id="equipment"></div></div></div><div class="actions"><button id="fit">Fit</button><button id="remove">Remove</button><button id="done">Done</button></div></dialog>
+<dialog id="course-chart" class="metal" aria-labelledby="chart-title">
+  <h2 id="chart-title">Saltglass pilot chart</h2>
+  <div class="chart-body">
+    <figure>
+      <canvas id="chart-field" aria-hidden="true"></canvas>
+      <figcaption id="chart-track"></figcaption>
+    </figure>
+    <div class="chart-notes">
+      <fieldset id="chart-choices">
+        <legend>Course to Low Bell</legend>
+        <label><input type="radio" name="course" value="west" checked> West channel</label>
+        <label><input type="radio" name="course" value="cut"> Old cut</label>
+      </fieldset>
+      <dl><dt>Route</dt><dd id="chart-route"></dd><dt>Sounding</dt><dd id="chart-sounding"></dd></dl>
+      <details id="chart-source">
+        <summary>Notice 42 · 11:00 sounding</summary>
+        <div id="chart-reading"></div>
+      </details>
+    </div>
+  </div>
+  <form method="dialog" class="actions">
+    <button id="chart-plot" type="button">Plot course</button>
+    <button>Close chart</button>
+  </form>
+</dialog>
+<dialog id="outfitter" class="metal" aria-labelledby="out-title"><h2 id="out-title">Saltglass Reach Outfitter</h2><div class="shop-body"><div class="stock-cabinet"><div id="inventory" aria-label="Outfits"></div><dl class="bay-card"><dt>Reader aboard</dt><dd id="bay-reader"></dd><dt>Auxiliary socket</dt><dd id="bay-roll"></dd></dl></div><div class="details"><h3 id="item-name"></h3><p id="description"></p><details id="bench-drawer"><summary>Test on bench</summary><div id="preview"></div></details></div><div class="stats"><div id="large-icon" class="sprite"></div><div id="equipment"></div><p id="outfit-status"></p></div></div><div class="actions"><button id="fit" aria-describedby="outfit-status">Fit</button><button id="remove" aria-describedby="outfit-status">Remove</button><button id="done">Done</button></div></dialog>
 <dialog id="mail-reply" class="metal" aria-label="Reply from the west berth"><div class="reply-copy"><p>You find Captain Vale on the step of the mail shed, wringing the water out of a signal flag. She takes the sounding and reads it twice.</p><p>“Two feet over the road at eleven? The cart horse is going to want a boat of his own. All right, give us the bags.”</p><p>She folds the slip into her tide book. By the time you reach the Kestrel, the mail bags are lashed down for Low Bell.</p></div><form method="dialog" class="actions"><button>Okay</button></form></dialog>
 <dialog id="quay-reply" class="metal" aria-labelledby="quay-title">
   <div class="reply-copy">
@@ -74,4 +91,4 @@
   </div>
   <form method="dialog" class="actions"><button>Close receipt</button></form>
 </dialog>
-<noscript>The port reader requires JavaScript and WebAssembly.</noscript><script type="module" src="port.js?v=quay1"></script></body></html>
+<noscript>The port reader requires JavaScript and WebAssembly.</noscript><script type="module" src="port.js?v=chart1"></script></body></html>

@@ -3,9 +3,13 @@ const height = 360;
 const launch = {x: 80, y: 180};
 const quay = {x: 535, y: 180, name: 'Low Bell', radius: 42};
 const westBerth = {x: launch.x, y: launch.y, name: 'West berth', radius: 42};
-const buoys = {
-  west: {x: 280, y: 180, name: 'West buoy', radius: 36},
-  cut: {x: 260, y: 100, name: 'Cut buoy', radius: 36}
+const westBuoy = {x: 280, y: 180, name: 'West buoy', radius: 36};
+const cutBuoy = {x: 260, y: 100, name: 'Cut buoy', radius: 36};
+const courses = {
+  home: {from: launch, to: westBerth},
+  west: {from: launch, buoy: westBuoy, to: quay},
+  cut: {from: launch, buoy: cutBuoy, to: quay},
+  return: {from: quay, buoy: westBuoy, to: westBerth}
 };
 const dockingSpeed = 28;
 const topSpeed = 100;
@@ -14,8 +18,8 @@ const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
 const bearing = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 
 export function launchCrossing(route, saved) {
-  const buoy = buoys[route];
-  const initial = {...launch, angle: buoy ? bearing(launch, buoy) : 0, vx: 0, vy: 0, cleared: !buoy};
+  const {from, buoy} = courses[route];
+  const initial = {x: from.x, y: from.y, angle: buoy ? bearing(from, buoy) : 0, vx: 0, vy: 0, cleared: !buoy};
   if (!saved || !['x', 'y', 'angle', 'vx', 'vy'].every(key => Number.isFinite(saved[key]))) return initial;
   return {
     x: clamp(saved.x, 18, width - 18),
@@ -46,12 +50,13 @@ export function advanceCrossing(ship, route, input, seconds) {
   ship.y = clamp(y, 18, height - 18);
   if (x !== ship.x) ship.vx = 0;
   if (y !== ship.y) ship.vy = 0;
-  const buoy = buoys[route];
+  const {buoy} = courses[route];
   if (buoy && distance(ship, buoy) <= buoy.radius) ship.cleared = true;
 }
 
 export function instruments(ship, route) {
-  const target = route === 'home' ? westBerth : ship.cleared ? quay : buoys[route];
+  const {buoy, to} = courses[route];
+  const target = ship.cleared ? to : buoy;
   const range = distance(ship, target);
   const speed = Math.hypot(ship.vx, ship.vy);
   const error = bearing(ship, target) - ship.angle;
@@ -67,6 +72,82 @@ export function instruments(ship, route) {
     canDock: ship.cleared && inside && speed <= dockingSpeed,
     approaching: ship.cleared && inside
   };
+}
+
+function traceCourse(context, route) {
+  const {from, buoy, to} = courses[route];
+  if (!buoy) return;
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.lineTo(buoy.x, buoy.y);
+  context.lineTo(to.x, to.y);
+  context.stroke();
+}
+
+export function paintCourseChart(canvas, route, ship) {
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#0a1519';
+  context.fillRect(0, 0, width, height);
+
+  for (const [x, y, color] of [[90, 245, '#28443d'], [300, 23, '#353b48'], [535, 273, '#293c42']]) {
+    const shoals = context.createRadialGradient(x, y, 12, x, y, 145);
+    shoals.addColorStop(0, color);
+    shoals.addColorStop(1, '#0a151900');
+    context.fillStyle = shoals;
+    context.fillRect(0, 0, width, height);
+  }
+
+  context.strokeStyle = '#a7b6a515';
+  context.beginPath();
+  for (let x = 32; x < width; x += 32) {
+    context.moveTo(x, 0);
+    context.lineTo(x, height);
+  }
+  for (let y = 24; y < height; y += 24) {
+    context.moveTo(0, y);
+    context.lineTo(width, y);
+  }
+  context.stroke();
+
+  context.font = '17px monospace';
+  context.textAlign = 'center';
+  context.fillStyle = '#9aaba38c';
+  context.fillText('SALT FLATS', 129, 267);
+  context.fillText('TIDE BAR', 358, 60);
+  context.fillText('N', 602, 38);
+  context.strokeStyle = '#718c82';
+  context.beginPath();
+  context.moveTo(596, 59);
+  context.lineTo(602, 46);
+  context.lineTo(608, 59);
+  context.stroke();
+
+  context.strokeStyle = '#6c8582';
+  context.setLineDash([4, 7]);
+  traceCourse(context, 'west');
+  traceCourse(context, 'cut');
+  context.setLineDash([]);
+  context.lineWidth = 3;
+  context.strokeStyle = route === 'cut' ? '#e0b372' : '#9bc7ae';
+  traceCourse(context, route);
+  context.lineWidth = 1;
+
+  for (const point of [westBerth, westBuoy, cutBuoy, quay]) {
+    const active = point === courses[route].buoy || point === courses[route].to;
+    context.fillStyle = active ? '#e9e1ae' : '#90a69d';
+    context.beginPath();
+    context.arc(point.x, point.y, active ? 5 : 4, 0, Math.PI * 2);
+    context.fill();
+    context.font = '20px monospace';
+    context.fillText(point.name, point.x, point.y + (point === cutBuoy ? -15 : 29));
+  }
+
+  const {x, y} = ship ?? courses[route].from;
+  context.strokeStyle = '#f0d98e';
+  context.lineWidth = 2;
+  context.strokeRect(x - 10, y - 10, 20, 20);
 }
 
 function paintSector(context, route) {
@@ -106,20 +187,16 @@ function paintSector(context, route) {
     context.fill();
     context.restore();
   }
-  const buoy = buoys[route];
-  if (buoy) {
+  if (courses[route].buoy) {
     context.strokeStyle = '#253632';
     context.setLineDash([3, 7]);
-    context.beginPath();
-    context.moveTo(launch.x, launch.y);
-    context.lineTo(buoy.x, buoy.y);
-    context.lineTo(quay.x, quay.y);
-    context.stroke();
+    traceCourse(context, route);
     context.setLineDash([]);
   }
 }
 
 function flightPainter(canvas, route) {
+  const {buoy, to} = courses[route];
   const context = canvas.getContext('2d');
   const sector = document.createElement('canvas');
   sector.width = canvas.width = width;
@@ -145,8 +222,8 @@ function flightPainter(canvas, route) {
 
   return (ship, thrust, tender) => {
     context.drawImage(sector, 0, 0);
-    if (buoys[route]) marker(buoys[route], !ship.cleared, '#d4b883');
-    marker(route === 'home' ? westBerth : quay, ship.cleared, '#8cbcac');
+    if (buoy) marker(buoy, !ship.cleared, '#d4b883');
+    marker(to, ship.cleared, '#8cbcac');
 
     context.save();
     context.translate(tender.x, tender.y);
@@ -197,10 +274,16 @@ export function runCrossing(canvas, route, saved, update, persist) {
   const started = last;
   let nextSave = last + 900;
   let moved = false;
+  let paused = false;
 
   function checkpoint() { persist({...ship}); }
 
   function tick(now) {
+    if (paused) {
+      last = now;
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     moved ||= input.size > 0 || ship.vx !== 0 || ship.vy !== 0;
     advanceCrossing(ship, route, input, clamp((now - last) / 1000, 0, 0.05));
     last = now;
@@ -223,6 +306,12 @@ export function runCrossing(canvas, route, saved, update, persist) {
   function clearInput() { input.clear(); }
 
   return {
+    snapshot() { return {...ship}; },
+    pause(value) {
+      paused = value;
+      clearInput();
+      if (paused) checkpoint();
+    },
     control(name, active) {
       if (active) input.add(name);
       else input.delete(name);

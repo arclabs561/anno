@@ -1,5 +1,5 @@
 import init, {extract, inspect} from './engine/pkg/saltglass_reader.js?v=contact1';
-import {runCrossing} from './piloting.js?v=quay1';
+import {paintCourseChart,runCrossing} from './piloting.js?v=chart1';
 
 const $ = selector => document.querySelector(selector);
 const log = "From the landing field at Saltglass Reach you can usually see two moons. For the third, stand on the mail shed step and look through the gap in the cliffs. Iona Vale chalked the spot for visitors. She renews the mark whenever it rains.\n\nVale captains the Kestrel for the Brackwater Packet Company. This morning she brought the company’s new tide tables over from Low Bell, along with one passenger. The tables say the mail road stays dry until noon. The passenger walked in at eleven with his boots full of water.";
@@ -9,23 +9,28 @@ const portHistory = 'At low water the road to the landing field runs straight ac
 const berthNews = {
   open: 'From the mail shed you can see the smallest moon through a gap in the cliffs. Captain Vale has chalked a line on the step for visitors. Inside, her passenger is drying his socks on the radio. He walked the mail road at eleven. The tide table on the wall gives him until noon.',
   accepted: 'Captain Vale has the Kestrel facing out. The clerk has laid both notices on the counter with an ink bottle on each corner. The passenger has drawn a wet line across yesterday’s table with one finger.',
-  loaded: 'The mail is aboard the Kestrel. Captain Vale has left the corrected sounding on the bridge. The west channel is clear, and the old cut is shorter if it has enough water.',
+  loaded: 'The mail is aboard the Kestrel. Captain Vale has left the corrected sounding on the bridge. She recommends the west channel. No one has sounded the old cut this morning.',
   delivered: 'A wire from Low Bell hangs from the nail where the tide table used to be: “Mail received. One pair of socks left on your radio. Kindly send by next packet.”'
 };
 const routes = {
   west: {
     name: 'West channel',
+    track: 'Saltglass Reach → West buoy → Low Bell',
+    sounding: 'Notice 42 sends the Kestrel by the west channel.',
     underway: 'The lamps carry the Kestrel past the west bar with a fathom to spare. Low Bell answers on the landing frequency.',
     arrival: 'The mail clerk meets the Kestrel at the quay. The bags make the afternoon sorting.',
     reply: '“You’ve caught the outgoing sacks. Wait here while I get your receipt stamped.”'
   },
   cut: {
     name: 'Old cut',
+    track: 'Saltglass Reach → Cut buoy → Low Bell',
+    sounding: 'Notice 42 gives no sounding for the old cut.',
     underway: 'The old cut shoals before the turn. Vale backs into the channel and follows the lamps around the bar.',
     arrival: 'The Kestrel comes in after the afternoon sorting. The clerk signs for the bags and puts them aside for the morning.',
     reply: '“The mail cart’s gone. I’ll keep your bags dry and put them on the first run tomorrow.”'
   }
 };
+const flightPositions=['approach','crossing','returning'];
 const catalog = {
   vessels: ['Vessel register', 0, 'The brass roll carries the names of hulls licensed at Low Bell. Once it is seated in the reader, the clerk can enter the Kestrel as a vessel on an incoming slip. A visiting ship has to wait until someone cuts a groove for her.'],
   neural:['Survey receiver',1,'Survey crews take this set to ports that have never filed a register. The operator supplies the kinds of names to listen for. The first sounding brings the GLiNER-small-v2 cartridge aboard. After that the ship does its own listening.'],
@@ -58,14 +63,14 @@ const state = {
   amendment: readers.includes(saved?.amendment)?saved.amendment:null,
   receipt: saved?.receipt===true,
   sample: log,
-  position: ['saltglass','approach','choose','crossing','low-bell'].includes(saved?.position)
+  position: ['saltglass','choose','low-bell',...flightPositions].includes(saved?.position)
     ? saved.position : saved?.away === true ? 'approach' : 'saltglass',
   route: Object.hasOwn(routes,saved?.route) ? saved.route : null,
-  flight: ['approach','crossing'].includes(saved?.position) ? saved.flight : null
+  flight: flightPositions.includes(saved?.position) ? saved.flight : null
 };
 if(state.position==='choose' && state.mission!=='loaded' ||
    state.position==='crossing' && (state.mission!=='loaded' || !state.route) ||
-   state.position==='low-bell' && (state.mission!=='delivered' || !state.route)){
+   ['low-bell','returning'].includes(state.position) && (state.mission!=='delivered' || !state.route)){
   state.position='saltglass';
 }
 let screen = 'log', selected = state.reader, ready = false, labResult = null;
@@ -279,7 +284,7 @@ function draw(rerun=false) {
     delivered:'Low Bell · Mail received'
   }[state.mission];
   const contact=$('#berth-contact');
-  const underway=['approach','crossing'].includes(state.position);
+  const underway=flightPositions.includes(state.position);
   contact.disabled=!docked;
   contact.hidden=underway;
   $('#contact-label').textContent=underway?'Target':'Berth contact';
@@ -293,7 +298,7 @@ function draw(rerun=false) {
   }
   $('#port-fix').textContent={
     saltglass:'West berth',approach:'Saltglass approach',choose:'Bound for Low Bell',
-    crossing:routes[state.route]?.name,'low-bell':'Low Bell quay'
+    crossing:routes[state.route]?.name,'low-bell':'Low Bell quay',returning:'Bound for Saltglass'
   }[state.position];
   $('#ship-cargo').textContent=state.mission==='loaded'?'Low Bell mail':'Empty';
   $('#ship-rail').dataset.docked=String(docked || atLowBell);
@@ -470,6 +475,7 @@ function sailTo(position,route=state.route){
   save();
   draw();
   $({saltglass:'#heading','low-bell':'#lowbell-heading'}[position] ?? '#orbit-title').focus();
+  if(position==='choose')openChart();
 }
 
 function leavePort(){
@@ -479,13 +485,13 @@ function leavePort(){
 function drawFlight(){
   const {position,route}=state;
   const approach=position==='approach';
-  const underway=approach || position==='crossing';
+  const returning=position==='returning';
+  const underway=flightPositions.includes(position);
   $('#orbit').dataset.underway=String(underway);
   $('#helm').hidden=!underway;
   const field=$('#flight-field');
   field.hidden=!underway;
   if(underway && crossing)return;
-  $('#route-plot').hidden=underway;
   const title=$('#orbit-title');
   const message=$('#orbit-message');
   const controls=$('#flight-actions');
@@ -495,22 +501,20 @@ function drawFlight(){
   if(position==='choose'){
     if(!vista.hasAttribute('src'))vista.src='assets/approach.webp';
     title.textContent='Set course for Low Bell';
-    message.textContent='The latest sounding recommends the west channel. The old cut is shorter, but the forecast was taken yesterday.';
-    for(const [id,{name}] of Object.entries(routes)){
-      controls.append(action(name,()=>sailTo('crossing',id)));
-    }
+    message.textContent='The mail is aboard. Plot a course before clearing the berth.';
+    controls.append(action('Open course chart',openChart));
     controls.append(action('Redock at Saltglass',()=>sailTo('saltglass')));
   }else{
-    title.textContent=approach?'Saltglass Reach approach':routes[route].name;
+    title.textContent=returning?'Low Bell to Saltglass':approach?'Saltglass Reach approach':routes[route].name;
     $('#helm-assist').open=matchMedia('(max-width: 760px), (pointer: coarse)').matches;
     const land=$('#land-ship');
     const abort=$('#abort-crossing');
-    land.textContent=approach?'Request landing':'Land at Low Bell';
-    abort.hidden=approach;
+    land.textContent=returning?'Land at Saltglass':approach?'Request landing':'Land at Low Bell';
+    abort.hidden=position!=='crossing';
     abort.onclick=()=>sailTo('choose');
     land.onclick=()=>{
       if(land.disabled)return;
-      if(approach){
+      if(approach || returning){
         screen=state.mission==='loaded'?'board':'log';
         sailTo('saltglass');
         return;
@@ -529,10 +533,11 @@ function drawFlight(){
     const contact=$('#target-contact');
     const targetName=$('#target-name');
     const targetRange=$('#target-range');
-    crossing=runCrossing(field,approach?'home':route,state.flight,(reading,x,y,tender)=>{
+    crossing=runCrossing(field,activeCourse(),state.flight,(reading,x,y,tender)=>{
       let call='Hold thrust toward the marked buoy, then turn for Low Bell.';
-      if(reading.canDock)call=(approach?'Saltglass':'Low Bell')+' to Kestrel. Berth clear. Request landing.';
+      if(reading.canDock)call=(approach || returning?'Saltglass':'Low Bell')+' to Kestrel. Berth clear. Request landing.';
       else if(reading.approaching)call='Kestrel, brake in the landing circle.';
+      else if(returning)call=reading.target==='West berth'?'The west berth lamps are ahead. Saltglass is listening.':'Clear the west buoy on the return to Saltglass.';
       else if(approach)call='“Saltglass here. Return to the west berth when you’re ready to land.”';
       else if(reading.target==='Low Bell')call=routes[route].underway;
       if(message.textContent!==call)message.textContent=call;
@@ -568,10 +573,71 @@ function drawFlight(){
 $('#quay-receipt').onclick=()=>$('#quay-reply').showModal();
 $('#quay-reply').addEventListener('close',()=>$('#quay-receipt').focus());
 $('#quay-export').onclick=exportPortLog;
-$('#quay-leave').onclick=()=>sailTo('approach');
+$('#quay-leave').onclick=()=>sailTo('returning');
+
+const chart=$('#course-chart');
+let chartFlight;
+
+function activeCourse(){
+  if(state.position==='approach')return 'home';
+  if(state.position==='returning')return 'return';
+  return state.route;
+}
+
+function renderChart(){
+  const plotting=state.position==='choose';
+  const route=plotting?chart.querySelector('input:checked').value:activeCourse();
+  const entry=routes[route];
+  const track=entry?.track ?? (route==='return'?'Low Bell → West buoy → Saltglass Reach':'West berth · Saltglass Reach');
+  $('#chart-track').textContent=(plotting?'Course preview':'Kestrel position')+' · '+track;
+  $('#chart-route').textContent=entry?.name ?? (route==='return'?'West channel · inbound':'West berth approach');
+  $('#chart-sounding').textContent=entry?.sounding ?? (route==='return'?'Return by the marked west buoy.':'Brake inside the west berth circle to land.');
+  $('#chart-choices').hidden=!plotting;
+  $('#chart-plot').hidden=!plotting;
+  $('#chart-source').hidden=!entry;
+  if(entry){
+    const text=notices.amended.text;
+    const spans=ready?read(text):[];
+    const reading=$('#chart-reading');
+    reading.replaceChildren(annotated(text,spans,true,true));
+    if(state.amendment)reading.append(el('p','Clerk’s amendment · She → Iona Vale','small'));
+  }
+  paintCourseChart($('#chart-field'),route,chartFlight?.snapshot());
+}
+
+function openChart(){
+  if(chart.open)return;
+  const draft=state.route ?? 'west';
+  chart.querySelector('input[value="'+draft+'"]').checked=true;
+  chartFlight=crossing;
+  chartFlight?.pause(true);
+  $('#chart-source').open=false;
+  renderChart();
+  chart.showModal();
+}
+
+$('#show-chart').onclick=openChart;
+$('#chart-choices').addEventListener('change',renderChart);
+$('#chart-plot').onclick=()=>{
+  const route=chart.querySelector('input:checked').value;
+  chart.close();
+  sailTo('crossing',route);
+};
+chart.addEventListener('close',()=>{
+  if(chart.open)return;
+  chartFlight?.pause(false);
+  chartFlight=null;
+});
 
 const helmKeys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'thrust',ArrowDown:'brake'};
 window.addEventListener('keydown',event=>{
+  if((crossing || state.position==='choose') && event.code==='KeyM' && !event.repeat &&
+     !event.altKey && !event.ctrlKey && !event.metaKey){
+    if(chart.open)chart.close();
+    else openChart();
+    return;
+  }
+  if(chart.open)return;
   if(!crossing || event.altKey || event.ctrlKey || event.metaKey)return;
   if(event.code==='KeyL' && !event.repeat){
     $('#land-ship').click();
@@ -686,13 +752,25 @@ function shop(){
     const tile=action('',()=>{selected=id;benchSide=Number(id==='vessels' && state.vessels);shop();$('#tile-'+id).focus();});tile.id='tile-'+id;tile.className='tile';
     tile.setAttribute('aria-pressed',String(id===selected));
     const icon=el('span',undefined,'sprite');sprite(icon,index);
-    tile.append(icon,name);inv.append(tile);
+    tile.append(icon,name);
+    if(isFitted(id)){
+      tile.setAttribute('aria-description','Fitted');
+      const lamp=el('span',undefined,'fit-lamp');
+      lamp.setAttribute('aria-hidden','true');
+      tile.append(lamp);
+    }
+    inv.append(tile);
   }
   const [name,index,desc]=catalog[selected];$('#item-name').textContent=name;$('#description').textContent=desc;
   sprite($('#large-icon'),index);
   $('#equipment').textContent=isFitted(selected)?'Fitted':'Available';
   $('#fit').disabled=!ready||isFitted(selected);$('#remove').disabled=!ready||selected!=='vessels'||!state.vessels;
   $('#fit').textContent=['neural','tide'].includes(selected)?'Open bench':'Fit';
+  const status=$('#outfit-status');
+  status.textContent=!ready?(readerFailed?'Reader offline.':'Reader starting.')
+    : isFitted(selected)?'Already fitted.'
+    : selected==='vessels'?'Socket empty. Fit the register to read registered hulls.':'';
+  status.hidden=!status.textContent;
   if(selected==='tide'){
     $('#preview').replaceChildren(el('strong','West berth · dispatch carbon','bench-label'),el('p','Fox Cut is a channel. Mara Fox signed the receipt. Pull both tapes to see how the heads mark the two names.'));
     const plate=el('dl',undefined,'spec-plate');
@@ -828,11 +906,12 @@ function saveReport(report,text){
   const a=el('a');a.href=URL.createObjectURL(blob);a.download=manifest?(experiment==='brat'?'saltglass.ann':'saltglass.bio'):'saltglass-log.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 draw();
+if(state.position==='choose')openChart();
 try {
   const response=await fetch(new URL('./engine/pkg/saltglass_reader_bg.wasm?v=contact1',import.meta.url));
   if(!response.ok)throw new Error('Reader download failed');
   readerModule=WebAssembly.compileStreaming && response.headers.get('Content-Type')?.split(';')[0]==='application/wasm'
     ? await WebAssembly.compileStreaming(response)
     : await WebAssembly.compile(await response.arrayBuffer());
-  await init({module_or_path:readerModule});ready=true;draw();if($('#outfitter').open)shop();$('#signal').textContent='Anno WebAssembly · '+catalog[state.reader][0];}
+  await init({module_or_path:readerModule});ready=true;draw();if($('#outfitter').open)shop();if(chart.open)renderChart();$('#signal').textContent='Anno WebAssembly · '+catalog[state.reader][0];}
 catch {readerFailed=true;draw();if($('#outfitter').open)shop();$('#signal').textContent='Reader unavailable. Reload to retry.';}

@@ -145,21 +145,21 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 }
 
 /* The dock remains visible behind the outfit counter. */
-#outfitter::backdrop{background:rgba(5,5,9,.12)}
-#outfitter #inventory,#outfitter .stats{background:#080909}
+#outfitter::backdrop{background:#0304053d}
+#outfitter #inventory,#outfitter .details,#outfitter .stats{background:#050607}
 #inventory .tile:focus-visible{outline:2px dotted #f5e8cb;outline-offset:-4px}
 @media(min-width:651px){
   #outfitter{width:min(768px,96vw)}
   #outfitter .stats{display:flex;flex-direction:column;padding:2px}
   #outfitter #large-icon{width:min(100%,192px);margin:auto}
   #outfitter #equipment{padding:6px;margin:0}
-  #inventory .tile{min-height:78px}
-  #inventory .tile .sprite{width:50px}
+  #inventory .tile{min-height:58px;padding:3px 2px;font-size:11px;line-height:1.08}
+  #inventory .tile .sprite{width:35px}
 }
 
 #bench-drawer>summary{font:12px/1.4 Arial,sans-serif;color:#e0dccd;padding:4px 0}
 #mail-reply,#quay-reply{width:min(438px,94vw);padding:3px}
-#mail-reply::backdrop,#quay-reply::backdrop,#outfitter::backdrop{background:transparent}
+#mail-reply::backdrop,#quay-reply::backdrop,#course-chart::backdrop{background:transparent}
 .reply-copy{background:#050505;border:2px inset #77716c;color:#e1ded7;padding:4px 7px;font:13px/1.35 Verdana,Geneva,sans-serif}
 .reply-copy p{margin:6px 0 12px}
 :is(#mail-reply,#quay-reply) .actions{justify-content:center;margin:0;padding:4px}
@@ -186,11 +186,11 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
   :is(#port,#low-bell-port)>.harbor-strip{padding:0 5px;font-size:10px;line-height:14px;border-width:1px}
   :is(#port,#low-bell-port)>.harbor-strip span:first-child{font-size:9px}
   #outfitter{width:766px;padding:2px;box-shadow:none}
-  :is(#outfitter,#mail-reply,#quay-reply){left:calc(100% - clamp(180px,18.8vw,192px) - 321px);right:auto;margin-inline:0;transform:translateX(-50%)}
+  :is(#outfitter,#mail-reply,#quay-reply,#course-chart){left:calc(100% - clamp(180px,18.8vw,192px) - 321px);right:auto;margin-inline:0;transform:translateX(-50%)}
   #out-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;border:0}
   #outfitter .shop-body{min-height:276px;grid-template-columns:45% 27% 28%}
   #outfitter .stats{align-self:stretch}
-  #outfitter #large-icon{width:min(100%,202px)}
+  #outfitter #large-icon{width:min(100%,186px)}
   #outfitter .actions{border-top:2px ridge #706d68;padding:5px 8px}
 }
 .rail-lines{display:none}
@@ -208,10 +208,20 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 
 .stock-cabinet{min-width:0;background:#080909}
 .bay-card{display:none}
+#outfitter,#course-chart{background:repeating-linear-gradient(0deg,#c8c8c810 0 1px,transparent 2px 4px),linear-gradient(108deg,#4b4d4e,#303132 40%,#515252)}
+#outfitter .details,#outfitter .stats{border-color:#777775}
+#outfitter #large-icon{background-color:#030405;box-shadow:inset 0 0 18px #000}
+#outfitter .tile{position:relative;color:#e4e3dd}
+#outfitter .tile[aria-pressed=true]{box-shadow:inset 0 0 0 1px #a84c51}
+#outfitter .tile[aria-pressed=true]:not(:focus-visible){outline:none}
+.fit-lamp{position:absolute;top:4px;right:5px;width:5px;height:5px;border:1px solid #a89161;border-radius:50%;background:#ad945b}
+#outfit-status{margin:0;padding:4px 6px;color:#c2bbb0;font:11px/1.3 Arial,sans-serif}
+:is(#outfitter,#course-chart) .actions button:not(:disabled){background:linear-gradient(#691f24,#8f2628 36%,#551719 48%,#27090c);border-color:#8b8281}
+#outfitter .actions button:disabled{opacity:1;background:#141616;border:2px inset #666869;color:#91928d;text-shadow:none}
 @media(min-width:651px){
-  .stock-cabinet{display:flex;flex-direction:column;background:linear-gradient(164deg,#56544f,#323230 54%,#464440);border:2px ridge #66635e}
+  .stock-cabinet{display:flex;flex-direction:column;background:linear-gradient(155deg,#2f3233,#202224 58%,#343536);border:2px ridge #646666}
   .stock-cabinet #inventory{border:0}
-  .bay-card{display:grid;grid-template-columns:1fr auto;gap:3px 8px;margin:auto 8px 7px;padding:5px 7px;background:#131411;color:#d6d2c4;border:2px inset #716d63;font:11px/1.3 Verdana,sans-serif}
+  .bay-card{display:grid;grid-template-columns:1fr auto;gap:3px 8px;margin:auto 8px 7px;padding:5px 7px;background:#111315;color:#d6d6d1;border:2px inset #656968;font:11px/1.3 Verdana,sans-serif}
   .bay-card dd{margin:0;text-align:right}
 }
 
@@ -233,14 +243,23 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 #orbit-message{margin:8px 0;padding:0 8px}
 .flight-radio h1{font:normal 16px/1.2 Georgia,serif;padding:3px}
 #flight-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 5px}
-#route-plot{position:relative;align-self:center;justify-self:center;width:min(100%,580px);padding:96px 12px 28px;background:radial-gradient(ellipse,#182628 0,transparent 72%)}
-#route-plot ol{display:grid;grid-template-columns:repeat(3,1fr);margin:0;padding:0;list-style:none;color:#acae9e;font:12px/1.4 monospace}
-#route-plot li{position:relative;padding:10px 2px 0}
-#route-plot li:not(:last-child)::after{content:'';position:absolute;inset:0 -50% auto 50%;border-top:1px solid #666e5c}
-#route-plot li::before{content:'';position:absolute;z-index:1;top:-4px;left:calc(50% - 4px);width:7px;height:7px;border:1px solid #9eaa93;border-radius:50%;background:#192221}
-#route-plot [aria-current=step]{color:#f4e3ae}
-#route-plot [aria-current=step]::before{background:#f4e3ae;border-color:#f4e3ae}
-.course-ship{position:absolute;left:17%;top:13px;width:72px;height:72px;object-fit:contain;transform:translateX(-50%);mix-blend-mode:screen}
+#course-chart{width:min(680px,96vw);max-height:90dvh;padding:3px}
+.chart-body{display:grid;grid-template-columns:minmax(0,5fr) minmax(150px,2fr);gap:3px;padding:3px 0}
+.chart-body figure{min-width:0;margin:0;background:#080b0c;border:2px inset #737371}
+#chart-field{display:block;width:100%;height:auto}
+#chart-track{padding:5px 7px;color:#d4d6bd;font:11px/1.35 monospace;overflow-wrap:anywhere}
+.chart-notes{min-width:0;padding:7px;background:#090a0a;border:2px inset #737371;color:#e2e0d6;font:12px/1.4 Verdana,sans-serif}
+.chart-notes fieldset{margin:0;padding:0 3px;border:0}
+.chart-notes legend,.chart-notes dt{color:#afb8ac}
+.chart-notes label{display:flex;align-items:center;gap:4px;margin:3px 0;padding:3px 0}
+.chart-notes label:has(input:checked){color:#eee5be}
+.chart-notes input{accent-color:#c9ad73}
+.chart-notes dl{margin:8px 0}
+.chart-notes dd{margin:0 0 6px}
+.chart-notes details{border-top:1px solid #555a54;padding-top:6px}
+#chart-reading{overflow-wrap:anywhere}
+#course-chart .actions{border-top:2px ridge #737371;padding:5px 6px}
+body:has(#course-chart[open]) #orbit .flight-radio{visibility:hidden}
 #orbit[data-underway=true]{grid-template-rows:minmax(0,1fr) auto;gap:12px}
 #flight-field{display:block;width:min(100%,920px);height:auto;align-self:center;justify-self:center;border:1px solid #454a49;image-rendering:pixelated}
 #orbit[data-underway=true] .flight-radio{width:min(100%,470px)}
@@ -280,5 +299,10 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
   .console nav:last-of-type{grid-column:2}
   .console article{grid-area:2/1/auto/-1}
   .console nav button,#flight-actions button,.helm-controls button,#quay-reply .actions button{min-height:44px}
+  .chart-body{grid-template-columns:1fr}
+  .chart-notes label,#course-chart .actions button{min-height:44px}
+  #course-chart .actions{position:sticky;bottom:0;background:#363838}
+  #outfitter .stats:has(#outfit-status:not([hidden])){flex-wrap:wrap}
+  #outfit-status{flex-basis:100%;padding-inline:0}
 }
 @media(pointer:coarse){.helm-keys{display:none}}
