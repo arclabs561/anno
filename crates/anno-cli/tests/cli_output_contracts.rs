@@ -778,6 +778,42 @@ fn identical_duplicate_mentions_compare_equal_in_either_order() {
 }
 
 #[test]
+fn saved_rdf_record_ids_survive_relative_and_absolute_input_paths() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let row: Value = serde_json::from_slice(&ok(
+        dir,
+        &[
+            "extract",
+            "-m",
+            "pattern",
+            "-t",
+            "mail me@example.com",
+            "--format",
+            "grounded",
+        ],
+    ))
+    .unwrap();
+    let input = dir.join("notes.jsonl");
+    fs::write(&input, format!("{row}\n{row}\n")).unwrap();
+    for (format, extension) in [("ntriples", "nt"), ("jsonld", "jsonld")] {
+        for (source, out) in [
+            ("notes.jsonl", "relative"),
+            (input.to_str().unwrap(), "absolute"),
+        ] {
+            ok(dir, &["export", "-i", source, "-o", out, "-f", format]);
+        }
+        let read = |folder: &str, number| {
+            fs::read_to_string(dir.join(format!("{folder}/notes-{number}.{extension}"))).unwrap()
+        };
+        for number in [1, 2] {
+            assert_eq!(read("relative", number), read("absolute", number));
+        }
+        assert_ne!(read("relative", 1), read("relative", 2));
+    }
+}
+
+#[test]
 fn export_reads_a_whole_grounded_batch_and_preserves_its_tree() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
@@ -911,4 +947,26 @@ fn recursive_batch_preserves_relative_ids_and_excludes_its_output_tree() {
     let duplicate = invoke(dir, &args);
     assert!(!duplicate.status.success());
     assert!(String::from_utf8_lossy(&duplicate.stderr).contains("Duplicate document id 'report'"));
+}
+
+#[test]
+fn batch_refuses_a_hard_link_to_an_earlier_edition_before_writing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    fs::create_dir(dir.join("notes")).unwrap();
+    fs::create_dir(dir.join("out")).unwrap();
+    fs::write(dir.join("notes/first.txt"), "First.").unwrap();
+    fs::write(dir.join("notes/notice.txt"), "Later edition.").unwrap();
+    fs::write(dir.join("archive"), "Earlier edition.").unwrap();
+    fs::hard_link(dir.join("archive"), dir.join("out/notice.json")).unwrap();
+    let args = ["batch", "--dir", "notes", "-o", "out", "-m", "pattern"];
+    let result = invoke(dir, &args);
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("multiple hard links"));
+    assert_eq!(fs::read(dir.join("archive")).unwrap(), b"Earlier edition.");
+    assert!(!dir.join("out/first.json").exists());
+    fs::remove_file(dir.join("out/notice.json")).unwrap();
+    ok(dir, &args);
+    ok(dir, &args);
+    assert_eq!(fs::read(dir.join("archive")).unwrap(), b"Earlier edition.");
 }

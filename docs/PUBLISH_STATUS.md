@@ -35,6 +35,26 @@ of the candidate archive against the crates.io index before advancing. A retry
 can reuse an existing, unyanked version with identical bytes. A mismatch stops
 the release and identifies the crate to investigate.
 
+## Verify a published release
+
+From a checkout with the Anno repository as `origin`, run the read-only audit
+after tagging or when locating the sources for an older registry version.
+
+```sh
+python3 .github/scripts/rust_release.py audit-tag 0.15.0
+```
+
+The audit checks each archive against its unyanked sparse-index entry, reads the
+embedded Git revision, and compares the three revisions with the remote tag.
+A missing or different tag produces a failing exit status and identifies the
+common published revision.
+
+On November 30, 2026, all three 0.15.0 archives identified
+`8395db97f26d47bbe2cb9fe33473ddeaac699605`. The manual publish run succeeded
+on that commit. The remote had no `v0.15.0` tag when checked. Use the published
+commit to reproduce this release. Its historical tag-triggered workflow predates
+the checksum gate described above. [Publish run](https://github.com/arclabs561/anno/actions/runs/45138377042) · [Source](https://github.com/arclabs561/anno/commit/8395db97f26d47bbe2cb9fe33473ddeaac699605)
+
 ## Trusted-publisher configuration (crates.io)
 
 Each published crate needs a trusted publisher entry on crates.io with:

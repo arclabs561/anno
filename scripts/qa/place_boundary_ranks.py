@@ -10,7 +10,8 @@ from english_ner_source_replay import EVAL
 from nordic_place_review import check_hash, digest, require_keys, write
 from nordic_place_streams import _validated
 from place_boundary_review import location_proposals, ranked_locations
-from place_boundary_streams import _inspect, _lock_parents
+from place_boundary_streams import _inspect
+from place_stream_files import lock_parents
 from place_review_mix import BUDGET, _ordered_spans_sha256
 from replay_reader_cases import unique_fields
 
@@ -76,14 +77,11 @@ def _capture(corpus, panel, source_path, predictions_path):
     scope = adapter.SCOPES["test"]
     rows = adapter.load_split(Path(source_path), "test")
     path = Path(predictions_path)
-    with _lock_parents([path], exclusive=False):
+    with lock_parents([path], exclusive=False):
         raw = path.read_bytes()
     evidence = panel["native_evidence"]
     if digest(evidence["source"]) != digest(scope):
         raise ValueError("Rank source edition differs from the panel")
-    # A duplicate field has reader-dependent meaning, even if one decoder accepted it.
-    for line in raw.splitlines():
-        json.loads(line, object_pairs_hook=unique_fields)
     backend = evidence["backend"]
     records, receipt = _inspect(
         rows, scope, raw, backend["executable_sha256"], backend["version"]

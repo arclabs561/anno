@@ -18,6 +18,8 @@ from nordic_place_confidence import (
     verify_stream,
 )
 from norwegian_nuner_places import write_atomic
+from place_stream_files import lock_parents
+from replay_reader_cases import unique_fields
 from nuner_fallback_routing import CHECKPOINT, FILES, file_sha
 from place_review_mix import QUOTAS, choose_quota, evaluate_split, fit_training
 
@@ -104,7 +106,7 @@ def digest(obj):
 
 
 def read(path):
-    return json.loads(path.read_bytes())
+    return json.loads(path.read_bytes(), object_pairs_hook=unique_fields)
 
 
 def write(path, value):
@@ -202,50 +204,52 @@ def measure(cache, stream_dir, panel, locale, split, *, inspect_ranked=None):
     stem = f"nuner-{locale}-{split}"
     path = stream_dir / f"{stem}.jsonl"
     receipt_path = stream_dir / f"{stem}.receipt.json"
-    native = None
-    if receipt_path.exists() or locale != "nb-NO":
-        native = read(receipt_path)
-        streams.verify_stream_receipt(rows, path, native, locale, split)
-    native_stream = read_stream(path)
-    raw = evaluate_split(
-        rows,
-        streams.read_records(rows, path),
-        streams.dictionary_rows(panel, rows, fitted.majority),
-        fitted,
-        inspect_ranked=partial(inspect_ranked, rows, fitted)
-        if inspect_ranked is not None
-        else None,
-    )
-    for field, observed in (
-        ("rows", native_stream.rows),
-        ("ordered_source_sha256", native_stream.hashes["ordered_source_sha256"]),
-        ("ordered_neural_sha256", native_stream.hashes["ordered_output_sha256"]),
-        (
-            "ordered_confidence_sha256",
-            native_stream.hashes["ordered_confidence_sha256"],
-        ),
-    ):
-        if observed != raw[field]:
-            raise ValueError(
-                f"Private native stream changed while scoring {locale} {split}"
-            )
-    spec = source.source_metadata(locale, split)
-    ids_sha = sha(b"".join(canonical(row.identity) + b"\n" for row in rows))
-    if (raw["rows"], raw["split"], raw["cohort"], ids_sha) != (
-        spec["rows"],
-        split,
-        f"MASSIVE {locale}",
-        spec["ordered_publisher_ids_sha256"],
-    ):
-        raise ValueError(f"Wrong source identity or scope for {locale} {split}")
-    if locale == "nb-NO":
-        historical = read(NORWEGIAN_REFERENCE)["splits"][f"massive-{split}"]
-        check_norwegian(raw, rows, split, path, fitted, historical, native_stream)
-        backend = (
-            historical["stock"]["backend"] if native is None else native["backend"]
+    # Several scorers reopen the stream. Keep them on one published edition.
+    with lock_parents((path, receipt_path), exclusive=False):
+        native = None
+        if receipt_path.exists() or locale != "nb-NO":
+            native = read(receipt_path)
+            streams.verify_stream_receipt(rows, path, native, locale, split)
+        native_stream = read_stream(path)
+        raw = evaluate_split(
+            rows,
+            streams.read_records(rows, path),
+            streams.dictionary_rows(panel, rows, fitted.majority),
+            fitted,
+            inspect_ranked=partial(inspect_ranked, rows, fitted)
+            if inspect_ranked is not None
+            else None,
         )
-    else:
-        backend = native["backend"]
+        for field, observed in (
+            ("rows", native_stream.rows),
+            ("ordered_source_sha256", native_stream.hashes["ordered_source_sha256"]),
+            ("ordered_neural_sha256", native_stream.hashes["ordered_output_sha256"]),
+            (
+                "ordered_confidence_sha256",
+                native_stream.hashes["ordered_confidence_sha256"],
+            ),
+        ):
+            if observed != raw[field]:
+                raise ValueError(
+                    f"Private native stream changed while scoring {locale} {split}"
+                )
+        spec = source.source_metadata(locale, split)
+        ids_sha = sha(b"".join(canonical(row.identity) + b"\n" for row in rows))
+        if (raw["rows"], raw["split"], raw["cohort"], ids_sha) != (
+            spec["rows"],
+            split,
+            f"MASSIVE {locale}",
+            spec["ordered_publisher_ids_sha256"],
+        ):
+            raise ValueError(f"Wrong source identity or scope for {locale} {split}")
+        if locale == "nb-NO":
+            historical = read(NORWEGIAN_REFERENCE)["splits"][f"massive-{split}"]
+            check_norwegian(raw, rows, split, path, fitted, historical, native_stream)
+            backend = (
+                historical["stock"]["backend"] if native is None else native["backend"]
+            )
+        else:
+            backend = native["backend"]
     producer = {
         key: backend[key]
         for key in (

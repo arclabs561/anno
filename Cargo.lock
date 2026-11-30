@@ -159,6 +159,7 @@ dependencies = [
  "toml",
  "tracing-subscriber",
  "ureq",
+ "winapi-util",
  "xxhash-rust",
 ]
 
