@@ -15,13 +15,13 @@
 
 ### Fixes
 
-- `anno::export::{to_brat, to_conll, to_jsonl, to_ntriples, to_ntriples_for_document}` end every record with a line feed, and `anno export` writes the files that way. Concatenated exports previously joined the last record of one file to the first record of the next, which line-based JSONL and N-Triples readers reject. Callers that appended their own separator should stop; an export with no records is still empty.
 - `LexiconNER` now returns the longest dictionary entry starting at a given position. Crossing names are resolved by original character length, with earlier starts breaking ties. A rejected phrase can no longer hide a disjoint shorter name.
 - Chunked extraction now returns the same sorted, deduplicated typed spans when a document fits one chunk or spans multiple chunks. The longest-match merger preserves compatible names on both ends of a chain of overlapping candidates.
 
 ### Export format migration
 
 - Graph CSV edges now have a fifth column, `source`. Importers with a fixed schema should add this column. When combining documents, join each edge endpoint to a node by `(source, id)`. For multi-record input, graph CSV and entity JSONL source labels include the one-based record number, such as `reviews.jsonl#record=2`.
+- `anno::export::{to_brat, to_conll, to_jsonl, to_ntriples, to_ntriples_for_document}` end every record with a line feed, and `anno export` writes the files that way. Concatenated exports previously joined the last record of one file to the first record of the next, which line-based JSONL and N-Triples readers reject. Callers that appended their own separator should stop; an export with no records is still empty.
 
 ### Rust and grounded JSON migration
 
