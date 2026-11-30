@@ -120,6 +120,29 @@ class StreamContracts(unittest.TestCase):
             reordered["ordered_gold_sha256"], receipt["ordered_gold_sha256"]
         )
 
+    def test_receipt_and_reader_require_the_stock_prompts_and_threshold(self):
+        for key, value in (("type", "DATE"), ("confidence", 0.499)):
+            with self.subTest(field=key):
+                changed = deepcopy(self.raw)
+                changed[0]["entities"][0][key] = value
+                write_lines(self.path, changed)
+                with self.assertRaises(ValueError):
+                    self.receipt()
+                with self.assertRaises(ValueError):
+                    list(streams.read_records(self.rows, self.path))
+        self.raw[0]["entities"][0].update(type="ORG", confidence=0.5)
+        write_lines(self.path, self.raw)
+        self.assertEqual(self.receipt()["outputs_by_type"]["ORG"], 1)
+
+    def test_duplicate_prediction_fields_fail_before_receipt_and_scoring(self):
+        data = self.path.read_bytes()
+        self.path.write_bytes(data.replace(b'"confidence":', b'"confidence":0.5,"confidence":', 1))
+        self.assertNotEqual(data, self.path.read_bytes())
+        with self.assertRaisesRegex(ValueError, "duplicate JSON field"):
+            self.receipt()
+        with self.assertRaisesRegex(ValueError, "duplicate JSON field"):
+            list(streams.read_records(self.rows, self.path))
+
     def test_every_native_record_is_bound_to_row_unicode_runtime_and_valid_confidence(
         self,
     ):

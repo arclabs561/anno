@@ -18,6 +18,7 @@ from nordic_place_confidence import (
     verify_stream,
 )
 from norwegian_nuner_places import write_atomic
+from replay_reader_cases import unique_fields
 from nuner_fallback_routing import CHECKPOINT, FILES, file_sha
 from place_review_mix import QUOTAS, choose_quota, evaluate_split, fit_training
 
@@ -104,7 +105,7 @@ def digest(obj):
 
 
 def read(path):
-    return json.loads(path.read_bytes())
+    return json.loads(path.read_bytes(), object_pairs_hook=unique_fields)
 
 
 def write(path, value):

@@ -23,7 +23,9 @@ from norwegian_nuner_places import (
     write_atomic,
 )
 from norwegian_place_review_budget import _confidence_bits, _update
+from replay_reader_cases import unique_fields
 
+STOCK_THRESHOLD = 0.5
 SCHEMA = "anno.nordic-place-nuner-stream/v1"
 
 
@@ -47,12 +49,22 @@ def _validated(row, record):
     return spans, [_confidence_bits(entity) for entity in record["entities"]]
 
 
+def stock_predictions(row, record):
+    """Check that native output could come from the three pinned prompts and cutoff."""
+    spans, scores = _validated(row, record)
+    if any(label not in {"PER", "ORG", "LOC"} for _, _, label in spans):
+        raise ValueError("Unexpected type from the three stock NuNER prompts")
+    if any(entity["confidence"] < STOCK_THRESHOLD for entity in record["entities"]):
+        raise ValueError("NuNER prediction falls below the published stock threshold")
+    return spans, scores
+
+
 def read_records(rows, path):
     """Read one complete native record per supplied row, preserving empty rows and order."""
     with Path(path).open("rb") as stream:
         for row, line in zip(rows, stream, strict=True):
-            record = json.loads(line)
-            _validated(row, record)
+            record = json.loads(line, object_pairs_hook=unique_fields)
+            stock_predictions(row, record)
             yield record
 
 
@@ -69,7 +81,7 @@ def _backend(binary_sha, version):
         "checkpoint": CHECKPOINT,
         "checkpoint_sha256": FILES,
         "prompts": ["person", "organization", "location"],
-        "threshold": 0.5,
+        "threshold": STOCK_THRESHOLD,
         "input": "Original supplied text and case",
     }
 
@@ -103,7 +115,8 @@ def stream_receipt(rows, path, locale, split, binary_sha, version):
                     "Native stream requires unique rows of the specified locale and split"
                 )
             seen.add(row.identity)
-            spans, scores = _validated(row, json.loads(line))
+            record = json.loads(line, object_pairs_hook=unique_fields)
+            spans, scores = stock_predictions(row, record)
             files.update(line)
             ids.update(canonical(row.identity) + b"\n")
             fields.update(canonical([row.identity, row.text, _annotation(row)]) + b"\n")

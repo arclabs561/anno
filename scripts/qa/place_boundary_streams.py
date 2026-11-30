@@ -12,9 +12,10 @@ from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 
 from english_ner_source_replay import canonical, sha
-from nordic_place_streams import _backend, _validated, predict_checkpoint
+from nordic_place_streams import _backend, predict_checkpoint, stock_predictions
 from norwegian_nuner_places import FILES, checkpoint, file_sha, write_atomic
 from norwegian_place_review_budget import _update
+from replay_reader_cases import unique_fields
 
 SCHEMA = "anno.place-boundary-nuner-stream/v1"
 
@@ -58,16 +59,8 @@ def _inspect(rows, scope, raw, binary_sha, version):
         if row.identity in row_ids or row.split != scope["split"]:
             raise ValueError("Duplicate publisher row or wrong split in native stream")
         row_ids.add(row.identity)
-        record = json.loads(line)
-        spans, scores = _validated(row, record)
-        if any(label not in {"PER", "ORG", "LOC"} for _, _, label in spans):
-            raise ValueError("Unexpected type from the three stock NuNER prompts")
-        if any(
-            entity["confidence"] < backend["threshold"] for entity in record["entities"]
-        ):
-            raise ValueError(
-                "NuNER prediction falls below the published stock threshold"
-            )
+        record = json.loads(line, object_pairs_hook=unique_fields)
+        spans, scores = stock_predictions(row, record)
         labels.update(label for _, _, label in spans)
         ids.update(canonical(row.identity) + b"\n")
         _update(source, row.identity, sha(row.text.encode()))
@@ -118,7 +111,7 @@ def verify(rows, scope, predictions_path, receipt_path):
     predictions_path, receipt_path = Path(predictions_path), Path(receipt_path)
     with _lock_parents([predictions_path, receipt_path], exclusive=False):
         raw = predictions_path.read_bytes()
-        expected = json.loads(receipt_path.read_bytes())
+        expected = json.loads(receipt_path.read_bytes(), object_pairs_hook=unique_fields)
     producer = expected["backend"]
     records, actual = _inspect(
         rows, scope, raw, producer["executable_sha256"], producer["version"]

@@ -81,9 +81,6 @@ def _capture(corpus, panel, source_path, predictions_path):
     evidence = panel["native_evidence"]
     if digest(evidence["source"]) != digest(scope):
         raise ValueError("Rank source edition differs from the panel")
-    # A duplicate field has reader-dependent meaning, even if one decoder accepted it.
-    for line in raw.splitlines():
-        json.loads(line, object_pairs_hook=unique_fields)
     backend = evidence["backend"]
     records, receipt = _inspect(
         rows, scope, raw, backend["executable_sha256"], backend["version"]
