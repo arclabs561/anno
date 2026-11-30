@@ -1,5 +1,5 @@
 import init, {extract, inspect} from './engine/pkg/saltglass_reader.js?v=contact1';
-import {runCrossing} from './piloting.js';
+import {runCrossing} from './piloting.js?v=quay1';
 
 const $ = selector => document.querySelector(selector);
 const log = "From the landing field at Saltglass Reach you can usually see two moons. For the third, stand on the mail shed step and look through the gap in the cliffs. Iona Vale chalked the spot for visitors. She renews the mark whenever it rains.\n\nVale captains the Kestrel for the Brackwater Packet Company. This morning she brought the company’s new tide tables over from Low Bell, along with one passenger. The tables say the mail road stays dry until noon. The passenger walked in at eleven with his boots full of water.";
@@ -16,12 +16,14 @@ const routes = {
   west: {
     name: 'West channel',
     underway: 'The lamps carry the Kestrel past the west bar with a fathom to spare. Low Bell answers on the landing frequency.',
-    arrival: 'The mail clerk meets the Kestrel at the quay. The bags make the afternoon sorting.'
+    arrival: 'The mail clerk meets the Kestrel at the quay. The bags make the afternoon sorting.',
+    reply: '“You’ve caught the outgoing sacks. Wait here while I get your receipt stamped.”'
   },
   cut: {
     name: 'Old cut',
     underway: 'The old cut shoals before the turn. Vale backs into the channel and follows the lamps around the bar.',
-    arrival: 'The Kestrel comes in after the afternoon sorting. The clerk signs for the bags and puts them aside for the morning.'
+    arrival: 'The Kestrel comes in after the afternoon sorting. The clerk signs for the bags and puts them aside for the morning.',
+    reply: '“The mail cart’s gone. I’ll keep your bags dry and put them on the first run tomorrow.”'
   }
 };
 const catalog = {
@@ -266,8 +268,10 @@ function draw(rerun=false) {
   cancelAnalysis();
   const content=$('#content');content.replaceChildren();
   const docked=state.position==='saltglass';
+  const atLowBell=state.position==='low-bell';
   $('#port').hidden=!docked;
-  $('#orbit').hidden=docked;
+  $('#low-bell-port').hidden=!atLowBell;
+  $('#orbit').hidden=docked || atLowBell;
   $('#harbor-call').textContent={
     open:'Mail road flooded · use west berth',
     accepted:'West berth · Kestrel awaiting dispatch',
@@ -275,7 +279,11 @@ function draw(rerun=false) {
     delivered:'Low Bell · Mail received'
   }[state.mission];
   const contact=$('#berth-contact');
+  const underway=['approach','crossing'].includes(state.position);
   contact.disabled=!docked;
+  contact.hidden=underway;
+  $('#contact-label').textContent=underway?'Target':'Berth contact';
+  $('#target-contact').hidden=!underway;
   contact.setAttribute('aria-label',docked?'Kestrel, open west berth ledger':'Kestrel');
   $('#ship-reader').textContent=catalog[state.reader][0];
   sprite($('#fitted-icon'),catalog[state.reader][1]);
@@ -288,10 +296,20 @@ function draw(rerun=false) {
     crossing:routes[state.route]?.name,'low-bell':'Low Bell quay'
   }[state.position];
   $('#ship-cargo').textContent=state.mission==='loaded'?'Low Bell mail':'Empty';
-  $('#ship-rail').dataset.docked=String(docked || state.position==='low-bell');
-  const underway=['approach','crossing'].includes(state.position);
+  $('#ship-rail').dataset.docked=String(docked || atLowBell);
   $('#ship-rail').dataset.outbound=String(underway);
   $('#velocity-line').hidden=!underway;
+  if(atLowBell){
+    const vista=$('#lowbell-vista');
+    if(!vista.hasAttribute('src'))vista.src='assets/low-bell.webp?v=quay1';
+    const result=routes[state.route];
+    $('#lowbell-call').textContent='Mail received · '+result.name;
+    $('#quay-outcome').textContent=result.arrival;
+    $('#quay-dialog-copy').textContent=result.arrival;
+    $('#quay-dialog-line').textContent=result.reply;
+    $('#quay-export').disabled=!ready;
+    return;
+  }
   if(!docked){
     drawFlight();
     return;
@@ -451,7 +469,7 @@ function sailTo(position,route=state.route){
   state.route=route;
   save();
   draw();
-  $(position==='saltglass'?'#heading':'#orbit-title').focus();
+  $({saltglass:'#heading','low-bell':'#lowbell-heading'}[position] ?? '#orbit-title').focus();
 }
 
 function leavePort(){
@@ -467,13 +485,7 @@ function drawFlight(){
   const field=$('#flight-field');
   field.hidden=!underway;
   if(underway && crossing)return;
-  const plot=$('#route-plot');
-  plot.hidden=underway;
-  plot.dataset.position=position;
-  plot.querySelectorAll('li').forEach(stop=>{
-    if(stop.dataset.stop===position)stop.setAttribute('aria-current','step');
-    else stop.removeAttribute('aria-current');
-  });
+  $('#route-plot').hidden=underway;
   const title=$('#orbit-title');
   const message=$('#orbit-message');
   const controls=$('#flight-actions');
@@ -488,8 +500,9 @@ function drawFlight(){
       controls.append(action(name,()=>sailTo('crossing',id)));
     }
     controls.append(action('Redock at Saltglass',()=>sailTo('saltglass')));
-  }else if(underway){
+  }else{
     title.textContent=approach?'Saltglass Reach approach':routes[route].name;
+    $('#helm-assist').open=matchMedia('(max-width: 760px), (pointer: coarse)').matches;
     const land=$('#land-ship');
     const abort=$('#abort-crossing');
     land.textContent=approach?'Request landing':'Land at Low Bell';
@@ -506,13 +519,17 @@ function drawFlight(){
       state.receipt=true;
       screen='board';
       sailTo('low-bell');
+      $('#quay-reply').showModal();
     };
     const target=$('#flight-target');
     const speed=$('#flight-speed');
     const course=$('#flight-course');
     const scope=$('#ship-rail .scope');
     const gauge=$('#velocity-line');
-    crossing=runCrossing(field,approach?'home':route,state.flight,(reading,x,y)=>{
+    const contact=$('#target-contact');
+    const targetName=$('#target-name');
+    const targetRange=$('#target-range');
+    crossing=runCrossing(field,approach?'home':route,state.flight,(reading,x,y,tender)=>{
       let call='Hold thrust toward the marked buoy, then turn for Low Bell.';
       if(reading.canDock)call=(approach?'Saltglass':'Low Bell')+' to Kestrel. Berth clear. Request landing.';
       else if(reading.approaching)call='Kestrel, brake in the landing circle.';
@@ -520,32 +537,38 @@ function drawFlight(){
       else if(reading.target==='Low Bell')call=routes[route].underway;
       if(message.textContent!==call)message.textContent=call;
       const range=reading.target+' · '+reading.range+' m';
-      if(target.textContent!==range)target.textContent=range;
+      if(target.textContent!==range){
+        target.textContent=range;
+        targetName.textContent=reading.target;
+        targetRange.textContent=reading.range+' m';
+      }
       const velocity=reading.speed+' m/s';
       if(speed.textContent!==velocity){
         speed.textContent=velocity;
         gauge.textContent='Speed '+velocity;
-        gauge.dataset.active=String(reading.speed>0);
-        gauge.style.setProperty('--gauge-width',reading.speed*0.37+'%');
+        gauge.style.setProperty('--velocity',reading.speed+'%');
       }
       if(course.textContent!==reading.course)course.textContent=reading.course;
       land.disabled=!reading.canDock;
+      const clearance=String(reading.canDock);
+      if(contact.dataset.clearance!==clearance)contact.dataset.clearance=clearance;
       scope.style.setProperty('--ship-x',x*100+'%');
       scope.style.setProperty('--ship-y',y*100+'%');
       scope.style.setProperty('--target-x',reading.targetX*100+'%');
       scope.style.setProperty('--target-y',reading.targetY*100+'%');
+      scope.style.setProperty('--traffic-x',tender.x*100+'%');
+      scope.style.setProperty('--traffic-y',tender.y*100+'%');
     },snapshot=>{
       state.flight=snapshot;
       save();
     });
-  }else{
-    title.textContent='Low Bell quay';
-    message.textContent=routes[route].arrival;
-    const exportReceipt=action('Export receipt',exportPortLog);
-    exportReceipt.disabled=!ready;
-    controls.append(exportReceipt,action('Return to Saltglass',()=>sailTo('approach')));
   }
 }
+
+$('#quay-receipt').onclick=()=>$('#quay-reply').showModal();
+$('#quay-reply').addEventListener('close',()=>$('#quay-receipt').focus());
+$('#quay-export').onclick=exportPortLog;
+$('#quay-leave').onclick=()=>sailTo('approach');
 
 const helmKeys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'thrust',ArrowDown:'brake'};
 window.addEventListener('keydown',event=>{

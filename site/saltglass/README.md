@@ -12,7 +12,7 @@ cargo build --manifest-path engine/Cargo.toml --locked --release --target wasm32
 wasm-bindgen --target web --no-typescript --out-dir engine/pkg engine/target/wasm32-unknown-unknown/release/saltglass_reader.wasm
 ```
 
-The upstream Anno source revision is pinned in engine/Cargo.toml. The port landscape and module illustrations were generated for this demo.
+The upstream Anno source revision is pinned in engine/Cargo.toml. The port landscapes and module illustrations were generated for this demo.
 
 Fresh pilots start with Harbor pilot, which keeps registered names first, then non-overlapping pattern matches, then remaining predictions from Anno’s CrfNER. The port uses the hand-tuned CRF configuration with bundled trained weights disabled. The raw CRF remains available separately. The port log’s watch ledger compares the fitted reader with the clerk’s four references to the captain. The reader lab also runs Anno’s brat standoff and CoNLL BIO exporters.
 
@@ -26,4 +26,4 @@ The landing description is unmarked. Open **Port ledger**, inspect a name and se
 
 Choose **Leave port** to try the helm near the west berth. Use the arrow keys or hold the helm buttons to steer, thrust, and brake. Slow inside the landing circle and press **L** or **Request landing** to redock.
 
-In **Mission BBS**, accept the dispatch, compare the two notices, and file notice 42 with the clerk's amendment and a registered vessel reading. Filing loads the mail aboard the Kestrel. Depart for Low Bell, choose a course, and pilot past the marked buoy. Slow inside the Low Bell landing circle and request landing. The receipt records the route and when the mail will be sorted. You can export it from the quay or the Mission BBS after returning to Saltglass.
+In **Mission BBS**, accept the dispatch, compare the two notices, and file notice 42 with the clerk's amendment and a registered vessel reading. Filing loads the mail aboard the Kestrel. Depart for Low Bell, choose a course, and pilot past the marked buoy. Slow inside the Low Bell landing circle and request landing. The quay has its own landing view and mail desk. The receipt records the route and when the mail will be sorted. Close the mail desk to export the receipt or return to Saltglass, where you can also export it from the Mission BBS.

@@ -2,7 +2,7 @@
 :root{color-scheme:dark;font:15px/1.38 Arial,Helvetica,sans-serif;color:#e6e4db;background:#08090c}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:3vh 12px;background:radial-gradient(ellipse at 52% 48%,#24202a,#090a0d 72%)}
 main{width:min(100%,940px)} .metal{background:repeating-linear-gradient(0deg,#39393a 0,#39393a 1px,#434344 2px,#373637 4px);border:2px ridge #777472}
-#port,#orbit{border:3px ridge #777471;box-shadow:0 12px 50px #000}.vista{display:block;width:100%;aspect-ratio:2.21;object-fit:cover;object-position:50% 32%;image-rendering:pixelated}
+#port,#low-bell-port,#orbit{border:3px ridge #777471;box-shadow:0 12px 50px #000}.vista{display:block;width:100%;height:auto;aspect-ratio:2.21;object-fit:cover;object-position:50% 32%;image-rendering:pixelated}
 .console{display:grid;grid-template-columns:19% 1fr 19%;gap:6px;min-height:305px;padding:4px}
 .console nav{grid-row:1}
 .console nav:first-of-type{grid-column:1}
@@ -32,7 +32,7 @@ article,.details{min-width:0}
 
 /* Ship instruments remain visible beside the docked service window. */
 main{display:grid;grid-template-columns:minmax(0,1fr) 145px;gap:5px;align-items:center}
-#port,#orbit{grid-area:1/1}footer{grid-column:1/-1}
+#port,#low-bell-port,#orbit{grid-area:1/1}footer{grid-column:1/-1}
 #ship-rail{align-self:stretch;padding:4px;display:flex;flex-direction:column;background-color:#333}
 .scope{position:relative;aspect-ratio:1;background:radial-gradient(ellipse at center,#212326 0 1px,transparent 2px 32%,#232526 33%,transparent 34%),#070909;border:2px inset #655f59}
 .scope i,.scope b{position:absolute;width:5px;height:5px;background:#c8bc86;top:61%;left:35%}.scope b{width:3px;height:3px;top:57%;left:39%;background:#9acead}#ship-rail[data-outbound=true] .scope b{top:24%;left:72%}
@@ -111,7 +111,6 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 .berth-glass,.reader-glass{display:grid;place-items:center;margin:6px auto 0;max-width:116px;height:88px;background:radial-gradient(ellipse,#1f2526,#0a0c0d 73%);overflow:hidden}
 .berth-glass img{display:block;width:90%;image-rendering:pixelated}
 .reader-glass .sprite{width:68px}
-#ship-rail[data-outbound=true] .berth-glass img{visibility:hidden}
 @media(min-width:761px){
   #ship-rail dl{display:flex;flex-direction:column;flex:initial}
   #ship-rail dl>div{display:block}
@@ -159,17 +158,20 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 }
 
 #bench-drawer>summary{font:12px/1.4 Arial,sans-serif;color:#e0dccd;padding:4px 0}
-#mail-reply{width:min(438px,94vw);padding:3px}
-#mail-reply::backdrop,#outfitter::backdrop{background:transparent}
+#mail-reply,#quay-reply{width:min(438px,94vw);padding:3px}
+#mail-reply::backdrop,#quay-reply::backdrop,#outfitter::backdrop{background:transparent}
 .reply-copy{background:#050505;border:2px inset #77716c;color:#e1ded7;padding:4px 7px;font:13px/1.35 Verdana,Geneva,sans-serif}
 .reply-copy p{margin:6px 0 12px}
-#mail-reply .actions{justify-content:center;margin:0;padding:4px}
+:is(#mail-reply,#quay-reply) .actions{justify-content:center;margin:0;padding:4px}
+.quay-copy{padding:0 9px 6px}
+#quay-leave{margin-top:auto}
+#quay-title{font:normal 16px/1.25 Georgia,serif}
 
 @media(min-width:1000px){
   body{display:block;padding:0;background:#000}
   main{display:grid;width:100%;min-height:100vh;grid-template-columns:minmax(0,1fr) 618px calc(clamp(180px,18.8vw,192px) + 12px);grid-template-rows:minmax(100vh,auto);gap:0}
-  #port,#orbit{grid-area:1/2;align-self:center;box-shadow:none}
-  #ship-rail{position:fixed;inset:0 0 0 auto;width:clamp(180px,18.8vw,192px);padding:3px;border:3px ridge #756f69;overflow:auto}
+  #port,#low-bell-port,#orbit{grid-area:1/2;align-self:center;box-shadow:none}
+  #ship-rail{position:fixed;inset:0 0 0 auto;width:clamp(180px,18.8vw,192px);padding:3px;border:3px ridge #756f69;overflow:hidden auto}
   #ship-rail .scope{flex:none}
   #ship-rail dl{margin:0}
   #ship-rail::after{width:100%;min-height:64px;flex:1;margin:0;border:3px ridge #54514c;background:linear-gradient(90deg,transparent 0 65%,#1c1b1a 66%,#757069 68%,#272524 73%,transparent 74%),repeating-linear-gradient(178deg,#343331 0 13px,#494744 14px,#282725 18px,#464441 21px)}
@@ -178,12 +180,13 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
   .console{grid-template-columns:24.5% minmax(0,1fr) 24.5%;gap:1px;min-height:207px;padding:0}
   .console nav{padding:26px 4px 14px;gap:13px;border:2px ridge #5c5b58;background:repeating-linear-gradient(173deg,#9e9a900a 0 1px,transparent 2px 8px),linear-gradient(154deg,#53514f,#2e2e2c 47%,#494844 72%,#343533)}
   .console nav button,.actions button{font:600 12px/1.1 Arial,sans-serif;padding:2px 6px;color:#eee;border:2px ridge #827c77;background:linear-gradient(#70211f,#921c19 38%,#4e100e 52%,#320b0b)}
-  #heading{font-size:16px;padding:3px}
+  #heading,#lowbell-heading{font-size:16px;padding:3px}
   #content{padding:0 6px 6px}
   .port-prose,#description,.reply-copy{font-size:11px;line-height:1.32}
-  #port>.harbor-strip{padding:0 5px;font-size:10px;line-height:14px;border-width:1px}
-  #port>.harbor-strip span:first-child{font-size:9px}
+  :is(#port,#low-bell-port)>.harbor-strip{padding:0 5px;font-size:10px;line-height:14px;border-width:1px}
+  :is(#port,#low-bell-port)>.harbor-strip span:first-child{font-size:9px}
   #outfitter{width:766px;padding:2px;box-shadow:none}
+  :is(#outfitter,#mail-reply,#quay-reply){left:calc(100% - clamp(180px,18.8vw,192px) - 321px);right:auto;margin-inline:0;transform:translateX(-50%)}
   #out-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;border:0}
   #outfitter .shop-body{min-height:276px;grid-template-columns:45% 27% 28%}
   #outfitter .stats{align-self:stretch}
@@ -194,8 +197,10 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 @media(min-width:1000px){
   .rail-lines{display:grid;gap:2px;padding:4px 1px;background:#44423f}
   .rail-lines span{display:flex;align-items:center;gap:4px;color:#e1ddd6;background:#121111;border:1px inset #8a847d;padding:1px 4px;font:10px/1.2 Verdana,sans-serif}
-  .rail-lines span::before{content:'';height:6px;width:var(--gauge-width,37%);border:1px inset #756762;background:#382021}
+  .rail-lines span::before{content:'';height:6px;width:37%;border:1px inset #756762;background:#382021}
   .rail-lines span[data-active=true]::before{background:linear-gradient(#bc3937,#8a1614 50%,#571010)}
+  #velocity-line{position:relative;padding-left:calc(37% + 9px)}
+  #velocity-line::before{position:absolute;left:4px;background:linear-gradient(90deg,#aa3030 0 var(--velocity,0%),#382021 var(--velocity,0%) 100%)}
 }
 @media(min-width:1000px){
   #mail-reply .reply-copy{min-height:222px}
@@ -213,6 +218,13 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 #berth-contact{display:block;width:100%;margin:auto;padding:0;color:inherit;font:inherit;border:0;border-radius:0;background:transparent;box-shadow:none;text-shadow:none}
 #berth-contact:enabled .berth-name{text-decoration:underline dotted;text-underline-offset:3px}
 #berth-contact:disabled{opacity:1;filter:none}
+#target-contact{--target-ink:#c9b583}
+#target-contact[data-clearance=true]{--target-ink:#9ed1ba}
+#target-range{color:var(--target-ink);font:11px/1.3 monospace}
+.target-glass{display:block;position:relative;width:min(110px,100%);height:66px;margin:5px auto;background:radial-gradient(ellipse,#1e302e,#090d0d 70%)}
+.target-glass::before,.target-glass::after{content:'';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%)}
+.target-glass::before{width:34px;height:34px;border:1px dashed var(--target-ink);border-radius:50%}
+.target-glass::after{width:8px;height:8px;border:1px solid var(--target-ink);rotate:45deg}
 
 /* The port window closes when the ship clears the landing field. */
 #orbit{isolation:isolate;position:relative;display:grid;align-items:end;min-height:min(78svh,700px);padding:12px;background:#000;border:0;overflow:hidden}
@@ -228,35 +240,45 @@ h1{font:bold 19px/1.1 Georgia,serif}.console nav{padding-top:36px}
 #route-plot li::before{content:'';position:absolute;z-index:1;top:-4px;left:calc(50% - 4px);width:7px;height:7px;border:1px solid #9eaa93;border-radius:50%;background:#192221}
 #route-plot [aria-current=step]{color:#f4e3ae}
 #route-plot [aria-current=step]::before{background:#f4e3ae;border-color:#f4e3ae}
-.course-ship{position:absolute;left:var(--course-position,17%);top:13px;width:72px;height:72px;object-fit:contain;transform:translateX(-50%);mix-blend-mode:screen}
-#route-plot[data-position=low-bell]{--course-position:83%}
+.course-ship{position:absolute;left:17%;top:13px;width:72px;height:72px;object-fit:contain;transform:translateX(-50%);mix-blend-mode:screen}
 #orbit[data-underway=true]{grid-template-rows:minmax(0,1fr) auto;gap:12px}
 #flight-field{display:block;width:min(100%,920px);height:auto;align-self:center;justify-self:center;border:1px solid #454a49;image-rendering:pixelated}
 #orbit[data-underway=true] .flight-radio{width:min(100%,470px)}
 #flight-readout{display:grid;grid-template-columns:1fr auto;gap:3px;padding:5px 8px;background:#131a1a;color:#e3dab0;text-align:left;font:12px/1.3 monospace}
 #flight-course{grid-column:1/-1;color:#9cc0b4}
 .helm-keys{margin:5px;color:#c8c4b7;font:12px/1.3 Arial,sans-serif}
+#helm-assist summary{padding:2px 4px;color:#d5d1c2;font:12px/1.3 Arial,sans-serif}
 .helm-controls{display:flex;justify-content:center;gap:5px;margin:5px}
 .helm-controls button[data-helm]{flex:1;min-width:0;padding-inline:3px;touch-action:none;user-select:none}
 .helm-controls button[data-helm]:active{filter:brightness(1.4)}
 #ship-rail[data-outbound=true] .scope b{top:var(--ship-y,50%);left:var(--ship-x,12%);width:5px;height:5px;box-shadow:0 0 5px #9acead}
 #ship-rail[data-outbound=true] .scope i{top:var(--target-y,50%);left:var(--target-x,44%)}
+.scope em{display:none}
+#ship-rail[data-outbound=true] .scope em{display:block;position:absolute;top:var(--traffic-y,31%);left:var(--traffic-x,72%);width:3px;height:3px;background:#c5a1d0;box-shadow:0 0 4px #c5a1d0}
 @media(min-width:1000px){
   #ship-rail::after{background:#3b3a37 url(assets/housing.webp) center bottom/100% 100% no-repeat;image-rendering:pixelated}
   #ship-rail[data-docked=true] .scope{background:#050606}
   #ship-rail[data-docked=true] .scope i,#ship-rail[data-docked=true] .scope b{opacity:.3}
   .console nav{background:linear-gradient(#292827a8,#242324b8),url(assets/housing.webp) 19% 53%/330% auto}
   #orbit{grid-area:1/1/2/-1;align-self:stretch;margin-right:clamp(180px,18.8vw,192px);min-height:100vh;padding:20px 16px 38px}
+  #orbit[data-underway=true]{grid-template-rows:minmax(0,1fr);padding:0;background:#020406}
+  #flight-field{width:100%;height:100vh;object-fit:contain;border:0}
+  #orbit[data-underway=true] .flight-radio{position:absolute;bottom:14px;left:12px;width:min(345px,96%);background:#080909f0}
+  #orbit[data-underway=true] .flight-radio>.harbor-strip{display:none}
+  #orbit[data-underway=true] #orbit-message{margin:5px 0}
+  #flight-readout{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 8px}
   #approach-vista{top:34%;height:auto;transform:translateY(-50%);mask-image:radial-gradient(ellipse closest-side,#000 75%,transparent 142%),linear-gradient(0deg,transparent,#000 10%,#000 90%,transparent);mask-composite:intersect}
   .flight-radio{margin-left:0}
 }
 @media(max-width:760px){
   #ship-rail dl{grid-template-columns:repeat(4,minmax(0,1fr))}
   #orbit[data-underway=true]{min-height:0}
+  .target-glass{display:none}
+  #target-range{display:block}
 }
 @media(max-width:650px){
   .console nav:last-of-type{grid-column:2}
   .console article{grid-area:2/1/auto/-1}
-  .console nav button,#flight-actions button,.helm-controls button{min-height:44px}
+  .console nav button,#flight-actions button,.helm-controls button,#quay-reply .actions button{min-height:44px}
 }
 @media(pointer:coarse){.helm-keys{display:none}}

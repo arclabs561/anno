@@ -70,25 +70,45 @@ export function instruments(ship, route) {
 }
 
 function paintSector(context, route) {
-  context.fillStyle = '#060a0e';
+  context.fillStyle = '#020406';
   context.fillRect(0, 0, width, height);
   context.fillStyle = '#6f7c80';
   for (let index = 0; index < 74; index++) {
     const x = (index * 257 + 19) % width;
     const y = (index * index * 29 + index * 31 + 17) % height;
-    context.globalAlpha = 0.2 + (index % 5) * 0.12;
+    context.globalAlpha = 0.27 + (index % 5) * 0.15;
     context.fillRect(x, y, index % 9 === 0 ? 2 : 1, 1);
   }
   context.globalAlpha = 1;
-  context.fillStyle = '#262635';
-  for (const [x, y, size] of [[324, 81, 12], [353, 66, 6], [376, 50, 8], [353, 271, 10], [388, 288, 6]]) {
+  for (const [x, y, size] of [[112, 272, 13], [324, 72, 12], [353, 66, 6], [376, 50, 8], [353, 271, 10], [388, 288, 6], [579, 95, 14]]) {
+    context.save();
+    context.translate(x, y);
+    context.scale(size, size);
+    context.fillStyle = '#36353a';
     context.beginPath();
-    context.ellipse(x, y, size, size * 0.53, -0.27, 0, Math.PI * 2);
+    context.moveTo(-0.9, 0.1);
+    context.lineTo(-0.4, -0.47);
+    context.lineTo(0.24, -0.6);
+    context.lineTo(0.84, -0.32);
+    context.lineTo(0.96, 0.21);
+    context.lineTo(0.33, 0.49);
+    context.lineTo(-0.45, 0.54);
+    context.closePath();
     context.fill();
+    context.fillStyle = '#696462';
+    context.beginPath();
+    context.moveTo(-0.9, 0.1);
+    context.lineTo(-0.4, -0.47);
+    context.lineTo(0.24, -0.6);
+    context.lineTo(0.62, -0.3);
+    context.lineTo(-0.15, 0);
+    context.closePath();
+    context.fill();
+    context.restore();
   }
   const buoy = buoys[route];
   if (buoy) {
-    context.strokeStyle = '#425552';
+    context.strokeStyle = '#253632';
     context.setLineDash([3, 7]);
     context.beginPath();
     context.moveTo(launch.x, launch.y);
@@ -107,21 +127,37 @@ function flightPainter(canvas, route) {
   paintSector(sector.getContext('2d'), route);
 
   function marker(point, active, color) {
-    context.strokeStyle = active ? color : '#566662';
+    context.strokeStyle = active ? color : '#343d3b';
     context.beginPath();
     context.arc(point.x, point.y, point.radius, 0, Math.PI * 2);
     context.stroke();
     context.fillStyle = color;
     context.fillRect(point.x - 3, point.y - 3, 6, 6);
-    context.font = '18px monospace';
+    context.font = '17px monospace';
     context.textAlign = 'center';
     context.fillText(point.name, point.x, point.y + point.radius + 17);
   }
 
-  return (ship, thrust) => {
+  const plating = context.createLinearGradient(0, -9, 0, 10);
+  plating.addColorStop(0, '#a4a9ad');
+  plating.addColorStop(0.45, '#696e7a');
+  plating.addColorStop(1, '#303745');
+
+  return (ship, thrust, tender) => {
     context.drawImage(sector, 0, 0);
     if (buoys[route]) marker(buoys[route], !ship.cleared, '#d4b883');
     marker(route === 'home' ? westBerth : quay, ship.cleared, '#8cbcac');
+
+    context.save();
+    context.translate(tender.x, tender.y);
+    context.fillStyle = '#38314a';
+    context.fillRect(-7, -5, 17, 10);
+    context.fillStyle = '#887393';
+    context.fillRect(-9, -2, 18, 4);
+    context.fillStyle = '#dfb878';
+    context.fillRect(9, -5, 3, 2);
+    context.fillRect(9, 3, 3, 2);
+    context.restore();
 
     context.save();
     context.translate(ship.x, ship.y);
@@ -132,7 +168,7 @@ function flightPainter(canvas, route) {
       context.fillStyle = '#c9e7ee';
       context.fillRect(-19, -2, 8, 4);
     }
-    context.fillStyle = '#929aa1';
+    context.fillStyle = plating;
     context.beginPath();
     context.moveTo(17, 0);
     context.lineTo(-5, -10);
@@ -146,6 +182,8 @@ function flightPainter(canvas, route) {
     context.fillRect(-7, -5, 15, 10);
     context.fillStyle = '#444b68';
     context.fillRect(2, -4, 8, 8);
+    context.fillStyle = '#a4c3ce';
+    context.fillRect(6, -4, 3, 2);
     context.restore();
   };
 }
@@ -156,6 +194,7 @@ export function runCrossing(canvas, route, saved, update, persist) {
   const input = new Set();
   let frame;
   let last = performance.now();
+  const started = last;
   let nextSave = last + 900;
   let moved = false;
 
@@ -165,8 +204,10 @@ export function runCrossing(canvas, route, saved, update, persist) {
     moved ||= input.size > 0 || ship.vx !== 0 || ship.vy !== 0;
     advanceCrossing(ship, route, input, clamp((now - last) / 1000, 0, 0.05));
     last = now;
-    paint(ship, input.has('thrust') && !input.has('brake'));
-    update(instruments(ship, route), ship.x / width, ship.y / height);
+    const seconds = (now - started) / 1000;
+    const tender = {x: width - (175 + 38 * seconds) % width, y: 113 + 26 * Math.sin(seconds / 3)};
+    paint(ship, input.has('thrust') && !input.has('brake'), tender);
+    update(instruments(ship, route), ship.x / width, ship.y / height, {x: tender.x / width, y: tender.y / height});
     if (now >= nextSave) {
       if (moved) checkpoint();
       moved = false;
