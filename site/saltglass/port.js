@@ -5,9 +5,9 @@ const $ = selector => document.querySelector(selector);
 const log = "From the landing field at Saltglass Reach you can usually see two moons. For the third, stand on the mail shed step and look through the gap in the cliffs. Iona Vale chalked the spot for visitors. She renews the mark whenever it rains.\n\nVale captains the Kestrel for the Brackwater Packet Company. This morning she brought the company’s new tide tables over from Low Bell, along with one passenger. The tables say the mail road stays dry until noon. The passenger walked in at eleven with his boots full of water.";
 const dispatch = 'Iona Vale brought the Kestrel in from Low Bell for the Brackwater Packet Company. Landed at the west berth: one passenger, one case of tide tables. Outward mail held for the eleven o’clock sounding.';
 let arrivalCopy = dispatch;
-const portHistory = 'At low water the road to the landing field runs straight across the salt. At high water the same white posts mark the channel. The Brackwater Packet Company bought the road years ago for the tolls and discovered it had bought a lighthouse keeper as well. Her pay still goes down in the books as road maintenance.';
+const portHistory = 'At low water, the mail road runs straight across the salt. At high water, its white posts mark the channel to the west berth. The Brackwater Packet Company pays the lighthouse keeper out of the road tolls.';
 const berthNews = {
-  open: 'From the mail shed you can see the smallest moon through a gap in the cliffs. Captain Vale has chalked a line on the step for visitors. Inside, her passenger is drying his socks on the radio. He walked the mail road at eleven. The tide table on the wall gives him until noon.',
+  open: 'The tide table gives the mail cart until noon. A passenger walked in at eleven and is drying his socks on the radio. The clerk has put the dispatch on the board.',
   accepted: 'Captain Vale has the Kestrel facing out. The clerk has laid both notices on the counter with an ink bottle on each corner. The passenger has drawn a wet line across yesterday’s table with one finger.',
   loaded: 'The mail is aboard the Kestrel. Captain Vale has left the corrected sounding on the bridge. She recommends the west channel. No one has sounded the old cut this morning.',
   delivered: 'A wire from Low Bell hangs from the nail where the tide table used to be: “Mail received. One pair of socks left on your radio. Kindly send by next packet.”'
@@ -342,6 +342,7 @@ function draw(rerun=false) {
     return;
   }
   $('#heading').textContent=({log:'Saltglass Reach',ledger:'Port ledger',lab:'Reader lab',board:'Mission BBS'})[screen];
+  $('#port-report').hidden=screen!=='log';
   document.querySelectorAll('[data-screen]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.screen===screen)));
   $('#landing-tab').hidden=screen==='log';
   $('#export').hidden=screen==='log';
