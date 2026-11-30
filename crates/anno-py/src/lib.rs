@@ -669,10 +669,14 @@ static DEFAULT_MODEL: PyOnceLock<Box<dyn Model>> = PyOnceLock::new();
 /// Extract entities from `text` using a shared default extractor.
 ///
 /// One-liner counterpart to `Extractor().extract(text)`; the underlying
-/// model is built once per process and reused. Offsets are character
+/// model is built on the first nonempty input and reused. Empty text returns
+/// an empty list immediately. Offsets are character
 /// offsets (end exclusive). Use `entity.segments` to slice the source pieces.
 #[pyfunction]
 fn extract(py: Python<'_>, text: &str) -> PyResult<Vec<Entity>> {
+    if text.is_empty() {
+        return Ok(Vec::new());
+    }
     let model = DEFAULT_MODEL.get_or_try_init(py, || auto_model(py))?;
     run_model_extract(py, model.as_ref(), text)
 }
