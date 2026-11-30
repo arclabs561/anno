@@ -148,6 +148,40 @@ fn direct_and_saved_brat_writers_agree_on_repeated_unicode_spans() {
 }
 
 #[test]
+fn line_based_exports_concatenate_into_whole_records() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    fs::create_dir(dir.join("in")).unwrap();
+    fs::write(dir.join("in/a.txt"), "Write to a@example.org").unwrap();
+    fs::write(dir.join("in/b.txt"), "Due 2026-12-04, ask b@example.org").unwrap();
+    for format in ["jsonl", "ntriples", "brat", "conll"] {
+        ok(
+            dir,
+            &[
+                "export", "-i", "in", "-o", format, "-f", format, "-m", "pattern",
+            ],
+        );
+    }
+    let read = |path: &str| fs::read_to_string(dir.join(path)).unwrap();
+
+    for path in ["brat/a.ann", "brat/b.ann", "conll/a.conll", "conll/b.conll"] {
+        assert!(read(path).ends_with('\n'), "{path} lacks a final newline");
+    }
+    let records = read("jsonl/a.jsonl") + &read("jsonl/b.jsonl");
+    assert_eq!(records.lines().count(), 3);
+    for line in records.lines() {
+        serde_json::from_str::<Value>(line).unwrap_or_else(|e| panic!("{line}: {e}"));
+    }
+    let triples = read("ntriples/a.nt") + &read("ntriples/b.nt");
+    for line in triples.lines() {
+        assert!(
+            line.ends_with(" .") && line.matches(" <urn:anno:/mention/").count() == 0,
+            "two statements share a line: {line}"
+        );
+    }
+}
+
+#[test]
 fn file_output_and_format_are_observable() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();

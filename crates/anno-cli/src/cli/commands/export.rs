@@ -670,7 +670,7 @@ fn export_file(opts: ExportFileOpts<'_>) -> Result<(), String> {
                     return Err("brat relation labels must be nonempty tokens".into());
                 }
                 output.push_str(&format!(
-                    "\nR{}\t{} Arg1:T{} Arg2:T{}",
+                    "R{}\t{} Arg1:T{} Arg2:T{}\n",
                     i + 1,
                     edge.relation_type,
                     head + 1,
@@ -747,10 +747,11 @@ fn export_graph_ntriples(
     base_uri: &str,
 ) -> String {
     let kg = anno::graph::entities_to_knowledge_graph(entities, relations, doc_iri, base_uri);
-    kg.triples()
-        .map(|t| t.to_ntriples())
-        .collect::<Vec<_>>()
-        .join("\n")
+    kg.triples().fold(String::new(), |mut out, triple| {
+        out.push_str(&triple.to_ntriples());
+        out.push('\n');
+        out
+    })
 }
 
 #[cfg(test)]

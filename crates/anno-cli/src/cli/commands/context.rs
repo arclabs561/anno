@@ -375,11 +375,7 @@ fn format_markdown(contexts: &[EntityContext]) -> String {
 }
 
 fn format_brat(text: &str, entities: &[anno::Entity]) -> String {
-    let mut output = anno::export::to_brat(text, entities, false);
-    if !output.is_empty() {
-        output.push('\n');
-    }
-    output
+    anno::export::to_brat(text, entities, false)
 }
 
 #[cfg(test)]

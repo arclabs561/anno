@@ -1043,7 +1043,7 @@ mod tests {
             let ann = anno::export::to_brat(&text, &[entity], true);
             assert_eq!(
                 ann,
-                format!("T1\tLOC {spans}\t{reference}\nA1\tConfidence T1 0.85")
+                format!("T1\tLOC {spans}\t{reference}\nA1\tConfidence T1 0.85\n")
             );
             fs::write(path.with_extension("txt"), &text).unwrap();
             fs::write(&path, ann).unwrap();

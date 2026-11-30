@@ -32,13 +32,13 @@ fn main() -> anno::Result<()> {
     let entities = m.extract_entities(text, None)?;
 
     println!("=== brat ===");
-    println!("{}", export::to_brat(text, &entities, false));
+    print!("{}", export::to_brat(text, &entities, false));
 
     println!("\n=== CoNLL ===");
-    println!("{}", export::to_conll(text, &entities));
+    print!("{}", export::to_conll(text, &entities));
 
     println!("\n=== JSONL ===");
-    println!("{}", export::to_jsonl(&entities, "example", false));
+    print!("{}", export::to_jsonl(&entities, "example", false));
 
     println!("\n=== Graph CSV (nodes) ===");
     let (nodes, edges) = export::to_graph_csv(&entities, &[], "example", false);
