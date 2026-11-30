@@ -82,6 +82,7 @@ def test_auto_reports_unavailable_model(monkeypatch, tmp_path):
     subprocess.run([sys.executable, "-c", """
 import anno_py
 import pytest
+assert anno_py.extract("") == []
 for call in (anno_py.Extractor, lambda: anno_py.Extractor(backend="auto"),
              lambda: anno_py.extract("Contact admin@example.org")):
     with pytest.raises(RuntimeError, match="backend='offline'") as error:
