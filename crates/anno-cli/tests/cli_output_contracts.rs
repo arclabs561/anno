@@ -744,6 +744,42 @@ fn identical_duplicate_mentions_compare_equal_in_either_order() {
 }
 
 #[test]
+fn saved_rdf_record_ids_survive_relative_and_absolute_input_paths() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let row: Value = serde_json::from_slice(&ok(
+        dir,
+        &[
+            "extract",
+            "-m",
+            "pattern",
+            "-t",
+            "mail me@example.com",
+            "--format",
+            "grounded",
+        ],
+    ))
+    .unwrap();
+    let input = dir.join("notes.jsonl");
+    fs::write(&input, format!("{row}\n{row}\n")).unwrap();
+    for (format, extension) in [("ntriples", "nt"), ("jsonld", "jsonld")] {
+        for (source, out) in [
+            ("notes.jsonl", "relative"),
+            (input.to_str().unwrap(), "absolute"),
+        ] {
+            ok(dir, &["export", "-i", source, "-o", out, "-f", format]);
+        }
+        let read = |folder: &str, number| {
+            fs::read_to_string(dir.join(format!("{folder}/notes-{number}.{extension}"))).unwrap()
+        };
+        for number in [1, 2] {
+            assert_eq!(read("relative", number), read("absolute", number));
+        }
+        assert_ne!(read("relative", 1), read("relative", 2));
+    }
+}
+
+#[test]
 fn export_reads_a_whole_grounded_batch_and_preserves_its_tree() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
