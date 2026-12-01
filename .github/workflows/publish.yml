@@ -41,7 +41,7 @@ jobs:
           toolchain: "stable"
       - name: Verify the release ref and all workspace package versions
         run: python3 .github/scripts/rust_release.py preflight
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           lookup-only: true
 

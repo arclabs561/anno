@@ -79,7 +79,7 @@ jobs:
           echo "ORT_LIB_LOCATION=$PWD" >> "$GITHUB_ENV"
           echo "ORT_PREFER_DYNAMIC_LINK=1" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$PWD" >> "$GITHUB_ENV"
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266
         with:
           shared-key: norwegian-lowercase-neural
           save-if: ${{ matrix.split == 'external' }}
