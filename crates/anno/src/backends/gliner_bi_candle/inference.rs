@@ -139,7 +139,7 @@ impl LabelEmbeddings {
 /// sigmoid of the dot product with the projected label embedding.
 pub struct GLiNERBiCandle {
     text_encoder: ModernBert,
-    label_encoder: Bert,
+    pub(super) label_encoder: Bert,
     projection: Option<Lin>,
     labels_projection: Option<Lin>,
     span_start: Mlp,
@@ -520,16 +520,14 @@ impl GLiNERBiCandle {
                 matrix: Tensor::zeros((0, self.hidden_size), DType::F32, &self.device)?,
             });
         }
-        let mut rows = Vec::with_capacity(labels.len());
-        for label in labels {
-            let enc = self
-                .label_tokenizer
-                .encode(*label, true)
-                .map_err(|e| Error::Parse(format!("label tokenization: {e}")))?;
-            let h = self.label_encoder.forward(enc.get_ids(), &self.device)?;
-            rows.push(h.mean_keepdim(0)?);
-        }
-        let mut pooled = Tensor::cat(&rows, 0)?; // [C, label hidden]
+        let encodings = labels
+            .iter()
+            .map(|label| self.label_tokenizer.encode(*label, true))
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|e| Error::Parse(format!("label tokenization: {e}")))?;
+        let ids: Vec<&[u32]> = encodings.iter().map(|e| e.get_ids()).collect();
+        // All labels go through the encoder as one padded batch.
+        let mut pooled = self.label_encoder.mean_pooled(&ids, &self.device)?; // [C, label hidden]
         if let Some(p) = &self.labels_projection {
             pooled = p.forward(&pooled)?;
         }

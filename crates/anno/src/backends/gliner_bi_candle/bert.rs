@@ -160,52 +160,104 @@ impl Bert {
     }
 
     /// Encode one sequence of token ids to `[n, hidden]` F32 hidden states.
+    #[cfg(test)]
     pub(crate) fn forward(&self, ids: &[u32], device: &Device) -> Result<Tensor> {
-        let n = ids.len();
-        if n == 0 {
+        let (x, _) = self.forward_batch(&[ids], device)?;
+        Ok(x.squeeze(0)?)
+    }
+
+    /// Mean of each sequence's last hidden states over its own tokens, `[batch, hidden]`.
+    ///
+    /// This is sentence-transformers / GLiNER attention-mask mean pooling: the special
+    /// tokens count, padding does not.
+    pub(crate) fn mean_pooled(&self, batch: &[&[u32]], device: &Device) -> Result<Tensor> {
+        let (x, mask) = self.forward_batch(batch, device)?; // [b, t, h], [b, t]
+        let lengths: Vec<f32> = batch.iter().map(|ids| ids.len() as f32).collect();
+        let lengths = Tensor::from_vec(lengths, (batch.len(), 1), device)?;
+        let summed = x.broadcast_mul(&mask.unsqueeze(2)?)?.sum(1)?;
+        Ok(summed.broadcast_div(&lengths)?)
+    }
+
+    /// Encode sequences padded to a common length in one pass, so each stored weight is
+    /// cast once per call rather than once per sequence.
+    ///
+    /// Returns `[batch, len, hidden]` hidden states and the `[batch, len]` 0/1 token mask.
+    /// Padded keys get `-inf` before the softmax, so each real token's state equals that
+    /// of an unpadded run.
+    fn forward_batch(&self, batch: &[&[u32]], device: &Device) -> Result<(Tensor, Tensor)> {
+        let b = batch.len();
+        let t = batch.iter().map(|ids| ids.len()).max().unwrap_or(0);
+        if b == 0 || batch.iter().any(|ids| ids.is_empty()) {
             return Err(Error::InvalidInput("empty token sequence".into()));
         }
-        if n > self.cfg.max_position_embeddings {
+        if t > self.cfg.max_position_embeddings {
             return Err(Error::InvalidInput(format!(
-                "{n} tokens exceed {} absolute positions",
+                "{t} tokens exceed {} absolute positions",
                 self.cfg.max_position_embeddings
             )));
         }
-        if let Some(&bad) = ids.iter().find(|&&id| id as usize >= self.cfg.vocab_size) {
-            return Err(Error::InvalidInput(format!(
-                "token id {bad} is outside the label encoder vocabulary of {}",
-                self.cfg.vocab_size
-            )));
+        let mut flat = vec![0u32; b * t];
+        let mut mask = vec![0f32; b * t];
+        for (row, ids) in batch.iter().enumerate() {
+            if let Some(&bad) = ids.iter().find(|&&id| id as usize >= self.cfg.vocab_size) {
+                return Err(Error::InvalidInput(format!(
+                    "token id {bad} is outside the label encoder vocabulary of {}",
+                    self.cfg.vocab_size
+                )));
+            }
+            flat[row * t..row * t + ids.len()].copy_from_slice(ids);
+            mask[row * t..row * t + ids.len()].fill(1.0);
         }
-        let ids_t = Tensor::new(ids, device)?;
-        let pos = Tensor::arange(0u32, n as u32, device)?;
-        let x = (self.word_embeddings.forward(&ids_t)?
-            + self.position_embeddings.forward(&pos)?)?
+        let pos: Vec<u32> = (0..b).flat_map(|_| 0..t as u32).collect();
+        let x = (self
+            .word_embeddings
+            .forward(&Tensor::from_vec(flat, b * t, device)?)?
+            + self
+                .position_embeddings
+                .forward(&Tensor::from_vec(pos, b * t, device)?)?)?
         .broadcast_add(&self.token_type_0)?;
-        let mut x = self.embeddings_norm.forward(&x)?;
+        let mut x = self.embeddings_norm.forward(&x)?; // [b*t, h]
+        let additive: Vec<f32> = mask
+            .iter()
+            .map(|&m| if m > 0.0 { 0.0 } else { f32::NEG_INFINITY })
+            .collect();
+        let additive = Tensor::from_vec(additive, (b, 1, 1, t), device)?;
         for layer in &self.layers {
-            x = self.layer_forward(layer, &x)?;
+            x = self.layer_forward(layer, &x, b, t, &additive)?;
         }
-        Ok(x)
+        Ok((
+            x.reshape((b, t, ()))?,
+            Tensor::from_vec(mask, (b, t), device)?,
+        ))
     }
 
-    fn layer_forward(&self, layer: &Layer, x: &Tensor) -> Result<Tensor> {
-        let n = x.dim(0)?;
+    /// One layer over `[b*t, h]` states.
+    fn layer_forward(
+        &self,
+        layer: &Layer,
+        x: &Tensor,
+        b: usize,
+        t: usize,
+        additive: &Tensor,
+    ) -> Result<Tensor> {
         let heads = self.cfg.num_attention_heads;
-        let split = |t: Tensor| -> Result<Tensor> {
-            Ok(t.reshape((n, heads, ()))?.transpose(0, 1)?.contiguous()?)
+        // [b*t, h] -> [b, heads, t, d]
+        let split = |y: Tensor| -> Result<Tensor> {
+            Ok(y.reshape((b, t, heads, ()))?
+                .transpose(1, 2)?
+                .contiguous()?)
         };
         let q = split(layer.query.forward(x)?)?;
         let k = split(layer.key.forward(x)?)?;
         let v = split(layer.value.forward(x)?)?;
-        let d = q.dim(2)?;
-        let scores = (q.matmul(&k.t()?)? / (d as f64).sqrt())?;
+        let d = q.dim(3)?;
+        let scores = (q.matmul(&k.t()?)? / (d as f64).sqrt())?.broadcast_add(additive)?;
         let probs = candle_nn::ops::softmax_last_dim(&scores.contiguous()?)?;
         let ctx = probs
             .matmul(&v)?
-            .transpose(0, 1)?
+            .transpose(1, 2)?
             .contiguous()?
-            .reshape((n, ()))?;
+            .reshape((b * t, ()))?;
         let attn = layer
             .attn_norm
             .forward(&(layer.attn_out.forward(&ctx)? + x)?)?;

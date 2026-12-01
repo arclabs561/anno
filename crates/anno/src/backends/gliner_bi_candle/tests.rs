@@ -271,8 +271,10 @@ fn f16_weights_compute_like_f32_weights() {
 #[test]
 fn labels_are_encoded_independently_of_each_other() {
     let model = tiny_model(DType::F32);
-    let all = model.encode_labels(LABELS).unwrap().to_vec().unwrap();
-    for (i, label) in LABELS.iter().enumerate() {
+    // Different token counts, so the batched encoder pads the shorter labels.
+    let labels = ["person", "west berth", "the vessel, the tide"];
+    let all = model.encode_labels(&labels).unwrap().to_vec().unwrap();
+    for (i, label) in labels.iter().enumerate() {
         let one = model.encode_labels(&[label]).unwrap().to_vec().unwrap();
         let row = &all[i * HIDDEN..(i + 1) * HIDDEN];
         let max = row
@@ -281,6 +283,34 @@ fn labels_are_encoded_independently_of_each_other() {
             .map(|(x, y)| (x - y).abs())
             .fold(0f32, f32::max);
         assert!(max < 1e-6, "{label}: {max}");
+    }
+}
+
+#[test]
+fn padded_label_batches_match_single_sequences() {
+    let model = tiny_model(DType::F32);
+    let seqs: [&[u32]; 3] = [&[2, 4, 3], &[2, 7, 8, 9, 3], &[2, 3]];
+    let batch = model
+        .label_encoder
+        .mean_pooled(&seqs, &Device::Cpu)
+        .unwrap();
+    for (i, ids) in seqs.iter().enumerate() {
+        let single = model
+            .label_encoder
+            .forward(ids, &Device::Cpu)
+            .unwrap()
+            .mean(0)
+            .unwrap();
+        let row = batch.get(i).unwrap();
+        let max = (row - single)
+            .unwrap()
+            .abs()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert!(max < 1e-5, "row {i}: {max}");
     }
 }
 
