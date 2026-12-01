@@ -1,35 +1,37 @@
-//! GLiNER implementation using Candle (pure Rust ML) with Metal/CUDA support.
+//! GLiNER uni-encoder span model on Candle (pure Rust, native and wasm32).
 //!
-//! Zero-shot NER using bi-encoder architecture: match text spans to entity labels.
+//! Implements the `gliner` 0.2.x `UniEncoderSpanModel` with `span_mode: markerV0`, the
+//! architecture of `urchade/gliner_small-v2.1` and the other DeBERTa-based GLiNER v2.x
+//! checkpoints.
 //!
 //! # Architecture
 //!
 //! ```text
-//! Text Input     Label Input
-//!     |              |
-//!     v              v
-//! [Tokenizer]   [Tokenizer]
-//!     |              |
-//!     v              v
-//! [Transformer Encoder] (shared)
-//!     |              |
-//!     v              v
-//! [SpanRepLayer]  [LabelEncoder]
-//!     |              |
-//!     +------+-------+
-//!            |
-//!            v
-//!     [SpanLabelMatcher]
-//!            |
-//!            v
-//!       [Entities]
+//! [CLS] <<ENT>> label1 <<ENT>> label2 ... <<SEP>> word1 word2 ... [SEP]
+//!                         |
+//!                  [DeBERTa-v3 encoder]
+//!                         |
+//!                 [projection 768 -> 512]
+//!                 /                    \
+//!   <<ENT>> states                      first subtoken of each word
+//!         |                                         |
+//!  [prompt_rep_layer]                           [BiLSTM]
+//!         |                                         |
+//!         |                         [markerV0 span layer: start/end MLPs, out MLP]
+//!         \                                        /
+//!          +---- sigmoid(span · label) ------------+
+//!                         |
+//!            greedy non-overlapping decoding
 //! ```
 //!
-//! # GPU Support
+//! Words follow GLiNER's splitter (`\w+(?:[-_]\w+)*|\S`). Weights may be stored as F32,
+//! F16 or BF16 safetensors; computation is F32.
 //!
+//! # Devices
+//!
+//! - **CPU**: native and `wasm32-unknown-unknown`
 //! - **Metal** (Apple Silicon): `cargo build --features candle,metal`
 //! - **CUDA** (NVIDIA): `cargo build --features candle,cuda`
-//! - **CPU**: Always available as fallback
 //!
 //! # Example
 //!
@@ -44,32 +46,15 @@
 //! )?;
 //! ```
 
-#![allow(dead_code)] // Token constants for future prompt encoding
-
 use crate::{Entity, EntityType, Error, Language, Result};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "candle", not(target_arch = "wasm32")))]
 use std::path::{Path, PathBuf};
 
 #[cfg(feature = "candle")]
 use {
-    super::encoder_candle::{CandleEncoder, CandleTextEncoder},
-    candle_core::{DType, Device, IndexOp, Module, Tensor, D},
-    candle_nn::{linear, Linear, VarBuilder},
+    candle_core::{DType, Device, Tensor, D},
     tokenizers::Tokenizer,
 };
-
-/// Maximum span width for entity candidates.
-const MAX_SPAN_WIDTH: usize = 12;
-
-/// Special tokens for GLiNER models.
-#[cfg(feature = "candle")]
-const TOKEN_START: u32 = 1;
-#[cfg(feature = "candle")]
-const TOKEN_END: u32 = 2;
-#[cfg(feature = "candle")]
-const TOKEN_ENT: u32 = 128002;
-#[cfg(feature = "candle")]
-const TOKEN_SEP: u32 = 128003;
 
 // =============================================================================
 // Device Selection
@@ -98,27 +83,20 @@ pub fn best_device() -> Result<Device> {
     Ok(Device::Cpu)
 }
 
-// =============================================================================
-// Span Representation Layer (SpanMarker style)
-// =============================================================================
-
-/// Span representation using the SpanMarker approach from GLiNER.
-/// Projects start and end positions separately and combines them.
-#[cfg(feature = "candle")]
-pub mod layers;
-pub use layers::*;
-
-// =============================================================================
-// GLiNER Candle Model
-// =============================================================================
-
-/// GLiNER zero-shot NER using pure Rust Candle backend.
-///
-/// Matches text spans to entity type descriptions using a bi-encoder.
-/// Supports Metal (Apple Silicon) and CUDA (NVIDIA) GPU acceleration.
-mod inference;
 #[cfg(all(feature = "candle", not(target_arch = "wasm32")))]
-pub(crate) use inference::convert_pytorch_to_safetensors;
+mod convert;
+#[cfg(all(feature = "candle", not(target_arch = "wasm32")))]
+pub(crate) use convert::convert_pytorch_to_safetensors;
+
+#[cfg(feature = "candle")]
+mod deberta;
+#[cfg(feature = "candle")]
+mod inference;
+#[cfg(feature = "candle")]
+mod layers;
+#[cfg(feature = "candle")]
+mod prompt;
+
 #[cfg(feature = "candle")]
 pub use inference::GLiNERCandle;
 
@@ -161,7 +139,7 @@ impl crate::Model for GLiNERCandle {
     }
 
     fn description(&self) -> &'static str {
-        "Zero-shot NER using GLiNER bi-encoder (pure Rust with Metal/CUDA support)"
+        "Zero-shot NER with the GLiNER uni-encoder span model (pure Rust Candle)"
     }
 
     fn as_zero_shot(&self) -> Option<&dyn crate::backends::inference::ZeroShotNER> {
@@ -215,6 +193,17 @@ crate::backends::macros::define_feature_stub! {
         pub fn from_assets(
             _model_name: &str,
             _config: &[u8],
+            _tokenizer: &[u8],
+            _weights: Vec<u8>,
+        ) -> crate::Result<Self> {
+            Self::new("")
+        }
+
+        /// Load from byte-backed assets with an encoder config (requires candle feature).
+        pub fn from_assets_with_encoder_config(
+            _model_name: &str,
+            _config: &[u8],
+            _encoder_config: Option<&[u8]>,
             _tokenizer: &[u8],
             _weights: Vec<u8>,
         ) -> crate::Result<Self> {

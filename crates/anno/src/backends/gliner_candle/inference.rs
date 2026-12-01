@@ -1,30 +1,103 @@
-#![allow(unused_imports)]
-//! GLiNER Candle inference engine.
+//! GLiNER Candle model: loading and inference.
 
-use super::layers::*;
+use super::deberta::{Deberta, DebertaConfig};
+use super::layers::{BiLstm, Lin, Mlp, Weights};
+use super::prompt::{build_prompt, candidates, greedy_flat, span_grid, split_words};
 use super::*;
 
-/// GLiNER inference engine backed by the Candle framework.
-pub struct GLiNERCandle {
-    /// Text encoder (BERT/ModernBERT/DeBERTa)
-    encoder: CandleEncoder,
-    /// Tokenizer
-    tokenizer: Tokenizer,
-    /// Span representation layer
-    span_rep: SpanRepLayer,
-    /// Label encoder
-    label_encoder: LabelEncoder,
-    /// Span-label matcher
-    matcher: SpanLabelMatcher,
-    /// Model name
-    model_name: String,
-    /// Hidden size
+/// Prefix of the encoder tensors inside a GLiNER checkpoint.
+const ENCODER_PREFIX: &str = "token_rep_layer.bert_layer.model";
+
+/// Settings read from `gliner_config.json`.
+#[derive(Debug, Clone)]
+struct GlinerConfig {
     hidden_size: usize,
-    /// Device
+    max_width: usize,
+    max_len: usize,
+    ent_token: String,
+    sep_token: String,
+    model_name: Option<String>,
+    encoder_config: Option<serde_json::Value>,
+}
+
+impl GlinerConfig {
+    fn parse(bytes: &[u8]) -> Result<Self> {
+        let v: serde_json::Value =
+            serde_json::from_slice(bytes).map_err(|e| Error::Parse(format!("config JSON: {e}")))?;
+        if !v.is_object() {
+            return Err(Error::Parse("config JSON: expected an object".into()));
+        }
+        let str_of = |k: &str| v.get(k).and_then(|x| x.as_str()).map(str::to_string);
+        let usize_of = |k: &str| v.get(k).and_then(|x| x.as_u64()).map(|x| x as usize);
+        if let Some(mode) = str_of("span_mode") {
+            if mode != "markerV0" {
+                return Err(Error::Retrieval(format!(
+                    "GLiNER Candle implements span_mode markerV0; this checkpoint uses {mode}"
+                )));
+            }
+        }
+        if v.get("labels_encoder").is_some_and(|x| !x.is_null()) {
+            return Err(Error::Retrieval(
+                "GLiNER Candle implements the uni-encoder model; this checkpoint has a separate \
+                 labels encoder (bi-encoder)"
+                    .into(),
+            ));
+        }
+        if v.get("num_post_fusion_layers")
+            .and_then(|x| x.as_u64())
+            .is_some_and(|n| n > 0)
+            && v.get("post_fusion_schema")
+                .and_then(|x| x.as_str())
+                .is_some_and(|s| !s.is_empty())
+        {
+            return Err(Error::Retrieval(
+                "GLiNER Candle does not implement post-fusion layers".into(),
+            ));
+        }
+        if let Some(pool) = str_of("subtoken_pooling") {
+            if pool != "first" {
+                return Err(Error::Retrieval(format!(
+                    "GLiNER Candle implements first-subtoken pooling; this checkpoint uses {pool}"
+                )));
+            }
+        }
+        Ok(Self {
+            hidden_size: usize_of("hidden_size").unwrap_or(512),
+            max_width: usize_of("max_width").unwrap_or(12).max(1),
+            max_len: usize_of("max_len").unwrap_or(384).max(1),
+            ent_token: str_of("ent_token").unwrap_or_else(|| "<<ENT>>".into()),
+            sep_token: str_of("sep_token").unwrap_or_else(|| "<<SEP>>".into()),
+            model_name: str_of("model_name"),
+            encoder_config: v.get("encoder_config").filter(|x| x.is_object()).cloned(),
+        })
+    }
+}
+
+/// GLiNER uni-encoder span model (`gliner` 0.2.x, `span_mode: markerV0`) on Candle.
+///
+/// The labels and the words share one prompt through a DeBERTa encoder. Each label is
+/// represented by its `<<ENT>>` marker state and each word by its first subtoken; the word
+/// states pass through a BiLSTM, spans are built from projected start and end states, and a
+/// span-label score is the sigmoid of their dot product.
+pub struct GLiNERCandle {
+    encoder: Deberta,
+    projection: Option<Lin>,
+    rnn: Option<BiLstm>,
+    span_start: Mlp,
+    span_end: Mlp,
+    span_out: Mlp,
+    prompt_rep: Mlp,
+    tokenizer: Tokenizer,
+    ent_token: String,
+    sep_token: String,
+    ent_id: u32,
+    max_width: usize,
+    max_len: usize,
+    model_name: String,
+    hidden_size: usize,
     pub(super) device: Device,
 }
 
-#[cfg(feature = "candle")]
 impl std::fmt::Debug for GLiNERCandle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GLiNERCandle")
@@ -35,236 +108,143 @@ impl std::fmt::Debug for GLiNERCandle {
     }
 }
 
-/// Helper function to convert pytorch_model.bin to safetensors format
-///
-/// # Implementation Options
-///
-/// 1. **Python subprocess** (pragmatic): Calls Python's safetensors library
-/// 2. **Pure Rust** (complex): Requires parsing PyTorch pickle format manually
-///
-/// PyTorch state dicts use Python pickle format with `torch._utils._rebuild_tensor_v2`
-/// which requires parsing complex nested structures. The `tch` crate can load models
-/// but doesn't provide direct state dict -> safetensors conversion.
-#[cfg(all(feature = "candle", not(target_arch = "wasm32")))]
-pub(crate) fn convert_pytorch_to_safetensors(pytorch_path: &Path) -> Result<PathBuf> {
-    let safetensors_path = crate::backends::hf_loader::converted_pytorch_weights(pytorch_path);
-
-    // Check if already converted
-    if safetensors_path.is_file() {
-        log::debug!("Using cached safetensors conversion");
-        return Ok(safetensors_path);
-    }
-
-    if crate::backends::hf_loader::no_downloads() {
-        return Err(Error::Retrieval(
-            "ANNO_NO_DOWNLOADS is set; pre-convert PyTorch weights to safetensors before offline loading".into(),
-        ));
-    }
-
-    log::info!(
-        "Converting PyTorch model to safetensors: {:?}",
-        pytorch_path
-    );
-
-    // Find the conversion script (in scripts/ directory relative to crate root)
-    let script_path = if let Ok(manifest_dir) = std::env::var("CARGO_MANIFEST_DIR") {
-        Path::new(&manifest_dir).join("scripts/convert_pytorch_to_safetensors.py")
-    } else {
-        // Fallback: try to find script relative to current executable
-        Path::new("scripts/convert_pytorch_to_safetensors.py").to_path_buf()
-    };
-
-    // Try uv run first (PEP 723 script with inline dependencies)
-    let output = std::process::Command::new("uv")
-        .arg("run")
-        .arg("--script")
-        .arg(&script_path)
-        .arg(pytorch_path)
-        .arg(&safetensors_path)
-        .output()
-        .or_else(|_| {
-            // Fallback to python3 if uv is not available
-            std::process::Command::new("python3")
-                .arg(&script_path)
-                .arg(pytorch_path)
-                .arg(&safetensors_path)
-                .output()
-        })
-        .map_err(|e| {
-            Error::Retrieval(format!(
-                "Failed to run conversion script (uv or python3 not found?): {}",
-                e
-            ))
-        })?;
-
-    if output.status.success() && safetensors_path.exists() {
-        log::info!(
-            "Successfully converted to safetensors: {:?}",
-            safetensors_path
-        );
-        return Ok(safetensors_path);
-    }
-
-    // If Python conversion failed, provide helpful error
-    let error_msg = String::from_utf8_lossy(&output.stderr);
-    let stdout_msg = String::from_utf8_lossy(&output.stdout);
-
-    Err(Error::Retrieval(format!(
-        "PyTorch to safetensors conversion failed. \
-         \
-         Script: {:?} \
-         Error: {} \
-         Output: {} \
-         \
-         Supply Candle-compatible safetensors or run the converter directly: \
-         uv run --script scripts/convert_pytorch_to_safetensors.py \"{}\" \"{}\". \
-         The ONNX backend accepts the {} export.",
-        script_path,
-        error_msg,
-        stdout_msg,
-        pytorch_path.display(),
-        safetensors_path.display(),
-        crate::models::GLINER,
-    )))
-}
-
-#[cfg(feature = "candle")]
 impl GLiNERCandle {
     #[cfg(not(target_arch = "wasm32"))]
-    const CONFIG_FILES: &[&str] = &["config.json", "gliner_config.json"];
+    const CONFIG_FILES: &[&str] = &["gliner_config.json", "config.json"];
     #[cfg(not(target_arch = "wasm32"))]
     const TOKENIZER_FILES: &[&str] = &["tokenizer.json"];
     #[cfg(not(target_arch = "wasm32"))]
     const NATIVE_WEIGHTS: &[&str] = &["model.safetensors", "gliner_model.safetensors"];
 
+    /// Repository that supplies `tokenizer.json` when the checkpoint repository has none.
+    ///
+    /// The original `urchade/*` GLiNER repositories ship only `pytorch_model.bin` and
+    /// `gliner_config.json`; the `onnx-community` export of the same checkpoint carries the
+    /// DeBERTa tokenizer with the `<<ENT>>` and `<<SEP>>` tokens added.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn tokenizer_companion(model: &str) -> Option<String> {
+        let (owner, name) = model.split_once('/')?;
+        (owner != "onnx-community" && !name.contains('/')).then(|| format!("onnx-community/{name}"))
+    }
+
     /// Whether the required assets already exist in the local Hub cache.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn cached_assets_available(model: &str) -> bool {
-        use crate::backends::hf_loader::{hub_cache_dir, model_cache_dir};
-        let repo = model_cache_dir(&hub_cache_dir(), model);
-        crate::backends::hf_loader::cached_candle_files(
-            &repo,
-            Self::CONFIG_FILES,
-            Self::TOKENIZER_FILES,
-            Self::NATIVE_WEIGHTS,
-        )
+        use crate::backends::hf_loader::{cached_main_file, hub_cache_dir, model_cache_dir};
+        let cache = hub_cache_dir();
+        let repo = model_cache_dir(&cache, model);
+        let any =
+            |dir: &Path, names: &[&str]| names.iter().any(|n| cached_main_file(dir, n).is_some());
+        let tokenizer = any(&repo, Self::TOKENIZER_FILES)
+            || Self::tokenizer_companion(model)
+                .is_some_and(|c| any(&model_cache_dir(&cache, &c), Self::TOKENIZER_FILES));
+        any(&repo, Self::CONFIG_FILES)
+            && tokenizer
+            && (any(&repo, Self::NATIVE_WEIGHTS)
+                || any(&repo, crate::backends::hf_loader::PYTORCH_WEIGHTS))
     }
 
     /// Check prerequisites for this Hub constructor without reading weights.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn hub_assets_available(model: &str) -> bool {
-        crate::backends::hf_loader::candle_files_available(
-            model,
-            Self::CONFIG_FILES,
-            Self::TOKENIZER_FILES,
-            Self::NATIVE_WEIGHTS,
-        )
+        if !crate::backends::hf_loader::no_downloads() {
+            return true;
+        }
+        Self::cached_assets_available(model)
     }
 
-    /// Load GLiNER from HuggingFace.
+    /// Load GLiNER from the Hugging Face Hub (or its local cache).
     ///
-    /// Reads `HF_TOKEN` from the process environment if set.
+    /// Reads `HF_TOKEN` from the process environment if set. Weights are read from
+    /// `model.safetensors` (memory-mapped) or, for repositories that only ship
+    /// `pytorch_model.bin`, from that file with Candle's pickle reader (no Python needed).
+    /// When the repository has no `tokenizer.json`, the one from `onnx-community/<name>`
+    /// is used.
     ///
     /// # Arguments
     /// * `model_id` - HuggingFace model ID (e.g., "urchade/gliner_small-v2.1")
     #[cfg(not(target_arch = "wasm32"))]
     pub fn from_pretrained(model_id: &str) -> Result<Self> {
+        use crate::backends::hf_loader::{download_model_file, hub_model, model_source};
         let device = best_device()?;
+        let api = model_source()?;
+        let repo = hub_model(&api, model_id);
 
-        let api = crate::backends::hf_loader::model_source()?;
-        let repo = crate::backends::hf_loader::hub_model(&api, model_id);
-
-        // Download files
-        // Try knowledgator models first (they have safetensors + tokenizer.json)
-        // knowledgator/modern-gliner-bi-large-v1.0 has safetensors available
-        // Fall back to urchade models if needed
-        let tokenizer_path =
-            crate::backends::hf_loader::download_model_file(&repo, Self::TOKENIZER_FILES).map_err(
-                |e| {
+        let config_path = download_model_file(&repo, Self::CONFIG_FILES).map_err(|e| {
+            Error::Retrieval(format!(
+                "{model_id}: config (tried gliner_config.json and config.json): {e}"
+            ))
+        })?;
+        let tokenizer_path = match download_model_file(&repo, Self::TOKENIZER_FILES) {
+            Ok(path) => path,
+            Err(first) => {
+                let Some(companion) = Self::tokenizer_companion(model_id) else {
+                    return Err(Error::Retrieval(format!(
+                        "{model_id}: tokenizer.json: {first}"
+                    )));
+                };
+                let companion_repo = hub_model(&api, &companion);
+                download_model_file(&companion_repo, Self::TOKENIZER_FILES).map_err(|second| {
                     Error::Retrieval(format!(
-                        "tokenizer.json not found. GLiNER Candle requires tokenizer.json. \
-                 Supply tokenizer.json for this checkpoint. Original error: {}",
-                        e
+                        "{model_id}: tokenizer.json not found ({first}); \
+                         fallback {companion}: {second}"
                     ))
-                },
-            )?;
-        // GLiNER Candle requires safetensors format
-        // Most GLiNER models only have pytorch_model.bin, which Candle cannot load directly
-        // Workaround: Try to convert pytorch_model.bin to safetensors on-the-fly
-        let weights_path = crate::backends::hf_loader::download_model_file(
-            &repo,
-            Self::NATIVE_WEIGHTS,
-        )
-            .or_else(|_| {
-                // Workaround: Try to convert pytorch_model.bin to safetensors
-                // Now that we have From<ApiError>, we can use ? directly
-                let pytorch_path = crate::backends::hf_loader::download_model_file(
-                    &repo,
-                    crate::backends::hf_loader::PYTORCH_WEIGHTS,
-                )?;
-                convert_pytorch_to_safetensors(&pytorch_path)
-            })
-            .map_err(|e| Error::Retrieval(format!(
-                "safetensors weights not found and conversion failed. GLiNER Candle requires safetensors format. \
-                 For the ONNX backend, use the {} export. Original error: {}",
-                crate::models::GLINER,
-                e
-            )))?;
-        // GLiNER models use gliner_config.json instead of standard config.json
-        let config_path =
-            crate::backends::hf_loader::download_model_file(&repo, Self::CONFIG_FILES).map_err(
-                |e| {
-                    Error::Retrieval(format!(
-                        "config (tried config.json and gliner_config.json): {}",
-                        e
+                })?
+            }
+        };
+        let weights = match download_model_file(&repo, Self::NATIVE_WEIGHTS) {
+            Ok(path) => Weights::from_safetensors_file(&path, &device)?,
+            Err(first) => {
+                let pytorch =
+                    download_model_file(&repo, crate::backends::hf_loader::PYTORCH_WEIGHTS)
+                        .map_err(|second| {
+                            Error::Retrieval(format!(
+                        "{model_id}: no safetensors weights ({first}) and no pytorch_model.bin \
+                         ({second})"
                     ))
-                },
-            )?;
-
-        // Load tokenizer (only if tokenizer.json, not tokenizer_config.json)
-        let tokenizer = if tokenizer_path.ends_with("tokenizer.json") {
-            Tokenizer::from_file(&tokenizer_path)
-                .map_err(|e| Error::Retrieval(format!("tokenizer: {}", e)))?
-        } else {
-            return Err(Error::Retrieval(format!(
-                "GLiNER Candle requires tokenizer.json, but only found {}. \
-                 The model may not be in Candle-compatible format. \
-                 Consider using GLiNEROnnx instead.",
-                tokenizer_path
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-            )));
+                        })?;
+                let converted = crate::backends::hf_loader::converted_pytorch_weights(&pytorch);
+                if converted.is_file() {
+                    Weights::from_safetensors_file(&converted, &device)?
+                } else {
+                    Weights::from_pytorch_file(&pytorch, &device)?
+                }
+            }
         };
 
-        let config_bytes =
-            std::fs::read(&config_path).map_err(|e| Error::Retrieval(format!("config: {}", e)))?;
-
-        // Keep the native load mmap-backed: model weights can be large enough that copying them
-        // into a buffered builder would materially increase startup memory use.
-        // SAFETY: VarBuilder::from_mmaped_safetensors uses unsafe internally for memory mapping.
-        // The weights_path is validated to exist before this call, and the safetensors format
-        // is validated by the library. This is a safe FFI boundary.
-        let vb = unsafe {
-            VarBuilder::from_mmaped_safetensors(&[weights_path], DType::F32, &device)
-                .map_err(|e| Error::Retrieval(format!("safetensors: {}", e)))?
-        };
-
-        Self::from_var_builder(model_id, &config_bytes, tokenizer, device, vb)
+        let config =
+            std::fs::read(&config_path).map_err(|e| Error::Retrieval(format!("config: {e}")))?;
+        let tokenizer = std::fs::read(&tokenizer_path)
+            .map_err(|e| Error::Retrieval(format!("tokenizer: {e}")))?;
+        Self::from_weights(model_id, &config, None, &tokenizer, weights, device)
     }
 
-    /// Load GLiNER from immutable model assets already held in memory.
+    /// Load GLiNER from model assets already held in memory, on any target.
     ///
-    /// This is suitable for callers which own model delivery, such as an offline cache or a
-    /// browser bundle. `model_name` is retained as the model provenance returned by
-    /// [`Self::model_name`]. The weights must contain one complete safetensors file.
+    /// `config` is `gliner_config.json`, `tokenizer` is a `tokenizer.json` with the `<<ENT>>`
+    /// and `<<SEP>>` tokens, and `weights` is one complete safetensors file (F32, F16 or BF16).
+    /// The encoder configuration is taken from a nested `encoder_config` when present and is
+    /// otherwise derived from the DeBERTa-v3 defaults and the tensor shapes; use
+    /// [`Self::from_assets_with_encoder_config`] to supply it explicitly.
     ///
-    /// Native `from_pretrained` deliberately retains its mmap-backed weights path;
-    /// this constructor uses Candle's buffered safetensors loader because byte assets have no
-    /// stable filesystem path to map.
+    /// Each tensor is copied out of `weights` once and the buffer is dropped before the
+    /// model is assembled. Reduced-precision weights stay in their stored type and are cast
+    /// to F32 as each layer runs.
     pub fn from_assets(
         model_name: &str,
         config: &[u8],
+        tokenizer: &[u8],
+        weights: Vec<u8>,
+    ) -> Result<Self> {
+        Self::from_assets_with_encoder_config(model_name, config, None, tokenizer, weights)
+    }
+
+    /// [`Self::from_assets`] with an explicit Hugging Face encoder `config.json`
+    /// (for example `microsoft/deberta-v3-small`). Its fields override the defaults.
+    pub fn from_assets_with_encoder_config(
+        model_name: &str,
+        config: &[u8],
+        encoder_config: Option<&[u8]>,
         tokenizer: &[u8],
         weights: Vec<u8>,
     ) -> Result<Self> {
@@ -279,78 +259,141 @@ impl GLiNERCandle {
                 "GLiNER safetensors weights asset is empty".into(),
             ));
         }
-
+        let encoder_config = match encoder_config {
+            Some(bytes) => Some(
+                serde_json::from_slice::<serde_json::Value>(bytes)
+                    .map_err(|e| Error::Parse(format!("encoder config JSON: {e}")))?,
+            ),
+            None => None,
+        };
         let device = best_device()?;
-        let tokenizer = Tokenizer::from_bytes(tokenizer)
-            .map_err(|e| Error::Retrieval(format!("tokenizer: {}", e)))?;
-        let vb = VarBuilder::from_buffered_safetensors(weights, DType::F32, &device)
-            .map_err(|e| Error::Retrieval(format!("safetensors: {}", e)))?;
-
-        Self::from_var_builder(model_name, config, tokenizer, device, vb)
+        let weights_map = Weights::from_safetensors_bytes(&weights, &device)?;
+        drop(weights);
+        Self::from_weights(
+            model_name,
+            config,
+            encoder_config,
+            tokenizer,
+            weights_map,
+            device,
+        )
     }
 
-    /// Assemble the model after an asset source has created a Candle variable builder.
-    ///
-    /// Both file-backed and byte-backed construction use this path so config interpretation and
-    /// inference-layer layout stay identical.
-    fn from_var_builder(
+    fn from_weights(
         model_name: &str,
-        config_bytes: &[u8],
-        tokenizer: Tokenizer,
+        config: &[u8],
+        encoder_config: Option<serde_json::Value>,
+        tokenizer: &[u8],
+        weights: Weights,
         device: Device,
-        vb: VarBuilder,
     ) -> Result<Self> {
-        // Parse config - GLiNER config has encoder_config nested inside.
-        let config: serde_json::Value = serde_json::from_slice(config_bytes)
-            .map_err(|e| Error::Parse(format!("config JSON: {}", e)))?;
+        let mut tokenizer = Tokenizer::from_bytes(tokenizer)
+            .map_err(|e| Error::Retrieval(format!("tokenizer: {e}")))?;
+        let cfg = GlinerConfig::parse(config)?;
+        // Words are mapped to tokens explicitly; truncation or padding would break that map.
+        tokenizer
+            .with_truncation(None)
+            .map_err(|e| Error::Retrieval(format!("tokenizer: {e}")))?;
+        tokenizer.with_padding(None);
+        let ent_id = tokenizer.token_to_id(&cfg.ent_token).ok_or_else(|| {
+            Error::Retrieval(format!(
+                "tokenizer has no {} token; use the tokenizer exported with the GLiNER checkpoint",
+                cfg.ent_token
+            ))
+        })?;
+        if tokenizer.token_to_id(&cfg.sep_token).is_none() {
+            return Err(Error::Retrieval(format!(
+                "tokenizer has no {} token",
+                cfg.sep_token
+            )));
+        }
 
-        // GLiNER has encoder config nested inside encoder_config key.
-        let encoder_config_json = if config.get("encoder_config").is_some() {
-            config["encoder_config"].clone()
+        let root = weights.root();
+        let enc_vb = root.pp(ENCODER_PREFIX);
+        if !enc_vb.contains("encoder.layer.0.attention.self.query_proj.weight") {
+            let sample: Vec<&str> = weights.names().take(5).collect();
+            return Err(Error::Retrieval(format!(
+                "no DeBERTa encoder under {ENCODER_PREFIX} (found e.g. {sample:?}); \
+                 GLiNER Candle supports DeBERTa-based uni-encoder checkpoints"
+            )));
+        }
+        if let Some(name) = &cfg.model_name {
+            if cfg.encoder_config.is_none()
+                && encoder_config.is_none()
+                && !name.to_lowercase().contains("deberta")
+            {
+                log::warn!(
+                    "[GLiNER-Candle] model_name {name} is not DeBERTa; using DeBERTa-v3 defaults"
+                );
+            }
+        }
+        let mut enc_cfg = DebertaConfig::v3_from_weights(&enc_vb)?;
+        // The checkpoint's embedding table is authoritative (GLiNER resizes it for its
+        // added tokens), whatever the base model config says.
+        let (vocab_size, embedding_size) = (enc_cfg.vocab_size, enc_cfg.embedding_size);
+        for extra in [cfg.encoder_config.as_ref(), encoder_config.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            enc_cfg.apply_json(extra)?;
+        }
+        enc_cfg.vocab_size = vocab_size;
+        enc_cfg.embedding_size = embedding_size;
+        let encoder = Deberta::load(&enc_vb, enc_cfg)?;
+
+        let hidden = cfg.hidden_size;
+        let enc_hidden = encoder.hidden_size();
+        let projection = if root.contains("token_rep_layer.projection.weight") {
+            Some(Lin::load(
+                &root.pp("token_rep_layer.projection"),
+                enc_hidden,
+                hidden,
+            )?)
+        } else if enc_hidden != hidden {
+            return Err(Error::Retrieval(format!(
+                "encoder width {enc_hidden} differs from GLiNER hidden_size {hidden} and the \
+                 checkpoint has no token_rep_layer.projection"
+            )));
         } else {
-            // Fallback to top-level for non-GLiNER models.
-            config
+            None
         };
-        let hidden_size = encoder_config_json["hidden_size"].as_u64().unwrap_or(768) as usize;
-
-        // Build encoder from the GLiNER-specific path
-        // GLiNER stores BERT weights under token_rep_layer.bert_layer.model.*
-        let bert_vb = vb.pp("token_rep_layer").pp("bert_layer").pp("model");
-
-        // Build encoder config from the encoder_config section
-        let encoder_config_str = serde_json::to_string(&encoder_config_json)
-            .map_err(|e| Error::Parse(format!("encoder config JSON: {}", e)))?;
-        let encoder_config = CandleEncoder::parse_config(&encoder_config_str)?;
-        let encoder =
-            CandleEncoder::from_vb(encoder_config, bert_vb, tokenizer.clone(), device.clone())?;
-
-        // Build GLiNER-specific components
-        // GLiNER uses span_rep_layer.span_rep_layer.* and prompt_rep_layer.* paths
-        let span_rep = SpanRepLayer::new(
-            hidden_size,
-            MAX_SPAN_WIDTH,
-            vb.pp("span_rep_layer").pp("span_rep_layer"),
-        )?;
-        let label_encoder = LabelEncoder::new(hidden_size, vb.pp("prompt_rep_layer"))?;
-        let matcher = SpanLabelMatcher::new(1.0);
-
-        log::info!(
-            "[GLiNER-Candle] Loaded {} (hidden={}) on {:?}",
-            model_name,
-            hidden_size,
-            device
-        );
-
-        Ok(Self {
+        let rnn = if root.contains("rnn.lstm.weight_ih_l0") {
+            if hidden % 2 != 0 {
+                return Err(Error::Retrieval(format!(
+                    "odd hidden_size {hidden} cannot split across BiLSTM directions"
+                )));
+            }
+            Some(BiLstm::load(&root.pp("rnn.lstm"), hidden, hidden / 2)?)
+        } else {
+            None
+        };
+        let span = root.pp("span_rep_layer.span_rep_layer");
+        let model = Self {
             encoder,
+            projection,
+            rnn,
+            span_start: Mlp::load(&span.pp("project_start"), hidden, hidden)?,
+            span_end: Mlp::load(&span.pp("project_end"), hidden, hidden)?,
+            span_out: Mlp::load(&span.pp("out_project"), hidden * 2, hidden)?,
+            prompt_rep: Mlp::load(&root.pp("prompt_rep_layer"), hidden, hidden)?,
             tokenizer,
-            span_rep,
-            label_encoder,
-            matcher,
+            ent_token: cfg.ent_token,
+            sep_token: cfg.sep_token,
+            ent_id,
+            max_width: cfg.max_width,
+            max_len: cfg.max_len,
             model_name: model_name.to_string(),
-            hidden_size,
+            hidden_size: hidden,
             device,
-        })
+        };
+        log::info!(
+            "[GLiNER-Candle] Loaded {} (encoder {}, hidden {}) on {:?}",
+            model.model_name,
+            enc_hidden,
+            hidden,
+            model.device
+        );
+        Ok(model)
     }
 
     /// Load a pretrained model using the native Hugging Face cache.
@@ -361,294 +404,94 @@ impl GLiNERCandle {
 
     /// Extract entities with custom labels (zero-shot).
     ///
+    /// Spans with probability above `threshold` are kept greedily without overlap, as in
+    /// GLiNER's flat decoding. Entity offsets are character (Unicode scalar) offsets.
+    /// Text longer than the checkpoint's `max_len` words is processed in consecutive
+    /// windows of that many words; a mention crossing a window boundary is not found.
+    ///
     /// # Arguments
     /// * `text` - Input text
     /// * `labels` - Entity types to detect (e.g., ["person", "organization"])
     /// * `threshold` - Confidence threshold (0.0-1.0)
     pub fn extract(&self, text: &str, labels: &[&str], threshold: f32) -> Result<Vec<Entity>> {
-        if text.trim().is_empty() || labels.is_empty() {
+        if labels.is_empty() {
             return Ok(vec![]);
         }
-
-        // Tokenize text word-by-word (GLiNER pattern)
-        let words: Vec<&str> = text.split_whitespace().collect();
+        let words = split_words(text);
         if words.is_empty() {
             return Ok(vec![]);
         }
-
-        // Build prompt: [START] <<ENT>> label1 <<ENT>> label2 <<SEP>> word1 word2 ... [END]
-        let (text_embeddings, word_positions) = self.encode_text(text, &words)?;
-        let label_embeddings = self.encode_labels(labels)?;
-
-        // Generate span candidates
-        let span_indices = self.generate_spans(words.len())?;
-
-        // Compute span embeddings
-        let span_embs = self.span_rep.forward(&text_embeddings, &span_indices)?;
-
-        // Compute label embeddings
-        let label_embs = self.label_encoder.forward(&label_embeddings)?;
-
-        // Match spans to labels
-        let scores = self.matcher.forward(&span_embs, &label_embs)?;
-
-        // Debug: Log score statistics (only when debug logging is enabled)
-        if log::log_enabled!(log::Level::Debug) {
-            if let Ok(scores_vec) = scores.flatten_all()?.to_vec1::<f32>() {
-                if !scores_vec.is_empty() {
-                    let max_score = scores_vec.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
-                    let min_score = scores_vec.iter().cloned().fold(f32::INFINITY, f32::min);
-                    let mean_score: f32 = scores_vec.iter().sum::<f32>() / scores_vec.len() as f32;
-                    log::debug!(
-                        "[GLiNER-Candle] Score stats: min={:.4}, max={:.4}, mean={:.4}, threshold={:.4}, n={}",
-                        min_score, max_score, mean_score, threshold, scores_vec.len()
-                    );
-                }
-            }
-        }
-
-        // Decode to entities
-        let entities =
-            self.decode_entities(text, &words, &word_positions, &scores, labels, threshold)?;
-
-        Ok(entities)
-    }
-
-    fn encode_text(&self, text: &str, words: &[&str]) -> Result<(Tensor, Vec<(usize, usize)>)> {
-        // GLiNER span extraction operates over *word* indices. The encoder produces *token*
-        // embeddings (wordpieces), so we must aggregate token embeddings into per-word embeddings.
-        //
-        // This fixes a major correctness issue where span indices (word-based) were being applied
-        // to token embeddings (token-based), producing incorrect spans.
-
-        let (token_embeddings, seq_len, token_offsets) = self.encoder.encode_with_offsets(text)?;
-        if seq_len == 0 {
-            return Ok((
-                Tensor::zeros((1, 0, self.hidden_size), DType::F32, &self.device)
-                    .map_err(|e| Error::Parse(format!("empty text tensor: {}", e)))?,
-                vec![],
+        let converter = crate::offset::SpanConverter::new(text);
+        let mut entities = Vec::new();
+        for window in words.chunks(self.max_len) {
+            let window_words: Vec<&str> = window.iter().map(|r| &text[r.clone()]).collect();
+            let probs = self.span_probabilities(labels, &window_words)?;
+            let spans = greedy_flat(candidates(
+                &probs,
+                window_words.len(),
+                self.max_width,
+                labels.len(),
+                threshold,
             ));
-        }
-
-        // Build word byte positions in the ORIGINAL text (not a re-joined version).
-        // This preserves correct offsets even when the input contains multiple spaces/newlines.
-        let word_positions: Vec<(usize, usize)> = {
-            let mut positions = Vec::with_capacity(words.len());
-            let mut byte_pos = 0usize;
-            for (idx, word) in words.iter().enumerate() {
-                if let Some(rel_pos) = text[byte_pos..].find(word) {
-                    let start = byte_pos + rel_pos;
-                    let end = start + word.len();
-                    positions.push((start, end));
-                    byte_pos = end;
-                } else {
-                    return Err(Error::Parse(format!(
-                        "Word '{}' (index {}) not found in text starting at byte {}",
-                        word, idx, byte_pos
-                    )));
-                }
-            }
-            positions
-        };
-
-        // Aggregate token embeddings into per-word embeddings by offset overlap.
-        // token_embeddings: flattened [seq_len, hidden]
-        let mut word_embeddings = Vec::with_capacity(words.len().saturating_mul(self.hidden_size));
-
-        // Token offsets are in bytes (tokenizers crate). Special tokens often have (0, 0).
-        let mut tok = 0usize;
-        for &(w_start, w_end) in &word_positions {
-            // Advance to first token that could overlap this word.
-            while tok < seq_len && token_offsets[tok].1 <= w_start {
-                tok += 1;
-            }
-
-            let mut acc = vec![0.0f32; self.hidden_size];
-            let mut count = 0usize;
-
-            let mut t = tok;
-            while t < seq_len && token_offsets[t].0 < w_end {
-                let (t_start, t_end) = token_offsets[t];
-                // Skip special tokens / empty offsets.
-                if t_end > t_start && t_start >= w_start && t_end <= w_end {
-                    let base = t * self.hidden_size;
-                    for h in 0..self.hidden_size {
-                        acc[h] += token_embeddings[base + h];
-                    }
-                    count += 1;
-                }
-                t += 1;
-            }
-
-            // Keep tok monotonic for the next word to avoid quadratic behavior.
-            tok = t;
-
-            if count == 0 {
-                // If we couldn't align any token to this word (can happen with truncation),
-                // emit a zero vector rather than failing hard.
-                log::debug!(
-                    "[GLiNER-Candle] No tokens aligned to word span {}..{}, emitting zeros",
-                    w_start,
-                    w_end
-                );
-                word_embeddings.extend(std::iter::repeat_n(0.0f32, self.hidden_size));
-            } else {
-                let denom = count as f32;
-                for val in acc.iter_mut().take(self.hidden_size) {
-                    *val /= denom;
-                }
-                word_embeddings.extend(acc);
+            for s in spans {
+                let start = window[s.start_word].start;
+                let end = window[s.end_word].end;
+                entities.push(Entity::new(
+                    &text[start..end],
+                    Self::map_label(labels[s.class_idx]),
+                    converter.byte_to_char(start),
+                    converter.byte_to_char_ceil(end),
+                    f64::from(s.score),
+                ));
             }
         }
-
-        // Reshape to [1, num_words, hidden]
-        let tensor = Tensor::from_vec(
-            word_embeddings,
-            (1, words.len(), self.hidden_size),
-            &self.device,
-        )
-        .map_err(|e| Error::Parse(format!("word text tensor: {}", e)))?;
-
-        Ok((tensor, word_positions))
-    }
-
-    fn encode_labels(&self, labels: &[&str]) -> Result<Tensor> {
-        // Encode each label
-        // Performance: Pre-allocate all_embeddings with estimated capacity
-        // Each label produces hidden_size embeddings
-        let mut all_embeddings = Vec::with_capacity(labels.len().saturating_mul(self.hidden_size));
-
-        for label in labels {
-            let (embeddings, seq_len) = self.encoder.encode(label)?;
-            // Average pool to get single embedding - handle empty sequences
-            let avg: Vec<f32> = if seq_len == 0 {
-                // Return zero vector for empty sequences
-                vec![0.0f32; self.hidden_size]
-            } else {
-                (0..self.hidden_size)
-                    .map(|i| {
-                        embeddings
-                            .iter()
-                            .skip(i)
-                            .step_by(self.hidden_size)
-                            .take(seq_len)
-                            .sum::<f32>()
-                            / seq_len as f32
-                    })
-                    .collect()
-            };
-            all_embeddings.extend(avg);
-        }
-
-        Tensor::from_vec(
-            all_embeddings,
-            (labels.len(), self.hidden_size),
-            &self.device,
-        )
-        .map_err(|e| Error::Parse(format!("label tensor: {}", e)))
-    }
-
-    fn generate_spans(&self, num_words: usize) -> Result<Tensor> {
-        // Performance: Pre-allocate spans vec with estimated capacity
-        // num_words * MAX_SPAN_WIDTH * 2 (for start/end pairs)
-        let estimated_capacity = num_words.saturating_mul(MAX_SPAN_WIDTH).saturating_mul(2);
-        let mut spans = Vec::with_capacity(estimated_capacity.min(1000));
-
-        for start in 0..num_words {
-            for width in 0..MAX_SPAN_WIDTH.min(num_words - start) {
-                let end = start + width;
-                spans.push(start as i64);
-                spans.push(end as i64);
-            }
-        }
-
-        let num_spans = spans.len() / 2;
-        Tensor::from_vec(spans, (1, num_spans, 2), &self.device)
-            .map_err(|e| Error::Parse(format!("span tensor: {}", e)))
-    }
-
-    fn decode_entities(
-        &self,
-        text: &str,
-        words: &[&str],
-        word_positions: &[(usize, usize)],
-        scores: &Tensor,
-        labels: &[&str],
-        threshold: f32,
-    ) -> Result<Vec<Entity>> {
-        // scores: [1, num_spans, num_labels]
-        let scores_vec = scores
-            .flatten_all()
-            .map_err(|e| Error::Parse(format!("flatten scores: {}", e)))?
-            .to_vec1::<f32>()
-            .map_err(|e| Error::Parse(format!("scores to vec: {}", e)))?;
-
-        let num_labels = labels.len();
-        let num_spans = scores_vec.len() / num_labels;
-
-        // Performance: Pre-allocate entities vec with estimated capacity
-        let mut entities = Vec::with_capacity(num_spans.min(32));
-        let mut span_idx = 0;
-        // Word positions are byte offsets; `Entity` requires character offsets.
-        let span_converter = crate::offset::SpanConverter::new(text);
-
-        for start in 0..words.len() {
-            for width in 0..MAX_SPAN_WIDTH.min(words.len() - start) {
-                if span_idx >= num_spans {
-                    break;
-                }
-
-                // Note: generate_spans uses end = start + width (inclusive end word index).
-                // For word_positions indexing, we need the last word index (inclusive).
-                // Since word_positions[i] corresponds to word i, we use end_inclusive directly.
-                // Loop bounds ensure: width < words.len() - start, so end_inclusive < words.len().
-                let end_inclusive = start + width; // Last word index (inclusive), matches generate_spans
-
-                // Find best label for this span
-                let base = span_idx * num_labels;
-                let mut best_label = 0;
-                let mut best_score = 0.0f32;
-
-                for (label_idx, _) in labels.iter().enumerate() {
-                    let score = scores_vec.get(base + label_idx).copied().unwrap_or(0.0);
-                    if score > best_score {
-                        best_score = score;
-                        best_label = label_idx;
-                    }
-                }
-
-                if best_score >= threshold {
-                    // Validate bounds: end_inclusive must be < word_positions.len()
-                    // (Loop bounds ensure this, but defensive check for safety)
-                    if start < word_positions.len() && end_inclusive < word_positions.len() {
-                        if let (Some(&(start_pos, _)), Some(&(_, end_pos))) =
-                            (word_positions.get(start), word_positions.get(end_inclusive))
-                        {
-                            if let Some(entity_text) = text.get(start_pos..end_pos) {
-                                let label = labels[best_label];
-                                let entity_type = Self::map_label(label);
-                                entities.push(Entity::new(
-                                    entity_text,
-                                    entity_type,
-                                    span_converter.byte_to_char(start_pos),
-                                    span_converter.byte_to_char_ceil(end_pos),
-                                    best_score as f64,
-                                ));
-                            }
-                        }
-                    }
-                }
-
-                span_idx += 1;
-            }
-        }
-
-        // Remove overlapping spans, keeping highest confidence
-        crate::backends::chunking::deduplicate_overlapping(
-            &mut entities,
-            crate::backends::chunking::OverlapStrategy::KeepHighestConfidence,
-        );
         Ok(entities)
+    }
+
+    /// Span probabilities laid out `[num_words, max_width, num_labels]`.
+    pub(crate) fn span_probabilities(&self, labels: &[&str], words: &[&str]) -> Result<Vec<f32>> {
+        let prompt = build_prompt(
+            &self.tokenizer,
+            &self.ent_token,
+            &self.sep_token,
+            self.ent_id,
+            labels,
+            words,
+        )?;
+        let dev = &self.device;
+        let mut h = self.encoder.forward(&prompt.ids, dev)?; // [n, enc_hidden]
+        if let Some(p) = &self.projection {
+            h = p.forward(&h)?; // [n, hidden]
+        }
+        let n = prompt.ids.len();
+        // Words without a token read an appended zero row, as GLiNER's zero-initialised
+        // word embeddings do.
+        let zero_row = Tensor::zeros((1, self.hidden_size), DType::F32, dev)?;
+        let h = Tensor::cat(&[&h, &zero_row], 0)?;
+        let word_idx: Vec<u32> = prompt
+            .word_positions
+            .iter()
+            .map(|p| p.unwrap_or(n as u32))
+            .collect();
+        let mut word_emb = h.index_select(&Tensor::new(word_idx.as_slice(), dev)?, 0)?;
+        let label_emb = h.index_select(&Tensor::new(prompt.label_positions.as_slice(), dev)?, 0)?;
+        if let Some(rnn) = &self.rnn {
+            word_emb = rnn.forward(&word_emb)?;
+        }
+
+        let start = self.span_start.forward(&word_emb)?;
+        let end = self.span_end.forward(&word_emb)?;
+        let (si, ei) = span_grid(words.len(), self.max_width);
+        let start = start.index_select(&Tensor::new(si.as_slice(), dev)?, 0)?;
+        let end = end.index_select(&Tensor::new(ei.as_slice(), dev)?, 0)?;
+        let spans = self
+            .span_out
+            .forward(&Tensor::cat(&[start, end], D::Minus1)?.relu()?)?; // [L*K, hidden]
+        let prompts = self.prompt_rep.forward(&label_emb)?; // [C, hidden]
+        let logits = spans.matmul(&prompts.t()?)?;
+        Ok(candle_nn::ops::sigmoid(&logits)?
+            .flatten_all()?
+            .to_vec1::<f32>()?)
     }
 
     pub(super) fn map_label(label: &str) -> EntityType {
@@ -678,7 +521,3 @@ impl GLiNERCandle {
         &self.model_name
     }
 }
-
-// =============================================================================
-// Model Trait Implementation
-// =============================================================================

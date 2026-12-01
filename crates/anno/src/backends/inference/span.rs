@@ -45,7 +45,7 @@ pub(crate) fn gliner_span_inputs(
 
 /// Match GLiNER's WhitespaceTokenSplitter so that the trained span grid sees
 /// punctuation as separate words and retains internal hyphens.
-#[cfg(feature = "onnx-local")]
+#[cfg(any(feature = "onnx-local", feature = "candle"))]
 pub(crate) fn gliner_word_ranges(text: &str) -> impl Iterator<Item = std::ops::Range<usize>> + '_ {
     static WORDS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r"[\p{L}\p{N}_]+(?:[-_][\p{L}\p{N}_]+)*|\S").expect("constant word regex")
