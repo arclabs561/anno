@@ -93,9 +93,9 @@ mod deberta;
 #[cfg(feature = "candle")]
 mod inference;
 #[cfg(feature = "candle")]
-mod layers;
+pub(crate) mod layers;
 #[cfg(feature = "candle")]
-mod prompt;
+pub(crate) mod prompt;
 
 #[cfg(feature = "candle")]
 pub use inference::GLiNERCandle;

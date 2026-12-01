@@ -39,7 +39,7 @@ impl GlinerConfig {
         if v.get("labels_encoder").is_some_and(|x| !x.is_null()) {
             return Err(Error::Retrieval(
                 "GLiNER Candle implements the uni-encoder model; this checkpoint has a separate \
-                 labels encoder (bi-encoder)"
+                 labels encoder (bi-encoder; use GLiNERBiCandle)"
                     .into(),
             ));
         }
@@ -494,7 +494,7 @@ impl GLiNERCandle {
             .to_vec1::<f32>()?)
     }
 
-    pub(super) fn map_label(label: &str) -> EntityType {
+    pub(crate) fn map_label(label: &str) -> EntityType {
         match label.to_lowercase().as_str() {
             "person" | "per" => EntityType::Person,
             "organization" | "org" | "company" => EntityType::Organization,

@@ -167,6 +167,15 @@ impl Lin {
         })
     }
 
+    /// A linear layer whose bias is loaded when the checkpoint has one.
+    pub(crate) fn load_opt_bias(vb: &WeightsView<'_>, input: usize, output: usize) -> Result<Self> {
+        if vb.contains("bias") {
+            Self::load(vb, input, output)
+        } else {
+            Self::load_no_bias(vb, input, output)
+        }
+    }
+
     pub(crate) fn load_no_bias(vb: &WeightsView<'_>, input: usize, output: usize) -> Result<Self> {
         Ok(Self {
             weight: vb.get("weight", &[output, input])?,
@@ -220,6 +229,17 @@ impl Norm {
         Ok(Self(candle_nn::LayerNorm::new(
             vb.get_f32("weight", &[dim])?,
             vb.get_f32("bias", &[dim])?,
+            eps,
+        )))
+    }
+
+    /// Layer normalisation with a scale and no bias, loaded with a bias when present.
+    pub(crate) fn load_opt_bias(vb: &WeightsView<'_>, dim: usize, eps: f64) -> Result<Self> {
+        if vb.contains("bias") {
+            return Self::load(vb, dim, eps);
+        }
+        Ok(Self(candle_nn::LayerNorm::new_no_bias(
+            vb.get_f32("weight", &[dim])?,
             eps,
         )))
     }
