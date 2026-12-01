@@ -8,6 +8,13 @@
 - Rust’s `anno::auto()`, `extract`, and `extract_batch`, plus the checkout Python bindings’ `Extractor()` and `extract()`, report a setup error when a learned model cannot load. The standard wheel built from this checkout includes CPU Candle and loads `dslim/bert-base-NER` for ordinary English NER. The previously published `anno-py==0.1.0` wheel retains its offline behavior. Python callers can explicitly select the weight-free extractor with `Extractor(backend="offline")` in the checkout build. [Python builds and selectors](crates/anno-py/README.md)
 - The opt-in GLiNER Bi backend and exporter default to Large v2. Prepared older exports remain usable. The model catalog includes all four v2 sizes and the MasqueNER French checkpoint. The ONNX-enabled Python bindings accept prepared Bi exports with `backend="gliner-poly"`. [Export guide](docs/BACKENDS.md#gliner-bi-checkpoints) · [Paired FP32 and INT8 measurements](docs/eval/ner-defaults-panel.md#split-encoder-gliner-bi-on-crossner)
 
+### GLiNER Candle
+
+- `GLiNERCandle` now runs the GLiNER uni-encoder span model (`span_mode: markerV0`) with a DeBERTa-v3 encoder, natively and on `wasm32-unknown-unknown`. Previously it encoded each label separately and capped scores near 0.73. On `urchade/gliner_small-v2.1` its entities and scores match the ONNX export on the checked passage. Only DeBERTa uni-encoder checkpoints load; others report an error at load time. [Status and measurements](docs/BACKENDS.md#neural-candle-feature-candle)
+- `GLiNERCandle::from_assets` accepts F32, F16 or BF16 safetensors and derives the encoder configuration from the tensors. `from_assets_with_encoder_config` takes an explicit encoder `config.json`. `from_pretrained` reads `pytorch_model.bin` without Python and takes `tokenizer.json` from `onnx-community/<name>` when the repository has none.
+- The public `gliner_candle` layer types `SpanRepLayer`, `LabelEncoder`, `SpanLabelMatcher` and `l2_normalize` are removed. Spans are kept when their score is strictly above the threshold, as in GLiNER.
+- `CandleEncoder` errors now list every tensor prefix tried. Configs with `model_type` DeBERTa or RoBERTa are treated as post-norm.
+
 ### Classical NER migration
 
 - `--model crf` now fetches the pinned English WikiANN checkpoint on first use and reuses the verified cache offline. To choose another fitted JSON, set `ANNO_CRF_MODEL_PATH`. An empty offline cache produces an error with the pinned download command.

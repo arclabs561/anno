@@ -829,11 +829,11 @@ pub mod models {
     pub const GLINER2_FASTINO_ONNX: &str = "jugaadsrl/gliner2-multi-v1-onnx";
     /// BERT Candle model (HuggingFace).
     pub const CANDLE: &str = "dslim/bert-base-NER";
-    /// GLiNER Candle model (HuggingFace, BERT-based).
+    /// GLiNER Candle model (HuggingFace, DeBERTa-v3-small uni-encoder).
     ///
-    /// Uses the same underlying weights as [`GLINER`] for quality parity.
-    /// First load may require Python (torch + safetensors) for format conversion
-    /// if HuggingFace hasn't auto-generated safetensors for this repo.
+    /// The same checkpoint as [`GLINER`]. The repository ships only
+    /// `pytorch_model.bin`, which the Candle loader reads directly; its tokenizer
+    /// comes from the [`GLINER`] repository.
     pub const GLINER_CANDLE: &str = "urchade/gliner_small-v2.1";
     /// NuNER ONNX model (HuggingFace). Community ONNX export of [`NUNER_ZERO`].
     pub const NUNER: &str = "deepanwa/NuNerZero_onnx";

@@ -418,27 +418,63 @@ decoder is consistent with that value.
 
 | Backend | Architecture | Zero-shot | Status | Default model |
 |---------|--------------|-----------|--------|---------------|
-| `gliner_candle` | GLiNER via Candle (pure Rust) | Yes | experimental | `urchade/gliner_small-v2.1` is configured, but checkpoint compatibility is not validated |
+| `gliner_candle` | GLiNER uni-encoder span model via Candle (pure Rust) | Yes | experimental | `urchade/gliner_small-v2.1` |
 | `candle_ner` | BERT NER via Candle | No | beta | `dslim/bert-base-NER` |
 
-`GLiNERCandle::from_assets` accepts configuration, tokenizer JSON, and
-safetensors bytes without downloading files or spawning Python. Native
-`from_pretrained` retains its memory-mapped weight loading. The GLiNER loader
-requires its existing BERT tensor layout; byte-backed construction does not
-add DeBERTa or ModernBERT support.
+`GLiNERCandle` implements the `gliner` 0.2.x uni-encoder span model
+(`span_mode: markerV0`): labels and words share one
+`<<ENT>> label … <<SEP>> words` prompt through a DeBERTa-v3 encoder,
+followed by the projection, BiLSTM, span layer and label dot-product
+scoring of the Python model. Words are split with GLiNER's regex, and
+entities carry character offsets. On `urchade/gliner_small-v2.1` and a
+209-character passage, it returns the same five entities as the FP32
+`onnx-community/gliner_small-v2.1` graph in ONNX Runtime. Natively, scores
+agree to within 1e-4 with F32 weights and 4e-4 with F16 weights; in
+Chromium through `wasm32-unknown-unknown` they agree to the three decimals
+checked. The parity
+test is `crates/anno/tests/integration/gliner_candle_parity.rs`; it runs
+when the checkpoint is cached or `GLINER_CANDLE_MODEL_DIR` is set. Other
+GLiNER v2.x DeBERTa checkpoints use the same layout but have not been
+checked. Bi-encoder, token-level and ModernBERT GLiNER checkpoints are
+rejected at load time.
 
-The experimental Candle target build excludes native network and
-filesystem model constructors:
+`GLiNERCandle::from_assets` accepts `gliner_config.json`, tokenizer JSON
+and safetensors bytes without downloading files or spawning Python. The
+encoder configuration comes from a nested `encoder_config` or from the
+DeBERTa-v3 defaults and the tensor shapes;
+`from_assets_with_encoder_config` takes an explicit Hugging Face
+`config.json`. F16 and BF16 weights stay in that type in memory and are
+cast to F32 per layer, so an F16 file needs about half the memory of an
+F32 one at a small speed cost. Native `from_pretrained` memory-maps
+`model.safetensors`, or reads `pytorch_model.bin` with Candle's pickle
+reader, and takes `tokenizer.json` from `onnx-community/<name>` when the
+checkpoint repository has none. The DeBERTa encoder processes one
+unpadded sequence and builds no attention mask, so it does not reach the
+Candle CPU masking path described for GLiNER2 below. Input longer than
+the checkpoint's `max_len` (384 words) is processed in consecutive
+windows; a mention crossing a window boundary is not found.
+
+Measured on one passage (209 characters, 4 labels) with
+`urchade/gliner_small-v2.1`, on a 4-core x86-64 Linux container:
+
+| Runtime | Weights | Load | Per passage | Memory |
+|---------|---------|------|-------------|--------|
+| Native release, CPU | F32 safetensors | 0.9 s | 150–190 ms | -- |
+| Native release, CPU | F16 safetensors | 0.6 s | 230–330 ms | -- |
+| Chromium, wasm32 + simd128 | F16 safetensors | 0.6–0.7 s | 0.8–1.1 s | 593 MB wasm memory, 1.0–1.3 GB renderer RSS |
+| Chromium, wasm32 + simd128 | F32 safetensors | 1.1 s | 0.65–0.9 s | 1.18 GB wasm memory, 2.7 GB renderer RSS |
+
+The Candle target build excludes native network and filesystem model
+constructors:
 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo build -p anno --target wasm32-unknown-unknown --no-default-features --features candle
 ```
 
-Use Cargo and rustc from the toolchain where the target is installed. This is
-library build support, not a JavaScript binding or a verified browser demo.
-A compatible trained checkpoint and browser inference test are still required.
-The public browser feature remains deferred until those gates pass.
+Use Cargo and rustc from the toolchain where the target is installed. Anno
+ships no JavaScript binding; the browser numbers above come from a small
+`wasm-bindgen` wrapper around `GLiNERCandle::from_assets` and `extract`.
 
 ### ONNX execution providers
 
