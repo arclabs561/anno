@@ -9,6 +9,26 @@ use super::*;
 pub mod candle_impl {
     use super::*;
 
+    /// Try `load` at each tensor prefix in turn. On failure, report every prefix with
+    /// its own error rather than only the last one.
+    fn first_loadable<T, E: std::fmt::Display>(
+        what: &str,
+        prefixes: &[String],
+        mut load: impl FnMut(&str) -> std::result::Result<T, E>,
+    ) -> Result<T> {
+        let mut tried = Vec::with_capacity(prefixes.len());
+        for prefix in prefixes {
+            match load(prefix) {
+                Ok(v) => return Ok(v),
+                Err(e) => tried.push(format!("{prefix}: {e}")),
+            }
+        }
+        Err(Error::Retrieval(format!(
+            "{what}: no prefix loaded ({})",
+            tried.join("; ")
+        )))
+    }
+
     /// Get the best available device.
     pub fn best_device() -> Result<Device> {
         #[cfg(all(target_os = "macos", feature = "metal"))]
@@ -639,46 +659,18 @@ pub mod candle_impl {
 
             // Try different embedding paths (models may use different naming)
             // BERT models use "embeddings.word_embeddings.weight" in safetensors
-            let embeddings = embedding(
-                config.vocab_size,
-                config.hidden_size,
-                vb.pp("embeddings.word_embeddings"),
-            )
-            .or_else(|_| {
-                embedding(
-                    config.vocab_size,
-                    config.hidden_size,
-                    vb.pp("bert.embeddings.word_embeddings"),
-                )
-            })
-            .or_else(|_| {
-                embedding(
-                    config.vocab_size,
-                    config.hidden_size,
-                    vb.pp("word_embeddings"),
-                )
-            })
-            .or_else(|_| {
-                // Try with .weight suffix (some safetensors formats)
-                embedding(
-                    config.vocab_size,
-                    config.hidden_size,
-                    vb.pp("embeddings.word_embeddings.weight"),
-                )
-            })
-            .or_else(|_| {
-                embedding(
-                    config.vocab_size,
-                    config.hidden_size,
-                    vb.pp("bert.embeddings.word_embeddings.weight"),
-                )
-            })
-            .map_err(|e| {
-                Error::Retrieval(format!(
-                    "Embeddings: tried multiple paths - all failed. Error: {}",
-                    e
-                ))
-            })?;
+            let embeddings = first_loadable(
+                "word embeddings",
+                &[
+                    "embeddings.word_embeddings",
+                    "bert.embeddings.word_embeddings",
+                    "word_embeddings",
+                    "embeddings.word_embeddings.weight",
+                    "bert.embeddings.word_embeddings.weight",
+                ]
+                .map(String::from),
+                |p| embedding(config.vocab_size, config.hidden_size, vb.pp(p)),
+            )?;
 
             // Position embeddings (for non-RoPE models like BERT)
             let position_embeddings = if !config.use_rope {
@@ -732,19 +724,15 @@ pub mod candle_impl {
             let mut layers = Vec::new();
             for i in 0..config.num_hidden_layers {
                 // Try different layer paths
-                let layer =
-                    TransformerLayer::new(&config, vb.pp(format!("encoder.layer.{}", i)), &device)
-                        .or_else(|_| {
-                            TransformerLayer::new(&config, vb.pp(format!("layer.{}", i)), &device)
-                        })
-                        .or_else(|_| {
-                            TransformerLayer::new(
-                                &config,
-                                vb.pp(format!("bert.encoder.layer.{}", i)),
-                                &device,
-                            )
-                        })
-                        .map_err(|e| Error::Retrieval(format!("Layer {}: {}", i, e)))?;
+                let layer = first_loadable(
+                    &format!("layer {i}"),
+                    &[
+                        format!("encoder.layer.{i}"),
+                        format!("layer.{i}"),
+                        format!("bert.encoder.layer.{i}"),
+                    ],
+                    |p| TransformerLayer::new(&config, vb.pp(p), &device),
+                )?;
                 layers.push(layer);
             }
 
@@ -810,24 +798,11 @@ pub mod candle_impl {
             );
 
             // Word embeddings - try multiple paths
-            let embeddings = embedding(
-                config.vocab_size,
-                config.hidden_size,
-                vb.pp("embeddings.word_embeddings"),
-            )
-            .or_else(|_| {
-                embedding(
-                    config.vocab_size,
-                    config.hidden_size,
-                    vb.pp("word_embeddings"),
-                )
-            })
-            .map_err(|e| {
-                Error::Retrieval(format!(
-                    "Embeddings: tried multiple paths - all failed. Error: {}",
-                    e
-                ))
-            })?;
+            let embeddings = first_loadable(
+                "word embeddings",
+                &["embeddings.word_embeddings", "word_embeddings"].map(String::from),
+                |p| embedding(config.vocab_size, config.hidden_size, vb.pp(p)),
+            )?;
 
             // Position embeddings (for non-RoPE models like BERT)
             let position_embeddings = if !config.use_rope {
@@ -875,12 +850,11 @@ pub mod candle_impl {
             // Transformer layers
             let mut layers = Vec::new();
             for i in 0..config.num_hidden_layers {
-                let layer =
-                    TransformerLayer::new(&config, vb.pp(format!("encoder.layer.{}", i)), &device)
-                        .or_else(|_| {
-                            TransformerLayer::new(&config, vb.pp(format!("layer.{}", i)), &device)
-                        })
-                        .map_err(|e| Error::Retrieval(format!("Layer {}: {}", i, e)))?;
+                let layer = first_loadable(
+                    &format!("layer {i}"),
+                    &[format!("encoder.layer.{i}"), format!("layer.{i}")],
+                    |p| TransformerLayer::new(&config, vb.pp(p), &device),
+                )?;
                 layers.push(layer);
             }
 
