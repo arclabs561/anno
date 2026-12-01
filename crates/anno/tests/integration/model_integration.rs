@@ -440,19 +440,27 @@ fn stacked_ner_deterministic() {
 // =============================================================================
 
 /// Same input through `GLiNEROnnx` and `GLiNERCandle` must agree on at least
-/// one entity span. Loose criterion (at-least-one-common-span) avoids false
-/// fails on float-precision drift between runtimes while still catching gross
-/// divergence (model load, tokenizer, label resolution).
+/// one entity span. Loose criterion (at-least-one-common-span): the ONNX backend
+/// splits uni-encoder input on whitespace, so trailing punctuation can differ.
+/// Exact score parity for Candle is checked in `gliner_candle_parity`.
 ///
-/// Run: `cargo test --features "onnx candle analysis" --test integration --
-///       --ignored gliner_onnx_candle_parity_basic`
+/// Skips unless both checkpoints are in the local Hub cache.
+///
+/// Run: `cargo test -p anno --features "onnx candle analysis" --test integration
+///       gliner_onnx_candle_parity_basic`
 #[test]
-#[ignore]
 #[cfg(all(feature = "onnx", feature = "candle"))]
 fn gliner_onnx_candle_parity_basic() {
     use anno::backends::gliner_candle::GLiNERCandle;
     use anno::GLiNEROnnx;
     use std::collections::HashSet;
+
+    if !(GLiNEROnnx::cached_assets_available(anno::DEFAULT_GLINER_MODEL)
+        && GLiNERCandle::cached_assets_available(anno::DEFAULT_GLINER_CANDLE_MODEL))
+    {
+        eprintln!("SKIP: GLiNER ONNX and Candle checkpoints are not both cached");
+        return;
+    }
 
     let text = "Marie Curie discovered radium in Paris.";
     let types = ["person", "place", "substance"];

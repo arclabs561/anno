@@ -19,6 +19,9 @@ mod rag_coref_e2e;
 #[cfg(feature = "analysis")]
 mod rag_e2e;
 
+#[cfg(feature = "candle")]
+mod gliner_candle_parity;
+
 #[cfg(feature = "onnx")]
 mod model_backends;
 
