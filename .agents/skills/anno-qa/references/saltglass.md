@@ -1,6 +1,6 @@
 # Live port replay
 
-Open https://arclabs561.github.io/anno/ in a fresh browser context. For local changes, serve site/saltglass over HTTP with its LFS assets materialized. Confirm which deployment you visited. Record the viewport, input, fitted reader, observed output and decoded and transferred WASM sizes.
+Open https://arclabs561.github.io/saltglass/ in a fresh browser context. The source lives in the `saltglass/` directory of [arclabs561/arclabs561.github.io](https://github.com/arclabs561/arclabs561.github.io). For local changes, serve that repository root over HTTP and open `/saltglass/`. Confirm which deployment you visited. Record the viewport, input, fitted reader, observed output and decoded and transferred WASM sizes.
 
 - Dock, open the Outfitter and inspect both the initial and settled catalog at desktop and phone widths. Select a module, preview its output, fit it, and dismiss with Escape. Check focus restoration. Capture actual screenshots.
 - Leave port before accepting a dispatch. Check that the helm, west berth target, and speed gauge work without cargo. Thrust within the landing circle to exceed docking speed, then brake and redock.
