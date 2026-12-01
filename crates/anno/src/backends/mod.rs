@@ -374,6 +374,9 @@ pub mod encoder_candle;
 #[cfg(feature = "candle")]
 pub mod gliner_candle;
 
+#[cfg(feature = "candle")]
+pub mod gliner_bi_candle;
+
 // GLiNER multi-task extraction (ONNX or Candle)
 #[cfg(any(
     feature = "onnx-local",
@@ -433,6 +436,9 @@ pub use encoder_candle::{EncoderArchitecture, EncoderConfig};
 
 #[cfg(feature = "candle")]
 pub use gliner_candle::GLiNERCandle;
+
+#[cfg(feature = "candle")]
+pub use gliner_bi_candle::GLiNERBiCandle;
 
 // GLiNER multi-task model
 #[cfg(any(

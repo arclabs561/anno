@@ -198,6 +198,9 @@ mod sealed {
     #[cfg(feature = "candle")]
     impl Sealed for super::backends::gliner_candle::GLiNERCandle {}
 
+    #[cfg(feature = "candle")]
+    impl Sealed for super::backends::gliner_bi_candle::GLiNERBiCandle {}
+
     #[cfg(all(feature = "candle", not(target_arch = "wasm32")))]
     impl Sealed for super::backends::gliner_multitask::GLiNERMultitaskCandle {}
 
@@ -835,6 +838,10 @@ pub mod models {
     /// `pytorch_model.bin`, which the Candle loader reads directly; its tokenizer
     /// comes from the [`GLINER`] repository.
     pub const GLINER_CANDLE: &str = "urchade/gliner_small-v2.1";
+    /// GLiNER Bi Edge v2 (ModernBERT text encoder, MiniLM-L6 label encoder).
+    pub const GLINER_BI_EDGE: &str = "knowledgator/gliner-bi-edge-v2.0";
+    /// GLiNER Bi Candle model: [`GLINER_BI_EDGE`], read from its `pytorch_model.bin`.
+    pub const GLINER_BI_CANDLE: &str = GLINER_BI_EDGE;
     /// NuNER ONNX model (HuggingFace). Community ONNX export of [`NUNER_ZERO`].
     pub const NUNER: &str = "deepanwa/NuNerZero_onnx";
     /// NuNER Zero source repo (HuggingFace). Original PyTorch weights from
