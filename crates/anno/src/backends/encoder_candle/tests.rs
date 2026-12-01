@@ -32,7 +32,7 @@ fn test_deberta_v3_base_config() {
     assert_eq!(config.max_position_embeddings, 512);
     assert!(!config.use_rope);
     assert!(!config.use_geglu);
-    assert!(config.use_pre_norm);
+    assert!(!config.use_pre_norm);
     assert!((config.layer_norm_eps - 1e-7).abs() < 1e-15);
 }
 
@@ -47,7 +47,7 @@ fn test_deberta_v3_large_config() {
     assert_eq!(config.max_position_embeddings, 512);
     assert!(!config.use_rope);
     assert!(!config.use_geglu);
-    assert!(config.use_pre_norm);
+    assert!(!config.use_pre_norm);
     // Shared vocab and eps with base
     assert_eq!(
         config.vocab_size,

@@ -433,7 +433,7 @@ pub mod candle_impl {
 
         /// Forward pass through transformer layer.
         ///
-        /// Pre-norm (ModernBERT, GPT-2, DeBERTa): LN -> Attention -> Residual
+        /// Pre-norm (ModernBERT, GPT-2): LN -> Attention -> Residual
         /// Post-norm (classic BERT): Attention -> Residual -> LN
         pub fn forward(&self, x: &Tensor, start_pos: usize) -> Result<Tensor> {
             if self.use_pre_norm {
@@ -902,12 +902,9 @@ pub mod candle_impl {
             let model_type = v["model_type"].as_str().unwrap_or("bert");
             let is_modern = model_type.contains("modern") || v.get("rope_theta").is_some();
 
-            // Classic BERT uses post-norm (Attention -> Residual -> LN)
-            // ModernBERT, DeBERTa, GPT-2 use pre-norm (LN -> Attention -> Residual)
-            let use_pre_norm = is_modern
-                || model_type.contains("deberta")
-                || model_type.contains("gpt")
-                || model_type.contains("roberta"); // RoBERTa also uses pre-norm
+            // BERT, RoBERTa and DeBERTa are post-norm (Attention -> Residual -> LN).
+            // ModernBERT and GPT-2 are pre-norm (LN -> Attention -> Residual).
+            let use_pre_norm = is_modern || model_type.contains("gpt");
 
             Ok(EncoderConfig {
                 vocab_size: v["vocab_size"].as_u64().unwrap_or(30522) as usize,

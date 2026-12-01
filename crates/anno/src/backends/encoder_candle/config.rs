@@ -155,7 +155,7 @@ impl EncoderConfig {
             use_rope: false,
             use_geglu: false,
             rope_theta: 10000.0,
-            use_pre_norm: true, // DeBERTa uses pre-norm
+            use_pre_norm: false, // DeBERTa is post-norm (Attention -> Residual -> LN)
         }
     }
 
@@ -173,7 +173,7 @@ impl EncoderConfig {
             use_rope: false,
             use_geglu: false,
             rope_theta: 10000.0,
-            use_pre_norm: true, // DeBERTa uses pre-norm
+            use_pre_norm: false, // DeBERTa is post-norm (Attention -> Residual -> LN)
         }
     }
 
