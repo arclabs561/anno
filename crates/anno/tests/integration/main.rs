@@ -20,6 +20,8 @@ mod rag_coref_e2e;
 mod rag_e2e;
 
 #[cfg(feature = "candle")]
+mod gliner_bi_candle_parity;
+#[cfg(feature = "candle")]
 mod gliner_candle_parity;
 
 #[cfg(feature = "onnx")]
