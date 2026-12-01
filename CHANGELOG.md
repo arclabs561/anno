@@ -14,6 +14,7 @@
 - `GLiNERCandle::from_assets` accepts F32, F16 or BF16 safetensors and derives the encoder configuration from the tensors. `from_assets_with_encoder_config` takes an explicit encoder `config.json`. `from_pretrained` reads `pytorch_model.bin` without Python and takes `tokenizer.json` from `onnx-community/<name>` when the repository has none.
 - The public `gliner_candle` layer types `SpanRepLayer`, `LabelEncoder`, `SpanLabelMatcher` and `l2_normalize` are removed. Spans are kept when their score is strictly above the threshold, as in GLiNER.
 - `CandleEncoder` errors now list every tensor prefix tried. Configs with `model_type` DeBERTa or RoBERTa are treated as post-norm.
+- New `GLiNERBiCandle` runs the GLiNER bi-encoder span model of the GLiNER Bi v2 checkpoints (ModernBERT text encoder, BERT label encoder) on Candle, natively and on `wasm32-unknown-unknown`, with the `candle` feature alone. `encode_labels` computes label embeddings once for reuse with `extract_with_label_embeddings`; `extract` keeps the latest label list encoded. Only `knowledgator/gliner-bi-edge-v2.0` has been checked: on the checked passage its entities match an FP32 ONNX graph of the same checkpoint, and on six texts its span probabilities agree with that graph within 2.5e-6 (F32 weights) and 5e-4 (F16 weights). [Status and measurements](docs/BACKENDS.md#gliner-bi-on-candle)
 
 ### Classical NER migration
 

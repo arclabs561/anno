@@ -419,6 +419,7 @@ decoder is consistent with that value.
 | Backend | Architecture | Zero-shot | Status | Default model |
 |---------|--------------|-----------|--------|---------------|
 | `gliner_candle` | GLiNER uni-encoder span model via Candle (pure Rust) | Yes | experimental | `urchade/gliner_small-v2.1` |
+| `gliner_bi_candle` | GLiNER bi-encoder span model via Candle (pure Rust) | Yes | experimental | `knowledgator/gliner-bi-edge-v2.0` |
 | `candle_ner` | BERT NER via Candle | No | beta | `dslim/bert-base-NER` |
 
 `GLiNERCandle` implements the `gliner` 0.2.x uni-encoder span model
@@ -436,7 +437,8 @@ test is `crates/anno/tests/integration/gliner_candle_parity.rs`; it runs
 when the checkpoint is cached or `GLINER_CANDLE_MODEL_DIR` is set. Other
 GLiNER v2.x DeBERTa checkpoints use the same layout but have not been
 checked. Bi-encoder, token-level and ModernBERT GLiNER checkpoints are
-rejected at load time.
+rejected at load time; bi-encoder checkpoints load in
+[`GLiNERBiCandle`](#gliner-bi-on-candle).
 
 `GLiNERCandle::from_assets` accepts `gliner_config.json`, tokenizer JSON
 and safetensors bytes without downloading files or spawning Python. The
@@ -475,6 +477,80 @@ cargo build -p anno --target wasm32-unknown-unknown --no-default-features --feat
 Use Cargo and rustc from the toolchain where the target is installed. Anno
 ships no JavaScript binding; the browser numbers above come from a small
 `wasm-bindgen` wrapper around `GLiNERCandle::from_assets` and `extract`.
+
+#### GLiNER Bi on Candle
+
+`GLiNERBiCandle` implements the `gliner` 0.2.x `BiEncoderSpanModel`
+(`span_mode: markerV0`) used by the [GLiNER Bi v2
+checkpoints](#gliner-bi-checkpoints): passage words go through a ModernBERT
+(Ettin) text encoder, and each label goes separately through a BERT label
+encoder and is mean-pooled over its tokens. The span layer, label projection,
+word splitting, greedy decoding and character offsets are those of
+`GLiNERCandle`. The checkpoints also store LSTM weights; `gliner` 0.2.30 does
+not apply them in this model class, and neither does this backend. It needs
+only the `candle` feature.
+
+Label embeddings do not depend on the passage. `encode_labels` computes them
+once and `extract_with_label_embeddings` reuses them; `extract` also keeps the
+most recent label list encoded, so repeated calls with unchanged labels skip
+the label encoder.
+
+```rust,ignore
+use anno::backends::gliner_bi_candle::GLiNERBiCandle;
+
+let model = GLiNERBiCandle::from_pretrained(anno::models::GLINER_BI_CANDLE)?;
+let labels = model.encode_labels(&["person", "vessel", "place", "organization"])?;
+let entities = model.extract_with_label_embeddings(text, &labels, 0.5)?;
+```
+
+`from_pretrained` reads `gliner_config.json`, `tokenizer.json` and
+`pytorch_model.bin` (Candle's pickle reader, no Python) or `model.safetensors`,
+and the label tokenizer from the repository named by `labels_encoder` in the
+config. For Edge, both repositories are fetched at the revisions in the table
+above. `GLiNERBiCandle::from_assets` takes the same config, both tokenizers
+and one safetensors file (F32, F16 or BF16) as bytes; the encoder
+configurations come from the config's nested `encoder_config` and
+`labels_encoder_config`, and `from_assets_with_encoder_configs` accepts
+explicit `config.json` files instead. The Hub's Xet transfer host was not
+reachable from the container used for these checks; `pytorch_model.bin` was
+fetched from the `resolve` URL and placed in the Hub cache by hand.
+
+Only Edge has been checked. On the passage used for `GLiNERCandle`, with the
+labels person, vessel, place and organization, it returns Iona Vale (person,
+0.6206), Petrel (vessel, 0.6978), Low Bell (place, 0.5347), Brackwater Packet
+Company (organization, 0.7018) and Kestrel (vessel, 0.6526), as does an FP32
+ONNX graph of the same checkpoint with the label encoder inside
+([`kucukkanat/gliner-bi-edge-v2.0-onnx`](https://huggingface.co/kucukkanat/gliner-bi-edge-v2.0-onnx/tree/9778be9bb5bd1e92fc5eac10e42fe15d4c638020),
+not this repository's exporter, which needs PyTorch) in ONNX Runtime with
+`gliner` 0.2.30 preprocessing. Over every span and label of that passage, of
+the four texts in that repository's `reference.json` and of a 308-word text
+that exercises the local-attention window, span probabilities differ from the
+graph by at most 2.5e-6 with F32 weights and 5e-4 with F16 weights. The parity
+test is `crates/anno/tests/integration/gliner_bi_candle_parity.rs`; it runs
+when the checkpoint is cached or `GLINER_BI_CANDLE_MODEL_DIR` is set. Small,
+Base and Large use the same classes with larger encoders and have not been
+run. Input longer than `max_len` (2048 words for Edge) is processed in
+consecutive windows.
+
+Measured on the same 209-character passage and four labels, in the same
+4-core x86-64 Linux container and session as the `GLiNERCandle` rows
+re-measured alongside it. "Labels" is one `encode_labels` call; "per passage"
+reuses encoded labels.
+
+| Model | Runtime | Weights | Load | Labels | Per passage | Memory |
+|-------|---------|---------|------|--------|-------------|--------|
+| Bi Edge | Native release, CPU | F32 safetensors (243 MB) | 0.32–0.41 s | 17–22 ms | 32–58 ms | -- |
+| Bi Edge | Native release, CPU | F16 safetensors (122 MB) | 0.20–0.23 s | 28–34 ms | 56–70 ms | -- |
+| Bi Edge | Chromium, wasm32 + simd128 | F16 safetensors | 0.23–0.25 s | 90–96 ms | first 0.26–0.40 s, then 0.18–0.32 s | 238 MB wasm memory, 0.50 GB renderer RSS |
+| Bi Edge | Chromium, wasm32 + simd128 | F32 safetensors | 0.35–0.40 s | 49 ms | first 0.25–0.40 s, then 0.14–0.31 s | 470 MB wasm memory, 0.85 GB renderer RSS |
+| gliner_small-v2.1 | Native release, CPU | F16 safetensors | 0.49–0.55 s | -- | 0.21–0.32 s | -- |
+| gliner_small-v2.1 | Chromium, wasm32 + simd128 | F16 safetensors (305 MB) | 0.57–0.65 s | -- | 0.88–1.06 s | 593 MB wasm memory, 1.0 GB renderer RSS |
+
+The F16 file is converted from the published F32 weights; F16 halves memory
+and load time at a small speed cost. In the browser, a call to `extract` with
+a changed label list took 0.19–0.31 s, including encoding the labels. The two
+models are different checkpoints with different label behaviour; these
+numbers compare cost, not accuracy.
 
 ### ONNX execution providers
 
