@@ -1,0 +1,21 @@
+# Ruff configuration
+#
+# Python here is helper and QA scripts, not a package. Only rules that flag
+# code which runs but does something other than what it says are enabled:
+# syntax errors, repeated dictionary keys, undefined or redefined names,
+# comparisons that are always true or false, and misplaced statements.
+# Style and unused-import rules are left off.
+
+target-version = "py310"
+
+[lint]
+select = [
+    "E9",   # syntax and I/O errors
+    "F502", "F503", "F504", "F505", "F506", "F507", "F508", "F509", # format string mismatches
+    "F601", "F602", # repeated dictionary keys (the later value silently wins)
+    "F63",  # comparisons and asserts that cannot behave as written
+    "F7",   # statements outside the construct they need
+    "F811", # redefinition of an unused name
+    "F82",  # undefined names
+    "PLE",  # pylint errors
+]

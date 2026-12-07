@@ -302,13 +302,6 @@ DATASETS = {
         "output": "fewrel_val.json",
         "description": "FewRel Wikipedia validation set (16 relations)",
     },
-    "semeval2010_task8": {
-        "group": "relations",
-        "manual": True,
-        "url": "https://github.com/sahitya0000/Relation-Classification",
-        "output": "semeval2010_task8.txt",
-        "description": "SemEval-2010 Task 8 relation classification",
-    },
     
     # Entity linking
     "zelda": {
@@ -629,12 +622,6 @@ DATASETS = {
         "output": "tasteset.json",
         "description": "Recipe NER with 700 recipes and 13k+ entities",
     },
-    "recipe_nlg": {
-        "group": "food",
-        "hf_dataset": "mbien/recipe_nlg",
-        "output": "recipe_nlg.json",
-        "description": "RecipeNLG: Large recipe corpus for NLG",
-    },
     
     # =========================================================================
     # Biomedical Domains (Extended)
@@ -672,24 +659,6 @@ DATASETS = {
     # Ancient & Historical Languages (Extended)
     # =========================================================================
     
-    "akkadian_ud": {
-        "group": "ancient",
-        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Akkadian-RIAO/master/akk_riao-ud-test.conllu",
-        "output": "akkadian_ud.conllu",
-        "description": "Akkadian UD (Royal Inscriptions of Assyria Online)",
-    },
-    "hittite_ud": {
-        "group": "ancient",
-        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Hittite-HitTB/master/hit_hittb-ud-test.conllu",
-        "output": "hittite_ud.conllu",
-        "description": "Hittite UD (ancient Anatolian language)",
-    },
-    "old_church_slavonic_ud": {
-        "group": "ancient",
-        "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Old_Church_Slavonic-PROIEL/master/cu_proiel-ud-test.conllu",
-        "output": "old_church_slavonic_ud.conllu",
-        "description": "Old Church Slavonic UD (earliest Slavic literary language)",
-    },
     "old_french_ud": {
         "group": "ancient",
         "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Old_French-SRCMF/master/fro_srcmf-ud-test.conllu",

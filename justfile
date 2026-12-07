@@ -467,6 +467,11 @@ typecheck-python:
     @which uvx > /dev/null || (echo "Install uv (provides uvx): https://docs.astral.sh/uv/" && exit 1)
     uvx ty check scripts
 
+# Check Python scripts for code that runs but is silently wrong (rules in ruff.toml).
+lint-python:
+    @which uvx > /dev/null || (echo "Install uv (provides uvx): https://docs.astral.sh/uv/" && exit 1)
+    uvx ruff@0.16.9 check .
+
 # === Benchmarks ===
 
 # Run NER benchmark (no execution, just compile)

@@ -180,6 +180,8 @@ jobs:
           cache-dependency-glob: ty.toml
       - name: Run ty
         run: uvx ty check scripts/docs_audit.py scripts/apply_registry_enrichment.py
+      - name: Check every Python file for silently wrong code
+        run: uvx ruff@0.16.9 check .
       - name: Test attribution footer matching
         run: uv run --with markdown-it-py==4.2.0 python -m unittest discover -s .github/scripts -p test_strip_attribution.py
       - name: Test research routing and QA retention
