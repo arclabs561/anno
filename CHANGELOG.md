@@ -15,6 +15,7 @@
 
 ### Fixes
 
+- Chunked extraction processes at most one chunk per available core. A long document previously started one thread, and one concurrent model call or LLM request, per chunk. Errors are reported for the earliest failing chunk.
 - `LexiconNER` now returns the longest dictionary entry starting at a given position. Crossing names are resolved by original character length, with earlier starts breaking ties. A rejected phrase can no longer hide a disjoint shorter name.
 - Chunked extraction now returns the same sorted, deduplicated typed spans when a document fits one chunk or spans multiple chunks. The longest-match merger preserves compatible names on both ends of a chain of overlapping candidates.
 
