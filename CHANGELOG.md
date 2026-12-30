@@ -17,6 +17,7 @@
 
 - `LexiconNER` now returns the longest dictionary entry starting at a given position. Crossing names are resolved by original character length, with earlier starts breaking ties. A rejected phrase can no longer hide a disjoint shorter name.
 - Chunked extraction now returns the same sorted, deduplicated typed spans when a document fits one chunk or spans multiple chunks. The longest-match merger preserves compatible names on both ends of a chain of overlapping candidates.
+- The pattern extractor checks every date form against the calendar, as it already did for ISO dates. Slash and dot dates must fit a day–month order (`13/13/2026` is not a date), and named-month and 年月日 dates must name a day the month has (`Feb 29, 2025`, `31 avril 2026` and `2026年2月30日` are not dates). Dates written with non-ASCII digits are still matched by shape.
 
 ### Export format migration
 
