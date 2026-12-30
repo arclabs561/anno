@@ -46,8 +46,11 @@ jobs:
         run: |
           grep -Ex 'torch==[0-9.]+[+]cpu' scripts/qa/maverick/requirements-cpu-py312.txt > "$RUNNER_TEMP/torch-cpu.txt"
           python -m pip install --no-deps --index-url https://download.pytorch.org/whl/cpu -r "$RUNNER_TEMP/torch-cpu.txt"
-          python -m pip install -r scripts/qa/maverick/requirements-cpu-py312.txt
-          python -m pip check
+          # maverick-coref 1.0.7 pins vulnerable nltk, protobuf and sentencepiece releases.
+          # The file lists every package, so skip its resolver and allow only those conflicts.
+          python -m pip install --no-deps -r scripts/qa/maverick/requirements-cpu-py312.txt
+          python -m pip check > "$RUNNER_TEMP/pip-check.txt" || true
+          sort "$RUNNER_TEMP/pip-check.txt" | diff scripts/qa/maverick/expected-conflicts.txt -
       - name: Test local checkpoint preparation
         run: |
           python -m unittest discover -s scripts/qa/maverick -p test_weights.py

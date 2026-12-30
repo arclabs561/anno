@@ -1,0 +1,3 @@
+maverick-coref 1.0.7 has requirement nltk==3.8.1, but you have nltk 3.10.4.
+maverick-coref 1.0.7 has requirement protobuf==3.20, but you have protobuf 5.29.6.
+maverick-coref 1.0.7 has requirement sentencepiece==0.2.0, but you have sentencepiece 0.2.1.
