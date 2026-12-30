@@ -30,10 +30,26 @@
 
 use crate::{Entity, Relation};
 
+/// Join the records of a line-based format, ending each one with a line feed.
+///
+/// brat, CoNLL, JSONL and N-Triples are read a record at a time. A document
+/// without a final line feed joins its last record to whatever is written
+/// after it, so the serializers terminate every record instead of leaving
+/// that to each caller.
+fn terminated(records: &[String]) -> String {
+    let mut out = String::with_capacity(records.iter().map(|r| r.len() + 1).sum());
+    for record in records {
+        out.push_str(record);
+        out.push('\n');
+    }
+    out
+}
+
 /// Export entities in brat standoff format (`.ann`).
 ///
 /// Each entity becomes a `T`-annotation line. When `include_confidence` is true,
-/// `A`-annotation lines are added with confidence scores.
+/// `A`-annotation lines are added with confidence scores. Every line ends with
+/// a line feed, so further records can be appended directly.
 ///
 /// Both brat and Anno count Unicode characters from the start of the source
 /// document. Offsets are half-open. A mention crossing a line break uses one
@@ -99,7 +115,7 @@ pub fn to_brat(text: &str, entities: &[Entity], include_confidence: bool) -> Str
             lines.push(line);
         }
     }
-    lines.join("\n")
+    terminated(&lines)
 }
 
 /// Export entities as an inline-annotated HTML fragment.
@@ -227,7 +243,7 @@ pub fn to_conll(text: &str, entities: &[Entity]) -> String {
         cursor = end;
     }
     outside_tokens(&text[cursor..], &mut lines);
-    lines.join("\n")
+    terminated(&lines)
 }
 
 /// Older grounded records store the enclosing text. Exclude lexical gaps from
@@ -266,7 +282,7 @@ pub(crate) fn annotation_surface(entity: &Entity) -> std::borrow::Cow<'_, str> {
 /// `source_label` is an arbitrary string identifying the source document
 /// (e.g., a filename or URI).
 pub fn to_jsonl(entities: &[Entity], source_label: &str, include_confidence: bool) -> String {
-    entities
+    let records: Vec<String> = entities
         .iter()
         .map(|e| {
             let mut obj = serde_json::json!({
@@ -285,8 +301,8 @@ pub fn to_jsonl(entities: &[Entity], source_label: &str, include_confidence: boo
             }
             obj.to_string()
         })
-        .collect::<Vec<_>>()
-        .join("\n")
+        .collect();
+    terminated(&records)
 }
 
 // ---------------------------------------------------------------------------
@@ -528,7 +544,7 @@ pub fn to_ntriples_for_document(
         lines.push(format!("<{}> <{}> <{}> .", ent_uri[h], pred, ent_uri[t]));
     }
 
-    lines.join("\n")
+    terminated(&lines)
 }
 
 /// Export entities and relations as JSON-LD with `@context`.
@@ -797,7 +813,7 @@ mod tests {
         ];
         assert_eq!(
             to_conll("«Zoë/Léa»", &entities),
-            "«\tO\nZoë\tB-PER\n/\tO\nLéa\tB-PER\n»\tO"
+            "«\tO\nZoë\tB-PER\n/\tO\nLéa\tB-PER\n»\tO\n"
         );
     }
 
@@ -812,7 +828,7 @@ mod tests {
         )];
         assert_eq!(
             to_conll("(Acme Inc.)", &entities),
-            "(\tO\nAcme\tB-ORG\nInc.\tI-ORG\n)\tO"
+            "(\tO\nAcme\tB-ORG\nInc.\tI-ORG\n)\tO\n"
         );
     }
 
@@ -826,7 +842,7 @@ mod tests {
         ];
         assert_eq!(
             to_conll("New YorkUS", &entities),
-            "New\tB-LOC\nYork\tI-LOC\nUS\tB-LOC"
+            "New\tB-LOC\nYork\tI-LOC\nUS\tB-LOC\n"
         );
     }
 
@@ -839,6 +855,37 @@ mod tests {
         assert_eq!(lines[0], "Tim\tB-PER");
         assert_eq!(lines[1], "Cook\tI-PER");
         assert_eq!(lines[2], "spoke\tO");
+    }
+
+    #[test]
+    fn line_based_formats_end_every_record_and_concatenate() {
+        let text = "Ada met Zoë";
+        let entities = vec![
+            Entity::new("Ada", EntityType::Person, 0, 3, 0.9),
+            Entity::new("Zoë", EntityType::Person, 8, 11, 0.9),
+        ];
+        let outputs = [
+            to_brat(text, &entities, true),
+            to_conll(text, &entities),
+            to_jsonl(&entities, "doc", true),
+            to_ntriples(&entities, &[], "doc", "urn:test:"),
+        ];
+        for output in &outputs {
+            assert!(output.ends_with('\n') && !output.ends_with("\n\n"));
+            // Two documents written back to back keep one record per line.
+            let twice = format!("{output}{output}");
+            assert_eq!(twice.lines().count(), 2 * output.lines().count());
+        }
+        for line in outputs[2].repeat(2).lines() {
+            serde_json::from_str::<serde_json::Value>(line).expect("one JSON value per line");
+        }
+        assert!(outputs[3].lines().all(|line| line.ends_with(" .")));
+
+        // No records, no bytes: an empty export stays an empty file.
+        assert_eq!(to_brat(text, &[], true), "");
+        assert_eq!(to_jsonl(&[], "doc", true), "");
+        assert_eq!(to_ntriples(&[], &[], "doc", "urn:test:"), "");
+        assert_eq!(to_conll("", &[]), "");
     }
 
     #[test]
@@ -1043,7 +1090,7 @@ mod tests {
         ];
         assert_eq!(
             to_brat(text, &entities, false),
-            "T1\tPER 2 6\tZoe\u{301}\nT2\tPER 7 10\tZoë\nT3\tPER 15 18\tZoë"
+            "T1\tPER 2 6\tZoe\u{301}\nT2\tPER 7 10\tZoë\nT3\tPER 15 18\tZoë\n"
         );
     }
 }

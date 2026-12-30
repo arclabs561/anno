@@ -137,7 +137,7 @@ fn discontinuous_export_preserves_brat_segments_and_rejects_flat_bio() {
     assert_eq!(fs::read_to_string(out.join("report.txt")).unwrap(), source);
     assert_eq!(
         fs::read_to_string(out.join("report.ann")).unwrap(),
-        "T1\tPER 2 5;10 13\tAda Zoë"
+        "T1\tPER 2 5;10 13\tAda Zoë\n"
     );
 
     let conll_path = out.join("report.conll");
