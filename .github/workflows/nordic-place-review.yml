@@ -93,7 +93,7 @@ jobs:
             echo "LD_LIBRARY_PATH=$PWD"
           } >> "$GITHUB_ENV"
       - &replay-cargo-cache
-        uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16
+        uses: Swatinem/rust-cache@40880b8e0c0c94957362ab1608d2c2b424e2f026
         with:
           shared-key: nordic-place-review
           save-if: ${{ env.LOCALE == 'nb-NO' }}
