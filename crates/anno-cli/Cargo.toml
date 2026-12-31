@@ -33,7 +33,7 @@ dirs = { workspace = true }
 regex = { workspace = true }
 thiserror = { workspace = true }
 sha2 = { workspace = true }
-oxiri = "0.2.11"
+oxiri = "0.3.1"
 glob = { workspace = true, optional = true }
 
 # Optional: only used by the `anno sampler` / `anno muxer` DX tooling (behind `eval`).
