@@ -2,8 +2,8 @@
 //!
 //! Use [`Overlap`](crate::viz::overlap::Overlap) to measure shared characters in
 //! grounded documents, [`EvalErrors`](crate::viz::errors::EvalErrors) to examine
-//! evaluation outcomes, and [`Tradeoff`](crate::viz::Tradeoff) to compare operating
-//! points across cohorts. [`Paired`](crate::viz::Paired) compares the same inputs under
+//! evaluation outcomes, and [`Tradeoff`] to compare operating
+//! points across cohorts. [`Paired`] compares the same inputs under
 //! two settings, including gains, losses and measured costs. Each view renders offline.
 //!
 //! ```
